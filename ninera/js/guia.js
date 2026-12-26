@@ -95,7 +95,7 @@ async function cargarTarjetaGuia(){
     const cont = document.getElementById('inicio-guia');
     const aviso = avisoGuiaNinera(e);
     if(!cont || !cont.isConnected) return;
-    if(!aviso){ if(guiaNineraSinMigrar){ document.getElementById('inicio-boton-guia')?.remove(); } return; }
+    if(!aviso) return;
     cont.innerHTML = `<section class="tarjeta-guia" role="status">
       <h2>${escaparHtml(aviso.titulo)}</h2>
       <p>${escaparHtml(aviso.texto)}</p>
@@ -105,7 +105,8 @@ async function cargarTarjetaGuia(){
     // Marca de que la carga terminó (con tarjeta o sin ella): los tests esperan esto.
     const cont = document.getElementById('inicio-guia');
     if(cont) cont.setAttribute('data-cargada', '1');
-    if(guiaNineraSinMigrar) document.getElementById('inicio-boton-guia')?.remove();
+    // Sin la migración de la guía, la barra de abajo saca la pestaña Guía.
+    if(guiaNineraSinMigrar) actualizarBarraNinera();
   }
 }
 
@@ -118,17 +119,21 @@ function cabeceraGuia(titulo){
     </header>`;
 }
 
-// Carga el contenido y el estado; si algo falla, avisa y vuelve al inicio. Devuelve { guia, e } o null.
+// Carga el contenido y el estado; si algo falla, avisa y vuelve al inicio. Devuelve { guia, e } o null (también si
+// mientras cargaba se abrió otra pantalla).
 async function cargarGuiaParaPantalla(){
+  const vigente = tomarTurnoNinera();
   let guia, e;
   try{
     [guia, e] = await Promise.all([cargarContenidoGuia(), cargarEstadoGuia()]);
   }catch(err){
     console.error('[guía] al abrir', err);
+    if(!vigente()) return null;
     toast(FALLA_ABRIR_GUIA, 'bad');
     if(rutaActual() !== '#inicio') await renderInicio();
     return null;
   }
+  if(!vigente()) return null;
   if(!e){ await renderInicio(); return null; }
   return { guia, e };
 }
@@ -163,7 +168,6 @@ async function pantallaGuiaNinera(){
       }).join('')}
     </section>`).join('')}
     ${e.completa && !e.firma_vigente ? '<button type="button" class="btn primary ancho" onclick="pantallaFirmaGuia()">Firmar la guía</button>' : ''}
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
 }
 
@@ -333,6 +337,8 @@ async function pantallaFirmaGuia(){
   if(e.firma_vigente || !e.completa) return pantallaGuiaNinera();
   firmaTrazada = false;
   marcarRuta('#guia');
+  // La firma va sola, sin la barra de abajo (rediseño, 23/11/2026): el lienzo necesita todo el alto.
+  ocultarBarraNinera();
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Firma de la guía')}
     <p class="helper">Una vez por año confirmas que leíste Protocolos y RCP.</p>
@@ -445,7 +451,7 @@ async function firmarGuia(){
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('¡Listo! Ya puedes recibir pedidos.')}
     <p>Esta guía no reemplaza un curso presencial de RCP: si hiciste uno, cárgalo en tu perfil.</p>
-    <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>abrirMiPerfil())">Ir a Mi perfil</button>
+    <button type="button" class="btn primary ancho" onclick="irA('#perfil')">Ir a Perfil</button>
     <button type="button" class="link-boton" onclick="renderInicio()">Volver al inicio</button>
   </main>`);
 }

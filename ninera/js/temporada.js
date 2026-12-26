@@ -126,16 +126,19 @@ function precargarTemporadaNinera(t){
 }
 
 async function pantallaTemporadaNinera(){
+  const vigente = tomarTurnoNinera();
   let t;
   try{
     t = await cargarTemporadaNinera();
   }catch(e){
     console.error('[temporada] al abrir', e);
+    if(!vigente()) return;
     toast(FALLA_ABRIR_TEMPORADA, 'bad');
     // Abierta por un link y sin pantalla de dónde volver: al inicio.
     if(rutaActual() !== '#inicio') await renderInicio();
     return;
   }
+  if(!vigente()) return;
   if(!t){ await renderInicio(); return; }
   precargarTemporadaNinera(t);
   marcarRuta('#temporada');

@@ -1,9 +1,9 @@
 // App de niñeras (fase 1, 26/10/2026): el inicio. En la etapa 1 no hay pedidos todavía: el saludo,
-// el aviso si los avisos están apagados, "No tienes pedidos por ahora." y Mi cuenta. Sin montos ni
+// el aviso si los avisos están apagados y "No tienes pedidos por ahora.". Sin montos ni
 // fechas de pago, nunca (textos.md, sección 3). Los pedidos llegan en las etapas 5 y 6. Desde la
-// etapa 2 (27/10/2026) el pie suma "Mi perfil" (perfil.js) y debajo de lo de hoy van los "Próximos
-// sittings" (ninera_mis_sittings), las dos cosas salvo con la base sin migrar. Desde la etapa 3
-// (30/10/2026), debajo de los sittings, "Mensajes" y "Avisos" con lo que falta leer (chat.js).
+// etapa 2 (27/10/2026) debajo de lo de hoy van los "Próximos sittings" (ninera_mis_sittings), salvo con
+// la base sin migrar. Desde el rediseño (23/11/2026) Mensajes, Guía y Perfil están en la barra de abajo
+// (base.js) y los avisos en la campanita de la cabecera; el pie con "Mi perfil" / "Mi cuenta" ya no está.
 
 // El nombre viene en la cuenta (user_metadata, lo pone ninera-cuenta al crearla o al cambiar la
 // contraseña): sirve en cualquier celular y en la app instalada. Se saluda con el primero.
@@ -15,10 +15,13 @@ function primerNombreNinera(){
 async function renderInicio(){
   marcarRuta('#inicio');
   const nombre = primerNombreNinera();
-  pintar(`<main class="pantalla">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>${nombre ? `Hola, ${escaparHtml(nombre)}` : 'Hola'}</h1>
+  pintar(`<main class="pantalla pantalla-inicio">
+    <header class="cabecera-inicio">
+      <div class="cabecera-inicio-texto">
+        <h1>${nombre ? `Hola, ${escaparHtml(nombre)}` : 'Hola'}</h1>
+        <p class="fecha-hoy">${escaparHtml(fechaLargaNinera(todayISO()))}</p>
+      </div>
+      ${htmlCampanitaNinera()}
     </header>
     <div id="inicio-avisos"></div>
     <div id="inicio-cambios"></div>
@@ -31,20 +34,14 @@ async function renderInicio(){
       <h2>Próximos sittings</h2>
       <div id="proximos-sittings-lista"><p class="vacio">Cargando…</p></div>
     </section>`}
-    ${htmlAccesosInicio()}
-    <footer class="pie">
-      ${perfilNineraSinMigrar ? '' : '<button type="button" class="link-boton" onclick="conGuardado(this, ()=>abrirMiPerfil())">Mi perfil</button>'}
-      ${guiaNineraSinMigrar ? '' : '<button type="button" class="link-boton" id="inicio-boton-guia" onclick="pantallaGuiaNinera()">La guía</button>'}
-      <button type="button" class="link-boton" onclick="abrirMiCuentaNinera()">Mi cuenta</button>
-    </footer>
   </main>`);
   // Los pedidos (pedido.js) llegan solos a su lugar, arriba de los sittings.
   cargarPedidosNinera();
   // Sin esperar: los sittings llegan solos a su sección y lo de arriba ya está en pantalla. Con la
   // base sin la migración de la etapa 2 ni se piden (ya se supo al leer el perfil).
   if(!perfilNineraSinMigrar) cargarProximosSittings();
-  // Lo mismo con lo que falta leer del chat y de los avisos (chat.js).
-  cargarContadoresInicio();
+  // Lo mismo con lo que falta leer del chat y de los avisos (chat.js): el número de Mensajes y el puntito de la campanita.
+  cargarContadoresNinera();
   // Y la tarjeta de la temporada (temporada.js): de setiembre a marzo, sin frenar nada de lo de arriba.
   cargarTarjetaTemporada();
   // La guía (guia.js, etapa 4): la tarjeta solo si le falta algo.
@@ -78,9 +75,20 @@ function mostrarErrorCargaInicio(){
   mostrarErrorNinera('No pudimos cargar tus pedidos.', 'Revisa tu conexión a internet y vuelve a intentar.');
 }
 
-function abrirMiCuentaNinera(){
-  abrirModalNinera(`<h2 class="modal-titulo">Mi cuenta</h2>
-    <button class="btn ghost ancho" onclick="conGuardado(this, ()=>cerrarSesionNinera())">Cerrar sesión</button>`);
+// "Domingo 4 de octubre", de un 'AAAA-MM-DD' (al mediodía, como sumarDiasISO: la zona del celular no mueve el día).
+// Los días vienen de pedido.js y los meses de comun.js.
+function fechaLargaNinera(fechaISO){
+  const d = new Date(fechaISO + 'T12:00:00');
+  return `${DIAS_LARGOS_NINERA[d.getDay()]} ${d.getDate()} de ${TEMP_MESES_LARGO[d.getMonth()]}`;
+}
+
+// La campanita de los avisos (antes, el botón "Avisos" del final del inicio): arriba a la derecha, con un puntito si
+// hay alguno sin leer (lo pone cargarContadoresNinera, chat.js). Sin la migración del chat no hay avisos.
+function htmlCampanitaNinera(){
+  if(chatNineraSinMigrar === true) return '';
+  return `<button type="button" class="campanita" id="inicio-campanita" aria-label="Avisos" onclick="irA('#mis-avisos')">
+      ${iconoNinera('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>')}<span class="campanita-punto" hidden></span>
+    </button>`;
 }
 
 /* ---- Próximos sittings (etapa 2, 27/10/2026) ----

@@ -239,16 +239,19 @@ function horaInicialCierre(s, ahora = Date.now()){
 }
 
 async function pantallaCierreSitting(id){
+  const vigente = tomarTurnoNinera();
   let s;
   try{
     await cargarDiaNinera();
     s = diaNinera.find(x => x.id === id);
   }catch(err){
     console.error('[el día] al abrir el cierre', err);
+    if(!vigente()) return;
     toast(FALLA_CARGAR_DIA, 'bad');
     if(rutaActual() !== '#inicio') await renderInicio();
     return;
   }
+  if(!vigente()) return;
   if(diaNineraSinMigrar || !s){
     toast('Este sitting ya no está para cerrar. Si algo no está bien, escríbenos por el chat.', 'bad');
     return renderInicio();

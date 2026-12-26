@@ -1,7 +1,7 @@
 // App de niñeras (fase 1, etapa 10, 02/11/2026): el carsitting (decisiones.md 6.7, textos.md 6). Textos en "tú".
 // La que hace traslados (Carsittings o Ambos en su perfil) carga una sola vez los datos del auto y de su licencia, con
 // 7 fotos, y el equipo lo revisa. En el inicio, una tarjeta mientras falta (o si le pidieron corregir algo, con el
-// comentario); #carsitting es la pantalla (el link de los avisos) y "Actualizar los datos del auto" en "Mi perfil"
+// comentario); #carsitting es la pantalla (el link de los avisos) y la fila "Carsitting" del Perfil
 // vuelve a abrirla. Si ya estaba aprobada y lo actualiza, sigue aprobada mientras el equipo revisa lo nuevo.
 // La base guarda (ninera_mi_carsitting, ninera_guardar_carsitting) y avisa al equipo; las fotos van al bucket privado
 // ninieras-privado/carsitting/<su id>/<foto>_<8 hex>.jpg (un nombre nuevo cada vez: lo aprobado no se pisa). Con la
@@ -78,7 +78,7 @@ async function pantallaCarsitting(){
   }
   if(carsittingNineraSinMigrar || !c) return renderInicio();
   if(!c.hace_traslados){
-    pintarMensajeNinera('Esto es para las que realizan traslados. Si los haces, márcalo en Mi perfil.', '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
+    pintarMensajeNinera('Esto es para las que realizan traslados. Si los haces, márcalo en Servicios, en tu Perfil.', '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
     return;
   }
   fotosCarsittingElegidas = {};
@@ -133,7 +133,7 @@ function mensajeErrorCarsitting(err){
   const motivo = err?.message || '';
   const que = etiquetaCarsitting(err?.hint || '');
   if(/no_autorizada/.test(motivo)) return CUENTA_NO_ACTIVA;
-  if(/no_hace_traslados/.test(motivo)) return 'Esto es para las que realizan traslados. Si los haces, márcalo en Mi perfil.';
+  if(/no_hace_traslados/.test(motivo)) return 'Esto es para las que realizan traslados. Si los haces, márcalo en Servicios, en tu Perfil.';
   if(/faltan_datos/.test(motivo)) return que ? `Completa: ${que}.` : 'Completa todos los datos.';
   if(/dato_largo/.test(motivo)) return `${que || 'Un dato'} es demasiado largo: hasta ${LARGO_MAXIMO_CARSITTING} caracteres.`;
   if(/faltan_fotos/.test(motivo)) return que ? `Falta la foto: ${que}.` : 'Faltan fotos.';
