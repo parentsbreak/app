@@ -503,6 +503,36 @@ test.describe('Perfil: editar cada parte', () => {
     verificarLimpio(e);
   });
 
+  // Lo encontró la revisión (27/12/2026): los campos se leían después de esperar a la base, cuando ya no estaban.
+  for (const [parte, tocar, espera] of [
+    ['Cobro', p => llenarCuenta(cuentas(p).nth(2), 'BROU', 'Pesos', '0001234567'), { p_cuenta: [...CUENTAS_CARLA, CUENTA_NUEVA] }],
+    ['Servicios', p => radio(p, 'Sittings').check(), { p_tipo: 'Niñera', p_cuenta: CUENTAS_CARLA }],
+    ['Zonas', p => zona(p, 'Carrasco').uncheck(), { p_zonas: ['Pocitos'], p_cuenta: CUENTAS_CARLA }],
+  ]) test(`${parte}: "Volver" con el guardado en camino guarda igual lo elegido y no borra nada`, async ({ page }) => {
+    const e = await abrirEdicion(page, parte, { antes: conCuentas });
+    if (parte === 'Cobro') await page.getByRole('button', { name: 'Agregar otra cuenta' }).click();
+    await tocar(page);
+    // La relectura tarda (la demora va en la página: así "Volver" cae seguro en el medio).
+    await page.evaluate(() => { const rpc = sbn.rpc.bind(sbn); sbn.rpc = async (n, ...r) => { if (n === 'ninera_mi_perfil') await new Promise(ok => setTimeout(ok, 500)); return rpc(n, ...r); }; });
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await page.getByRole('button', { name: 'Volver' }).click();
+    await expect(page.locator('.toast')).toHaveText(LISTO);
+    expect(rpcs(e, 'ninera_guardar_perfil')).toHaveLength(1);
+    expect(rpcs(e, 'ninera_guardar_perfil')[0]).toMatchObject(espera);
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    verificarLimpio(e);
+  });
+
+  test('una cuenta cargada en dos renglones: se ve en uno y, sin tocarla, vuelve igual', async ({ page }) => {
+    const VIEJAS = ['Itaú caja de ahorro\n0001234567', 'BROU 123\n456'];
+    const e = await abrirEdicion(page, 'Cobro', { antes: e => { carla(e).cuenta_bancaria = VIEJAS; } });
+    expect(await textos(page)).toEqual(['Itaú caja de ahorro 0001234567']);
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(rpcs(e, 'ninera_guardar_perfil')[0].p_cuenta).toEqual(VIEJAS);
+    verificarLimpio(e);
+  });
+
   test('si no puede releer el perfil antes de guardar: avisa, no guarda y lo elegido sigue', async ({ page }) => {
     const e = await abrirEdicion(page, 'Servicios', { antes: conCuentas });
     await radio(page, 'Sittings').check();

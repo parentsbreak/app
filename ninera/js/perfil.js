@@ -112,18 +112,22 @@ function textoCuentaNinera({ banco, numero, moneda, sucursal }){
   return `${banco} ${numero} ${moneda}${sucursal ? ` (Sucursal ${sucursal})` : ''}`;
 }
 
-function htmlCuentaPerfil(texto = ''){
+// Un campo de texto borra los saltos de línea: una cuenta cargada en dos renglones se muestra con un espacio.
+function cuentaEnUnRenglon(texto){ return String(texto || '').replace(/\s*[\r\n]+\s*/g, ' ').trim(); }
+
+function htmlCuentaPerfil(original = ''){
+  const texto = cuentaEnUnRenglon(original);
   const id = `cuenta-${++ultimaCuentaPerfil}`;
   const quitar = '<button type="button" class="cuenta-quitar" onclick="quitarCuentaPerfil(this)">Quitar</button>';
   const c = texto ? interpretarCuentaNinera(texto) : { banco: '', numero: '', moneda: '', sucursal: '' };
-  if(!c) return `<div class="cuenta-perfil" data-original="${escaparHtml(texto)}">
+  if(!c) return `<div class="cuenta-perfil" data-original="${escaparHtml(original)}">
       <div class="field"><label for="${id}-texto">Cuenta</label>
         <input type="text" id="${id}-texto" class="cuenta-texto" maxlength="120" autocomplete="off" value="${escaparHtml(texto)}">
         <p class="helper">Así la tenemos guardada. Si cambió, corrígela, o quítala y agrega otra.</p></div>
       ${quitar}
     </div>`;
   const otro = !!c.banco && !BANCOS_NINERA.includes(c.banco);
-  return `<div class="cuenta-perfil" data-original="${escaparHtml(texto)}">
+  return `<div class="cuenta-perfil" data-original="${escaparHtml(original)}">
       <div class="field"><label for="${id}-banco">Banco</label>
         <select id="${id}-banco" class="cuenta-banco" onchange="cambioBancoPerfil(this)">
           <option value="">Elige el banco</option>
@@ -181,12 +185,12 @@ function leerCuentasPerfil(){
     const valor = clase => (fila.querySelector(clase)?.value || '').trim();
     const original = fila.dataset.original;
     let texto;
-    if(fila.querySelector('.cuenta-texto')) texto = valor('.cuenta-texto');
+    if(fila.querySelector('.cuenta-texto')) texto = valor('.cuenta-texto') === cuentaEnUnRenglon(original) ? original : valor('.cuenta-texto');
     else{
       const elegido = valor('.cuenta-banco');
       const c = { banco: elegido === OTRO_BANCO_NINERA ? valor('.cuenta-otro') : elegido, numero: valor('.cuenta-numero'),
         moneda: fila.querySelector('.cuenta-moneda[aria-pressed="true"]')?.value || '', sucursal: valor('.cuenta-sucursal') };
-      const antes = original ? interpretarCuentaNinera(original) : null;
+      const antes = original ? interpretarCuentaNinera(cuentaEnUnRenglon(original)) : null;
       if(antes && Object.keys(antes).every(k => antes[k] === c[k])) texto = original;
       else if(!elegido && !c.numero && !c.moneda) continue;
       else if(!c.banco) return { error: elegido ? 'Escribe el nombre del banco.' : 'Elige el banco de la cuenta.' };
@@ -314,14 +318,14 @@ function limpiarFotoPerfil(){
 // Sube la foto elegida a su ruta. Devuelve { ruta } (null si no eligió ninguna) o { error } con el aviso. La foto va
 // siempre a la misma ruta con upsert (decisiones de la etapa 2, 27/10/2026): si subió y después falló el perfil, el
 // reintento la pisa, nunca quedan fotos huérfanas.
-async function subirFotoPerfilNinera(perfil){
-  if(!fotoPerfilElegida) return { ruta: null };
+async function subirFotoPerfilNinera(perfil, elegida){
+  if(!elegida) return { ruta: null };
   const ruta = `fotos/${perfil.id}/propuesta.jpg`;
   // achicarFoto devuelve el original si ya es chica o si no la puede leer (HEIC que el navegador
   // no convirtió, un PDF renombrado). El bucket acepta solo JPG, PNG y WEBP: sin este control la
   // base la rechazaba y el aviso hablaba de la conexión. Se sube con su tipo real (27/10/2026):
   // supabase-js manda un File en un formulario con el tipo del archivo, no el de contentType.
-  const archivo = await achicarFoto(fotoPerfilElegida, 1600, 0.8);
+  const archivo = await achicarFoto(elegida, 1600, 0.8);
   if(!/^image\/(jpeg|png|webp)$/.test(archivo.type || '')) return { error: FOTO_TIPO_INVALIDO };
   try{
     const { error } = await sbn.storage.from('ninieras-privado').upload(ruta, archivo, { upsert: true, contentType: archivo.type });
@@ -359,7 +363,7 @@ async function guardarPerfilNinera(){
   if(!zonas.length){ aviso.textContent = 'Elige al menos una zona.'; return; }
   const { cuentas: cuenta, error: faltaCuenta } = leerCuentasPerfil();
   if(faltaCuenta){ aviso.textContent = faltaCuenta; return; }
-  const foto = await subirFotoPerfilNinera(perfil);
+  const foto = await subirFotoPerfilNinera(perfil, fotoPerfilElegida);
   if(foto.error){ aviso.textContent = foto.error; return; }
   const fallo = await guardarPerfilEnBaseNinera({ tipo: servicio.value, zonas, cuenta, fotoRuta: foto.ruta });
   if(fallo){ aviso.textContent = fallo; return; }
@@ -679,6 +683,24 @@ async function guardarParteNinera(parte){
     if(fallo){ avisarFallaGuardadoNinera(vigente, aviso, fallo); return; }
     return listo();
   }
+  // Lo editado se lee ahora, antes de esperar nada: si toca "Volver" mientras guarda, los campos ya no están y Cobro
+  // guardaba "sin cuentas" (lo encontró la revisión, 27/12/2026).
+  const editado = {};
+  if(parte === 'servicios'){
+    editado.tipo = document.querySelector('input[name="perfil-tipo"]:checked')?.value;
+    if(!editado.tipo){ aviso.textContent = 'Elige qué servicios realizas.'; return; }
+  }
+  if(parte === 'zonas'){
+    editado.zonas = Array.from(document.querySelectorAll('.perfil-zona:checked'), c => c.value);
+    if(!editado.zonas.length){ aviso.textContent = 'Elige al menos una zona.'; return; }
+  }
+  if(parte === 'cobro'){
+    const leidas = leerCuentasPerfil();
+    if(leidas.error){ aviso.textContent = leidas.error; return; }
+    editado.cuenta = leidas.cuentas;
+  }
+  const fotoElegida = parte === 'foto' ? fotoPerfilElegida : null;
+  if(parte === 'foto' && !fotoElegida){ aviso.textContent = 'Elige una foto.'; return; }
   // Lo que no se edita acá se vuelve a leer justo antes de guardar (27/12/2026): si el equipo cambió la cuenta desde el
   // panel con el Perfil abierto, guardar otra parte volvía a poner la vieja.
   let actual;
@@ -690,27 +712,12 @@ async function guardarParteNinera(parte){
     avisarFallaGuardadoNinera(vigente, aviso, FALLA_GUARDAR_PERFIL);
     return;
   }
-  let tipo = SERVICIOS_NINERA.some(([v]) => v === actual.tipo) ? actual.tipo : null;
-  let zonas = zonasParaGuardarNinera(actual.zona, zonasDisponiblesNinera);
-  let cuenta = cuentasNinera(actual);
-  if(parte === 'servicios'){
-    const marcado = document.querySelector('input[name="perfil-tipo"]:checked');
-    if(!marcado){ aviso.textContent = 'Elige qué servicios realizas.'; return; }
-    tipo = marcado.value;
-  }
-  if(parte === 'zonas'){
-    zonas = Array.from(document.querySelectorAll('.perfil-zona:checked'), c => c.value);
-    if(!zonas.length){ aviso.textContent = 'Elige al menos una zona.'; return; }
-  }
-  if(parte === 'cobro'){
-    const leidas = leerCuentasPerfil();
-    if(leidas.error){ aviso.textContent = leidas.error; return; }
-    cuenta = leidas.cuentas;
-  }
-  if(parte === 'foto' && !fotoPerfilElegida){ aviso.textContent = 'Elige una foto.'; return; }
-  if(!tipo){ aviso.textContent = 'Antes elige tus servicios.'; return; }
-  if(!zonas.length){ aviso.textContent = 'Antes elige al menos una zona en Zonas.'; return; }
-  const foto = parte === 'foto' ? await subirFotoPerfilNinera(perfil) : { ruta: null };
+  const tipo = editado.tipo || (SERVICIOS_NINERA.some(([v]) => v === actual.tipo) ? actual.tipo : null);
+  const zonas = editado.zonas || zonasParaGuardarNinera(actual.zona, zonasDisponiblesNinera);
+  const cuenta = editado.cuenta || cuentasNinera(actual);
+  if(!tipo){ avisarFallaGuardadoNinera(vigente, aviso, 'Antes elige tus servicios.'); return; }
+  if(!zonas.length){ avisarFallaGuardadoNinera(vigente, aviso, 'Antes elige al menos una zona en Zonas.'); return; }
+  const foto = await subirFotoPerfilNinera(perfil, fotoElegida);
   if(foto.error){ avisarFallaGuardadoNinera(vigente, aviso, foto.error); return; }
   const fallo = await guardarPerfilEnBaseNinera({ tipo, zonas, cuenta, fotoRuta: foto.ruta });
   if(fallo){ avisarFallaGuardadoNinera(vigente, aviso, fallo); return; }
