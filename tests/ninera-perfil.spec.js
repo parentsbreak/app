@@ -265,7 +265,11 @@ test.describe('primer ingreso: "Completa esto una sola vez"', () => {
 
   test('después de "Seguir sin avisos", la primera vez sigue al perfil', async ({ page }) => {
     // Permiso bloqueado a propósito (no depende del valor por defecto de Chromium): salen los pasos.
-    await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'denied', configurable: true }));
+    await page.addInitScript(() => {
+      if (!window.Notification) window.Notification = {}; // el motor de Safari de los tests no trae avisos
+      if (!window.PushManager) window.PushManager = {};
+      Object.defineProperty(Notification, 'permission', { get: () => 'denied', configurable: true });
+    });
     const e = await abrirAppNinera(page);
     await expect(page.locator('#app')).toContainText('Los avisos están bloqueados');
     await page.getByRole('button', { name: 'Seguir sin avisos' }).click();

@@ -9,13 +9,66 @@ on:
 permissions:
   contents: read
 
+# Un push nuevo a la rama corta la corrida anterior, que ya no sirve.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  # Todo en Chromium y, en el motor de Safari, la app de niñeras y lo básico del panel: es lo que usan en el iPhone.
+  # Partido en tandas que corren a la vez (27/12/2026): entero tardaba 20 minutos y cada PR hacía cola.
   playwright:
+    name: ${{ matrix.proyecto }} ${{ matrix.tanda }}
     # Fija en 24.04 (26/12/2026): ubuntu-latest pasó a 26.04 y Playwright 1.56.1 no instala Chromium ahí. Se puede subir
     # junto con la versión de Playwright.
     runs-on: ubuntu-24.04
-    # 25 minutos (27/10/2026): con 15, dos corridas se cancelaron porque instalar Chromium tardó 10.
-    timeout-minutes: 40
+    # Con margen (27/10/2026): con 15 minutos, dos corridas se cancelaron porque instalar Chromium tardó 10.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { proyecto: escritorio, navegador: chromium, tanda: 1/5 }
+          - { proyecto: escritorio, navegador: chromium, tanda: 2/5 }
+          - { proyecto: escritorio, navegador: chromium, tanda: 3/5 }
+          - { proyecto: escritorio, navegador: chromium, tanda: 4/5 }
+          - { proyecto: escritorio, navegador: chromium, tanda: 5/5 }
+          - { proyecto: iphone, navegador: webkit, tanda: 1/2 }
+          - { proyecto: iphone, navegador: webkit, tanda: 2/2 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.navegador }}
+      - run: npx playwright test --project=${{ matrix.proyecto }} --shard=${{ matrix.tanda }} --max-failures=20
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reporte-${{ matrix.proyecto }}-${{ strategy.job-index }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # Las pruebas de la base (permisos, plata, avisos) en un Postgres en memoria: scripts/probar-sql.mjs.
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/pglite" --ignore-scripts @electric-sql/pglite@0.6.4
+      - run: PGLITE_DIR="$RUNNER_TEMP/pglite" node scripts/probar-sql.mjs supabase/pruebas/*.sql
+
+  # El recorrido de un pedido y los permisos contra un Supabase de verdad, armado y borrado en cada corrida (beta/).
+  beta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,11 +77,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npm run test:beta
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: reporte-playwright
+          name: reporte-beta
           path: |
             playwright-report/
             test-results/

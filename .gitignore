@@ -12,3 +12,6 @@ local/
 # Worktrees y archivos de trabajo de las sesiones de Claude: nunca al repo.
 .claude/worktrees/
 .superpowers/
+
+# La beta que arma beta/levantar.mjs (datos inventados, se borra y se vuelve a armar).
+.beta/
