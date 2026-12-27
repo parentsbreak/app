@@ -56,6 +56,8 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
 - `supabase/pruebas/cuentas_familias.sql` (27/12/2026): los adultos de dos familias, una niñera, una admin y cuentas cruzadas por error; qué
   familia es cada una, que ninguna lea ni escriba directo, los links y las cuentas que se van al borrar. Contra Auth de verdad, en
   `beta/permisos.spec.js`.
+- `supabase/pruebas/familia_cuenta.sql` (27/12/2026): lo que usa la Edge Function `familia-cuenta`: qué cuenta se borra para liberar un celular, cuándo
+  se vincula y cuándo un link vuelve a servir. La lógica de la función, en `supabase/functions/familia-cuenta/cuenta_test.ts` (Deno).
 - `supabase/pruebas/fase1_temporada.sql` (31/10/2026): `ninera_guardar_temporada` (válido e inválido, formato viejo
   de `temporada`, zona con Punta), `ninera_mi_temporada`, quién puede llamarlas, `programar_avisos_temporada` (fechas,
   horas, claves, recordatorios a los 15 días del primero, sin duplicar) e ida y vuelta de la migración. La prueba del

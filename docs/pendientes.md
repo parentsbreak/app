@@ -23,9 +23,7 @@ descartado (19/10/2026): no proponerlo de nuevo.
   `ninera/`; revisar qué ven si abren el panel).
 
 ## App de madres (27/12/2026)
-Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. La base de las cuentas está hecha; falta, en este orden:
-- `familia-cuenta`: la función del servidor que abre el link y crea la cuenta, como `ninera-cuenta` después del PR 147 (marcar el link antes, soltarlo
-  si falla, liberar el mail de una cuenta suelta) y vinculando solo si el celular no cambió desde que leyó el link.
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas y el link están hechos; falta, en este orden:
 - Separar lo que comparten las dos apps, cuando esté el diseño nuevo de niñeras, y después la pantalla de entrar en `familia/`.
 - Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
   (ahí hay que mandar un link nuevo).
