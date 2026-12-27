@@ -148,3 +148,29 @@ test('sin conexión y doble toque: un solo intento, avisa y no se pierde lo escr
   expect(parches(e)).toHaveLength(1);
   verificarLimpio(e, { ignorar: [/ERR_FAILED/, /Failed to fetch/, /\[Supabase\] al guardar/] });
 });
+
+test('aceptar un celular nuevo y después guardar la temporada: el celular no vuelve atrás en pantalla', async ({ page }) => {
+  const datos = datosBase();
+  Object.assign(datos.ninieras.find(n => n.id === ID.nCarla), { telefono_pendiente: '098000099', telefono_pendiente_en: DESPUES });
+  const e = await abrirApp(page, { datos });
+  await irAModulo(page, 'ninieras');
+  await page.evaluate(() => { ninTempAbierto = true; ninTempVerTodas = true; renderTemporadasPanel(); });
+  await page.evaluate(id => resolverCambioTelefono(id, true), ID.nCarla);
+  cambiaPerfil(e, { zona: 'Pocitos' });
+  await fila(page).locator('.tq[data-q="0"]').click();
+  await fila(page).getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(toasts(page).filter({ hasText: 'Temporada de Carla guardada.' })).toBeVisible();
+  expect(await page.evaluate(id => { const n = nineraPorId(id); return [n.telefono, n.telefono_pendiente]; }, ID.nCarla)).toEqual(['098000099', null]);
+  verificarLimpio(e);
+});
+
+test('panel de temporadas: si ella guardó lo mismo que ya tenía, Cancelar igual desmarca lo de la admin', async ({ page }) => {
+  const e = await abrirPanel(page);
+  carla(e).temporada_actualizada_en = '2026-09-20T18:00:00+00:00'; // mismo día: la fila se pinta igual
+  await fila(page).locator('.tq[data-q="0"]').click();
+  await fila(page).getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(pregunta(page)).toBeVisible();
+  await page.locator('#confirm-no').click();
+  await expect(fila(page).locator('.tq.on')).toHaveCount(0);
+  verificarLimpio(e);
+});

@@ -1419,17 +1419,18 @@ async function descartarFotoPropuesta(id, antes){
    Ella puede cambiar su tipo, zona, cuenta y temporada mientras una admin tiene la ficha abierta. El
    update va con la condición de las dos fechas que mueve la app, tal como estaban en `antes`. Si no entró,
    se relee la fila: si ella tocó otra cosa, se guarda igual; si tocó lo mismo (`mios`), se pregunta.
-   `armar(fila)` devuelve qué guardar según la fila de ese momento. Devuelve { resultado, cambios, fila }
-   con 'ok', 'cancelado' (no se guardó nada; `fila` trae lo de ahora) o 'error' (ya avisado). */
+   `armar(fila)` devuelve qué guardar según la fila de ese momento. Devuelve { resultado, cambios,
+   releido } con 'ok', 'cancelado' (no se guardó nada) o 'error' (ya avisado). `releido` trae solo las
+   columnas de la app: el resto de la copia de `antes` puede haber quedado viejo. */
 const NIN_FECHAS_APP = ['perfil_actualizado_en', 'temporada_actualizada_en'];
 const NIN_COLUMNAS_APP = ['tipo', 'zona', 'cuenta_bancaria', 'temporada', 'temporada_fuente', 'temporada_lugares', 'temporada_lugares_en', ...NIN_FECHAS_APP];
 async function guardarNineraSinPisar(antes, mios, armar){
   const sinGuardar = (motivo)=>{ toast('No se pudo guardar: '+motivo, 'bad'); return { resultado: 'error' }; };
-  let fila = antes;
+  let fila = antes, releido = {};
   try {
     for(let intento=0; intento<4; intento++){
       const cambios = armar(fila);
-      if(!Object.keys(cambios).length) return { resultado: 'ok', cambios, fila };
+      if(!Object.keys(cambios).length) return { resultado: 'ok', cambios, releido };
       let q = sb.from('ninieras').update(cambios).eq('id', antes.id);
       NIN_FECHAS_APP.forEach(c=>{
         if(fila[c]===undefined) return; // base sin la columna
@@ -1437,13 +1438,14 @@ async function guardarNineraSinPisar(antes, mios, armar){
       });
       const { data, error } = await q.select('id');
       if(error) return sinGuardar(error.message);
-      if((data||[]).length) return { resultado: 'ok', cambios, fila };
+      if((data||[]).length) return { resultado: 'ok', cambios, releido };
       const { data: ahora, error: errLeer } = await sb.from('ninieras').select(NIN_COLUMNAS_APP.join(',')).eq('id', antes.id).maybeSingle();
       if(errLeer) return sinGuardar(errLeer.message);
       if(!ahora) return sinGuardar('esta niñera ya no está en el sistema.');
-      const nueva = { ...fila, ...ahora };
+      releido = Object.fromEntries(NIN_COLUMNAS_APP.map(c=>[c, ahora[c]]));
+      const nueva = { ...fila, ...releido };
       const choques = mios.filter(c=>chocaConLaApp(c, fila, nueva, cambios));
-      if(choques.length && !(await confirmarAccion(textoChoqueNinera(nueva, choques), 'Guardar lo mío'))) return { resultado: 'cancelado', fila: nueva };
+      if(choques.length && !(await confirmarAccion(textoChoqueNinera(nueva, choques), 'Guardar lo mío'))) return { resultado: 'cancelado', releido };
       fila = nueva;
     }
   } catch(e){
@@ -1496,7 +1498,7 @@ async function guardarEdicionNinera(id){
   });
   if(guardado.resultado==='cancelado'){
     const n = nineraPorId(id);
-    if(n) Object.assign(n, guardado.fila); // al cerrar y volver a abrir, ya sale lo de ahora
+    if(n) Object.assign(n, guardado.releido); // al cerrar y volver a abrir, ya sale lo de ahora
     toast('No se guardó nada. Lo que escribiste sigue acá; si querés quedarte con el cambio nuevo, cerrá y volvé a abrir la ficha.', 'bad');
     return;
   }
@@ -1526,7 +1528,7 @@ async function guardarEdicionNinera(id){
   let errExtra = null; // si falla lo de la ficha de candidata, se avisa en vez de "Cambios guardados"
   if(Object.keys(extra).length){
     const n = nineraPorId(id);
-    let candidataId = n?.candidata_id;
+    let candidataId = antes.fila.candidata_id; // la lista pudo recargarse sin ella (baja): no crear otra candidata
     if(!candidataId){
       const partes = (form.nombre||'').trim().split(' ');
       const { data:nuevaCand, error:e2 } = await sb.from('candidatas')
@@ -2363,12 +2365,15 @@ function cambiosDeTemporada(n, temporada){
 async function guardarTemporadaEnBase(id, prefix, temporada, extra={}){
   const n = nineraPorId(id);
   const antes = ninTempPintada.get(prefix) || {...n};
-  const { resultado, cambios, fila } = await guardarNineraSinPisar(antes, ['temporada'], f=>({ ...cambiosDeTemporada(f, temporada), ...extra }));
+  const { resultado, cambios, releido } = await guardarNineraSinPisar(antes, ['temporada'], f=>({ ...cambiosDeTemporada(f, temporada), ...extra }));
   if(resultado==='error') return false;
-  if(n) Object.assign(n, fila, cambios);
+  if(n) Object.assign(n, releido, cambios);
   if(resultado==='ok') return true;
   toast('No se guardó nada: quedó la temporada que ya estaba cargada.', 'bad');
   if(prefix==='paso-temp') cerrarModal();
+  // Se repinta aunque el HTML sea el mismo: si no, quedaban marcadas las quincenas que no se guardaron.
+  const wrap = document.getElementById('nin-temporadas-wrap');
+  if(wrap) wrap._htmlPintado = null;
   refrescarTrasTemporada();
   return false;
 }
