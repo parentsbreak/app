@@ -403,6 +403,23 @@ test.describe('el cierre', () => {
     verificarLimpio(e);
   });
 
+  test('la hora con − y +: cinco minutos por toque, también al pasar la medianoche, y actualiza la diferencia', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:30' });
+    await abrirCierre(page);
+    await expect(page.locator('#cierre-hora')).toHaveValue('22:00');
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '5 minutos más' }).click();
+    await expect(page.locator('#cierre-hora')).toHaveValue('22:15');
+    await expect(page.locator('#cierre-diferencia')).toContainText('15 min');
+    await page.getByRole('button', { name: '5 minutos menos' }).click();
+    await expect(page.locator('#cierre-hora')).toHaveValue('22:10');
+    await page.fill('#cierre-hora', '23:58');
+    await page.getByRole('button', { name: '5 minutos más' }).click();
+    await expect(page.locator('#cierre-hora')).toHaveValue('00:03');
+    await page.getByRole('button', { name: '5 minutos menos' }).click();
+    await expect(page.locator('#cierre-hora')).toHaveValue('23:58');
+    verificarLimpio(e);
+  });
+
   test('sin gasto: lo que falta, el cuerpo exacto, "¡Gracias, Ana!" y los avisos al equipo', async ({ page }) => {
     const e = await abrir(page, { hora: '22:30' });
     await abrirCierre(page);
@@ -412,6 +429,8 @@ test.describe('el cierre', () => {
     await page.locator('input[name="cierre-gasto"][value="no"]').check();
     await page.locator('#cierre-comentarios').fill('  El más chico tuvo fiebre, avisé a la madre.  ');
     await page.locator('input[name="cierre-estrellas"][value="4"]').check();
+    // Se pintan hasta la elegida.
+    await expect.poll(() => page.locator('.estrella').evaluateAll(xs => { const c = xs.map(x => getComputedStyle(x, '::before').color); return c.map(y => y === c[0]); })).toEqual([true, true, true, true, false]);
     await page.locator('input[name="cierre-volver"][value="otros"]').check();
     await page.locator('#cierre-jugaron').fill('Legos y cartas');
     await page.locator('#cierre-equipo').fill('La casa no tenía luz en el baño');

@@ -414,6 +414,7 @@ test.describe('"Cómo llegar" en la tarjeta del traslado', () => {
     await tarjeta(page).getByRole('button', { name: 'Cómo llegar al destino' }).click();
     await expect(links(page).first()).toHaveAttribute('href', `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Destino Inventado 2')}`);
     await abrirCierre(page);
+    await pasoLaPausa(page); // "Volver" queda justo donde levantó el dedo
     await page.getByRole('button', { name: 'Volver' }).click();
     await verAcciones(page, ['Cerrar el traslado']);
     await expect(tarjeta(page).locator('.dia-llegar')).toBeEmpty();

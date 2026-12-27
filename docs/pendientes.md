@@ -38,7 +38,7 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
 - `descargarCSV` (js/postulantes.js): un texto que empieza con `=`, `+`, `-` o `@` Excel lo toma como fórmula, y ahora la ruta de un traslado la escribe la madre.
 - App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; mirar también `ninera/`).
 - Los avisos de `toast()` (panel y niñeras; en `familia/` ya está) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
-- App de niñeras: sin conexión, "Cerrar sesión" dice que no se pudo, pero supabase-js ya sacó la sesión del celular (arreglado en `familia/`).
+- Inicio nuevo de niñeras (27/12/2026, PR 156 y 157), para probar en el iPhone real: deslizar el botón grande (que no baje la página), los dos toques que preguntan y VoiceOver.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
 
