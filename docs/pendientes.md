@@ -46,8 +46,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   del chat con el teclado abierto (`100dvh`) y un push con la app ya abierta.
 - Etapa 9 (31/10/2026): apagar `temporada.html`, `temporada-ninera`, `TEMPORADA_URL` y el mensaje de difusión
   cuando todas las activas tengan la app (PR aparte, con OK; `decisiones.md` 10).
-- Etapa 9 (31/10/2026): la corrección de la temporada desde el panel no se condiciona a `temporada_actualizada_en`:
-  puede pisar un guardado que la niñera acaba de hacer en la app (igual que "Editar").
 - Etapa 9 (31/10/2026): probar en un iPhone real el teclado del campo "¿Dónde?" de la temporada y los pasos para
   activar los avisos en Ajustes.
 - Etapa 5 (01/11/2026): `app_config 'pedidos_app'.solo_practica` está prendido (por la app solo salen pedidos de práctica, a
@@ -120,8 +118,8 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Perfil de la niñera (27/10/2026): un segmento de zona que no es un grupo de `zona_grupos` se pierde cuando
   ella guarda desde la app. Pregunta de producto para Diego: ¿se conserva o se descarta?
 - `.ics` de "Próximos sittings" (27/10/2026): falta probar la descarga en la app instalada en un iPhone real.
-- "Editar" en la ficha de la niñera (panel, 27/10/2026) puede pisar un cambio que ella acaba de hacer desde
-  la app (cuenta bancaria, zonas, tipo): condicionar el guardado a `perfil_actualizado_en`, como la foto.
+- "Recuperar" un borrador de la ficha de la niñera (panel, 27/12/2026) vuelve a poner todos los campos de cuando se
+  escribió: si ella cambió su cuenta después, el borrador trae la vieja. Recuperar solo lo que la admin había tocado.
 - `ninera-cuenta`: con `email_exists` (cuenta huérfana de un alta anterior, por ejemplo si falló
   borrarla) buscar el usuario por mail y vincularlo; hoy da 500 en cada reintento.
 - `ninera-cuenta`: en un reset con dos pedidos en paralelo gana el último `updateUserById`; conviene
