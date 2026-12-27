@@ -6,7 +6,7 @@
 // simulador (tests/support/rpc-carsitting.js, la misma regla que la base). Bruno hace solo traslados; Ana, solo sittings.
 // Datos inventados.
 const { test, expect } = require('@playwright/test');
-const { abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
 const { errorRpc } = require('./support/rpc-ninera');
 const { ID, datosBase } = require('./support/datos');
 
@@ -271,6 +271,7 @@ test.describe('fallas', () => {
     const e = await abrir(page, { ruta: '/ninera/#carsitting' });
     await expect(page.locator('h1')).toHaveText('Datos de carsitting');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await bajosParaElDedo(page)).toEqual([]);
     await page.screenshot({ path: 'test-results/ninera-carsitting-390.png', fullPage: true });
     verificarLimpio(e);
   });

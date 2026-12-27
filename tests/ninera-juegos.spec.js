@@ -4,7 +4,7 @@
 // el ta-te-ti (gana, empate, de nuevo) y el diario; que no guarden nada; que las lecciones sin kit no tengan juegos y
 // 390 px. Datos inventados.
 const { test, expect } = require('@playwright/test');
-const { abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
 const { ID, datosBase } = require('./support/datos');
 
 const RUIDO = { ignorar: [/status of [45]\d\d/, /Failed to load resource|ERR_FAILED|Failed to fetch/] };
@@ -190,6 +190,8 @@ test.describe('los juegos de la guía', () => {
     for (const nombre of ['Búsqueda del tesoro', 'Bingo de la plaza', 'Sopa de letras', 'Laberinto', 'Ta-te-ti', 'Hoy con mi niñera']) {
       await pestanas(page).filter({ hasText: nombre }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), nombre).toBeLessThanOrEqual(390);
+      // Las letras de la sopa son más chicas a propósito: si no, no entran las diez columnas.
+      expect(await bajosParaElDedo(page, '.kitnav button, .kit .mini, .guia-leccion .src a'), nombre).toEqual([]);
       const caja = await hojaVisible(page).boundingBox();
       expect(caja.x + caja.width, nombre).toBeLessThanOrEqual(390);
       if (nombre === 'Bingo de la plaza' || nombre === 'Sopa de letras') {
