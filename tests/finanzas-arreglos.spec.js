@@ -207,7 +207,7 @@ test.describe('si la base falla al leer Finanzas', () => {
     await expect(page.locator('#fin-summary')).toContainText('No pudimos conectarnos. Revisá tu conexión y volvé a intentar.', { timeout: 20000 });
     await expect(page.locator('#fin-summary button', { hasText: 'Reintentar' })).toBeVisible();
     await expect(page.locator('#modcontent')).not.toContainText('Failed to fetch');
-    expect(await page.evaluate(() => [textoErrorBase({ message: 'TypeError: Load failed' }), textoErrorBase({ message: 'falla simulada' })]))
+    expect(await page.evaluate(() => [textoErrorBase({ message: 'TypeError: The network connection was lost.' }), textoErrorBase({ message: 'falla simulada' })]))
       .toEqual(['No pudimos conectarnos. Revisá tu conexión y volvé a intentar.', 'Error de conexión con la base: falla simulada']);
     verificarLimpio(e, { ignorar: [...IGNORAR_RED, /Failed to fetch|ERR_FAILED/] });
   });

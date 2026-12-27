@@ -32,7 +32,7 @@ async function afterRrhhRender(){
 // Sin internet, el navegador dice "TypeError: Failed to fetch" (en el iPhone, "Load failed"): no se muestra (26/12/2026).
 function textoErrorBase(e){
   const msg = String(e?.message||e);
-  return /failed to fetch|load failed|networkerror/i.test(msg) ? 'No pudimos conectarnos. Revisá tu conexión y volvé a intentar.' : `Error de conexión con la base: ${msg}`;
+  return /failed to fetch|load failed|networkerror|network connection was lost|appears to be offline/i.test(msg) ? 'No pudimos conectarnos. Revisá tu conexión y volvé a intentar.' : `Error de conexión con la base: ${msg}`;
 }
 function errBox(e){ return `<div class="warnbox">${escaparHtml(textoErrorBase(e))}</div>`; }
 
