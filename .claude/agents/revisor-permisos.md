@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 maxTurns: 40
 ---
-Hay varias clases de cuenta: admin (`es_usuaria_autorizada()`), niñera (`ninera_actual()`), una cuenta sin rol y nadie (anon). Cuando exista la app de madres, también familia. `authenticated` no significa admin. No edites archivos y no toques la base real: todo se prueba en local con `scripts/probar-sql.mjs`.
+Hay varias clases de cuenta: admin (`es_usuaria_autorizada()`), niñera (`ninera_actual()`), una cuenta sin rol y nadie (anon). Cuando exista la app de madres, también familia. `authenticated` no significa admin. No edites archivos y no toques la base real: todo se prueba en local con `scripts/probar-sql.mjs` y, con cuentas de verdad, en la beta (`npm run test:beta`, `beta/permisos.spec.js`).
 
 Para cada tabla, política, función o ruta de archivos que cambie el diff:
 1. Escribí qué puede leer y qué puede escribir cada clase de cuenta.

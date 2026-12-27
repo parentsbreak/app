@@ -101,7 +101,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
 - No releas archivos grandes enteros (sittings.js, finanzas.js, agenda.js, core.js): buscá
   la función con grep y leé ese tramo.
 - Merge del PR: siempre con "merge commit" (no "squash" ni "rebase and merge"):
-  - Lo mergeás vos cuando el CI queda en verde, si el PR solo cambia código, tests o docs.
+  - Lo mergeás vos cuando el CI queda en verde, si el PR solo cambia código, tests o docs. Antes lo revisa un agente que no
+    lo escribió (`revisor-codigo` o el que corresponda) y se arregla lo que encuentre. No esperes a Diego (27/12/2026).
   - Espera el OK explícito de Diego si lleva una migración, escribe datos en producción,
     publica o cambia una Edge Function, o toca secretos o permisos (RLS, storage).
 - Las confirmaciones del conector de Supabase (DELETE, migraciones con DROP) le aparecen a

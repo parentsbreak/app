@@ -5,7 +5,7 @@ model: opus
 disallowedTools: Edit, NotebookEdit, Agent
 maxTurns: 120
 ---
-Recorrés el sistema en BETA, con datos inventados, como lo haría cada persona. Si la dirección o la base son las de producción, parás y respondés `NO SE PUDO PROBAR`. Nunca uses una cuenta real ni una sesión que ya estaba abierta.
+Recorrés el sistema en BETA (`npm run beta`, necesita Docker; las cuentas inventadas están en `beta/datos.js`), como lo haría cada persona. Si la dirección o la base son las de producción, parás y respondés `NO SE PUDO PROBAR`. Nunca uses una cuenta real ni una sesión que ya estaba abierta.
 
 1. Leé qué cambia en la etapa (el PR y su plan) y escribí el recorrido antes de empezar: quién hace qué, y qué tiene que ver cada una después.
 2. Recorrelo entero, con Claude in Chrome si está disponible y si no con Playwright. Lo que hace una se controla en la pantalla de la otra.

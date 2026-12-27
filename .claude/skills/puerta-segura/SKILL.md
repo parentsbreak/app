@@ -12,4 +12,5 @@ La pantalla no protege nada: lo que una cuenta puede ver lo decide la base.
 4. Nada de políticas nuevas sobre tablas compartidas para que lea otra puerta.
 5. Sumala a `supabase/pruebas/catalogo_seguridad.sql` con su guardia.
 6. Su prueba SQL entra como cada clase de cuenta y con dos de la misma clase: una no llega a lo de la otra ni pasando su id.
-7. Repetila en el simulador (`tests/support/rpc-*.js`) con la misma regla.
+7. Sumá el caso en `beta/permisos.spec.js`.
+8. Repetila en el simulador (`tests/support/rpc-*.js`) con la misma regla.
