@@ -164,6 +164,28 @@ test.describe('la pantalla', () => {
     verificarLimpio(e);
   });
 
+  test('desde el Perfil, "Volver" y el final del envío llevan al Perfil; cada foto con su botón y su vista previa', async ({ page }) => {
+    const e = await abrir(page, { filas: [filaBruno({ revision: 'aprobado', aprobado_en: '2026-10-03T13:00:00Z' })] });
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await filaCarsitting(page).click();
+    await page.getByRole('button', { name: 'Volver', exact: true }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    await filaCarsitting(page).click();
+    await expect(page.locator('.elegir-foto .btn')).toHaveText(Array(7).fill('Cambiar foto')); // ya estaban cargadas
+    await elegirFotos(page, ['asientos']);
+    await expect(page.locator('.foto-previa:visible')).toHaveCount(1);
+    await expect(page.locator('#cs-foto-asientos-previa')).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.locator('.mensaje')).toHaveText('¡Listo! Gracias.');
+    await page.getByRole('button', { name: 'Volver al Perfil' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    // Abierta después desde un link, vuelve al inicio.
+    await page.evaluate(() => irA('#carsitting'));
+    await page.getByRole('button', { name: 'Volver', exact: true }).click();
+    await expect(page.locator('#inicio-carsitting')).toBeAttached();
+    verificarLimpio(e);
+  });
+
   test('el Perfil de una niñera que solo hace sittings no tiene la fila Carsitting', async ({ page }) => {
     const e = await abrir(page, { ninera: ID.nAna });
     await page.locator('#barra-ninera [data-tab="perfil"]').click();

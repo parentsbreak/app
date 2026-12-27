@@ -241,3 +241,31 @@ function ocultarBarraNinera(){
   if(nav) nav.hidden = true;
   document.body.classList.remove('con-barra');
 }
+
+/* ---- Elegir una foto (27/12/2026, rediseño PR 4) ----
+   Botón propio con vista previa en lugar del "Seleccionar archivo / Ningún archivo seleccionado" del navegador. El input
+   sigue estando (escondido): lo abre el botón o su label. alElegir: el nombre de la función que recibe el input. */
+function htmlElegirFoto({ id, que, alElegir, redonda = false, cargada = false }){
+  const texto = cargada ? 'Cambiar foto' : 'Elegir foto';
+  return `<div class="elegir-foto" data-cargada="${cargada}">
+      <input type="file" id="${id}" class="solo-lector" tabindex="-1" accept="image/*" onchange="mostrarFotoElegida(this);${alElegir}(this)">
+      <img id="${id}-previa" class="foto-previa${redonda ? ' redonda' : ''}" alt="Vista previa: ${escaparHtml(que)}" hidden>
+      <button type="button" class="btn ghost" aria-label="${texto}: ${escaparHtml(que)}" data-que="${escaparHtml(que)}" onclick="document.getElementById(${argJs(id)}).click()">${texto}</button>
+    </div>`;
+}
+function mostrarFotoElegida(input){
+  const caja = input.closest('.elegir-foto');
+  const img = caja.querySelector('.foto-previa');
+  const boton = caja.querySelector('.btn');
+  const file = input.files && input.files[0];
+  boton.textContent = file || caja.dataset.cargada === 'true' ? 'Cambiar foto' : 'Elegir foto';
+  boton.setAttribute('aria-label', `${boton.textContent}: ${boton.dataset.que}`);
+  img.hidden = !file;
+  if(!file){ img.removeAttribute('src'); return; }
+  const url = URL.createObjectURL(file);
+  // Ya dibujada, la dirección temporal no hace falta. Una que el navegador no puede mostrar queda sin vista previa: si no
+  // sirve, lo dice el aviso al guardar.
+  img.onload = () => URL.revokeObjectURL(url);
+  img.onerror = () => { URL.revokeObjectURL(url); if(input.files[0] === file) img.hidden = true; };
+  img.src = url;
+}
