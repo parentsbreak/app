@@ -299,7 +299,7 @@ button.aviso-item:hover{border-color:var(--accent);}
 .guia-leccion td,.guia-leccion th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;}
 .guia-leccion .n{font-variant-numeric:tabular-nums;white-space:nowrap;}
 .guia-leccion .src{font-size:13px;color:var(--ink-soft);}
-.guia-leccion .src a{display:inline-block;padding:14px 0;color:var(--ink-soft);}
+.guia-leccion .src a{padding:14px 0;color:var(--ink-soft);}
 .guia-leccion .emerg{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}
 .guia-leccion .num{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;}
 .guia-leccion .num b{font-size:22px;color:var(--clay-text);user-select:all;}

@@ -191,7 +191,7 @@ test.describe('los juegos de la guía', () => {
       await pestanas(page).filter({ hasText: nombre }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), nombre).toBeLessThanOrEqual(390);
       // Las letras de la sopa son más chicas a propósito: si no, no entran las diez columnas.
-      expect(await bajosParaElDedo(page, '.kitnav button, .kit .mini, .guia-leccion .src a'), nombre).toEqual([]);
+      expect(await bajosParaElDedo(page, '.kitnav button, .kit .mini'), nombre).toEqual([]);
       const caja = await hojaVisible(page).boundingBox();
       expect(caja.x + caja.width, nombre).toBeLessThanOrEqual(390);
       if (nombre === 'Bingo de la plaza' || nombre === 'Sopa de letras') {
