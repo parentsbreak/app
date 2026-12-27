@@ -577,7 +577,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   `set local request.jwt.claims` (de ahí salen `auth.uid()`, `auth.jwt()` y `auth.email()`).
 - supabase-js 2.117.2 está en el repo (`vendor/`, desde el 05/10/2026): la app y los tests lo
   cargan de ahí, sin CDN. `tests/estatico.spec.js` controla la versión y el sha256.
-- El CI corre todo en cada PR (`.github/workflows/tests.yml`), en tandas a la vez: Chromium, la app de niñeras y lo básico del
+- El CI corre todo en cada PR (`.github/workflows/tests.yml`), en tandas a la vez: las pruebas de la base (`supabase/pruebas/*.sql`, PGlite), Chromium, la app de niñeras y lo básico del
   panel en el motor de Safari (`--project=iphone`, `EN_SAFARI` en `playwright.config.js`) y la beta. En local, `npm test` corre
   los dos navegadores: para uno solo, `--project=escritorio`.
 - Beta (`beta/`, 27/12/2026): `npm run test:beta` levanta en Docker un Supabase completo (cuentas, permisos, archivos y Realtime

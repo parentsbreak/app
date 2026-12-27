@@ -28,4 +28,4 @@ http.createServer((req, res) => {
     if (texto.includes(REF_PROD)) return responder(res, 500, 'text/plain', `${ruta} todavía nombra a producción`);
     return responder(res, 200, TIPOS[ext], texto);
   });
-}).listen(PUERTO, () => console.log(`Beta en http://localhost:${PUERTO} (panel) y http://localhost:${PUERTO}/ninera/ (niñeras)`));
+}).listen(PUERTO, '127.0.0.1', () => console.log(`Beta en http://localhost:${PUERTO} (panel) y http://localhost:${PUERTO}/ninera/ (niñeras)`));

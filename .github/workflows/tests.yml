@@ -53,6 +53,18 @@ jobs:
             test-results/
           retention-days: 14
 
+  # Las pruebas de la base (permisos, plata, avisos) en un Postgres en memoria: scripts/probar-sql.mjs.
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --prefix "$RUNNER_TEMP/pglite" --ignore-scripts @electric-sql/pglite@0.6.4
+      - run: PGLITE_DIR="$RUNNER_TEMP/pglite" node scripts/probar-sql.mjs supabase/pruebas/*.sql
+
   # El recorrido de un pedido y los permisos contra un Supabase de verdad, armado y borrado en cada corrida (beta/).
   beta:
     runs-on: ubuntu-24.04

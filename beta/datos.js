@@ -12,7 +12,7 @@ const CUENTAS = {
 };
 // En el orden que piden las claves foráneas. Lo que no está no hace falta para el recorrido.
 const TABLAS = ['zona_grupos', 'familias', 'hijos_familia', 'ninieras', 'asignaciones', 'solicitudes', 'sittings_traslados', 'app_config',
-  'tarifas_traslado_config', 'gastos_generales', 'gastos_fijos'];
+  'tarifas_traslado_config', 'gastos_generales', 'gastos_fijos', 'candidatas', 'chat_mensajes'];
 
 // Pide a la base de la beta. Sin sesión va con la clave secreta, que se salta los permisos: solo para sembrar y revisar.
 async function pedir(beta, ruta, { metodo = 'GET', cuerpo, sesion, clave = beta.secreta, cabeceras = {} } = {}) {
@@ -55,8 +55,13 @@ async function sembrar(beta) {
   Object.assign(datos.solicitudes.find(s => s.id === ID.sPractica), { fecha: dia(5), cobro_familia: 1140 });
   for (const n of datos.ninieras) if (n.user_id) Object.assign(n, { app_activada_en: new Date().toISOString(), perfil_app_en: new Date().toISOString() });
   for (const tabla of TABLAS) await insertar(tabla, datos[tabla]);
+  await insertar('chat_mensajes', [{ ninera_id: ID.nPractica, de: 'admin', autor: 'Prueba', texto: 'Hola' }]);
+  await insertar('gastos_extra', [{ sitting_id: datos.sittings_traslados[0].id, concepto: 'Boleto', monto: 100, pagado_por: 'ninera', comprobante: 'inventado.jpg' }]);
+  await insertar('ajustes_saldo', [{ sujeto: 'familia', familia_id: ID.fUno, nombre: 'Familia Prueba Uno', monto: 100, motivo: 'Inventado' }]);
+  await insertar('precios_ninera_familia', [{ familia_id: ID.fUno, ninera_id: ID.nCarla, pago_hora: 300 }]);
+  await insertar('app_secrets', [{ clave: 'inventado', valor: 'inventado' }]);
   const [guia] = await exigir(beta, '/rest/v1/app_config?id=eq.guia&select=valor');
   await insertar('guia_firmas', [{ ninera_id: ID.nPractica, version: guia.valor.version_vigente, nombre: 'Niñera (práctica)', firma_ruta: `firmas/${ID.nPractica}/${dia(0)}.png` }]);
 }
 
-module.exports = { sembrar, pedir, exigir, entrar, dia, CUENTAS, CLAVE_CUENTAS };
+module.exports = { sembrar, pedir, exigir, entrar, CUENTAS, CLAVE_CUENTAS };
