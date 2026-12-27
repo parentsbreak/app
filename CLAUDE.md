@@ -101,7 +101,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
 - No releas archivos grandes enteros (sittings.js, finanzas.js, agenda.js, core.js): buscá
   la función con grep y leé ese tramo.
 - Merge del PR: siempre con "merge commit" (no "squash" ni "rebase and merge"):
-  - Lo mergeás vos cuando el CI queda en verde, si el PR solo cambia código, tests o docs.
+  - Lo mergeás vos cuando el CI queda en verde, si el PR solo cambia código, tests o docs. Antes lo revisa un agente que no
+    lo escribió (`revisor-codigo` o el que corresponda) y se arregla lo que encuentre. No esperes a Diego (27/12/2026).
   - Espera el OK explícito de Diego si lleva una migración, escribe datos en producción,
     publica o cambia una Edge Function, o toca secretos o permisos (RLS, storage).
 - Las confirmaciones del conector de Supabase (DELETE, migraciones con DROP) le aparecen a
@@ -109,12 +110,19 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
   mirando. Si se cancela o vence, no reintentes en loop: pasale el SQL exacto para que lo
   corra él en el SQL Editor, y después verificá el resultado con una consulta de lectura.
 
+## Agentes y skills del repo (27/12/2026)
+- Skills en `.claude/skills/`: `pantalla-app`, `puerta-segura`, `migracion`, `arreglar-bug` y `cerrar-tarea`. Usá la que toque antes de empezar.
+- Agentes en `.claude/agents/`, revisan y no editan: `revisor-codigo`, `revisor-permisos`, `probador`, `revisor-pantallas`
+  (los que pida `cerrar-tarea`) y `control-final` (una vez por etapa, en beta). Diego aprobó que se usen (26/12/2026).
+- `.claude/hooks/guardia.py` frena los push a main, los forzados, `git add .` y los archivos con claves. Si frena algo, seguí el
+  camino que dice; no lo esquives. Lo prueba `tests/guardia.spec.js`.
+
 ## Worktrees
 Forma de trabajo desde el 20/10/2026:
 - Diego trabaja en el worktree principal (`main`), una tarea por vez, un chat por tarea. No
   crea worktrees aparte salvo que lo pida.
 - Al empezar: actualizá main (`git pull`), creá la rama de la tarea y explicale a Diego en 3 a
-  5 líneas simples qué vas a hacer, qué archivos tocás y si hay algo en producción. Esperá su OK.
+  5 líneas simples qué vas a hacer, qué archivos tocás y si hay algo en producción. Arrancá sin esperar su OK, salvo en lo que lo necesita ("Cómo trabajamos").
 - Al terminar: después del merge, volvé a main, actualizalo y cerrá con "Listo, mergeado" más
   el reporte de 10 líneas.
 

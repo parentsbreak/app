@@ -861,7 +861,9 @@ test.describe('arranque con sesión', () => {
     await expect(page.locator('#app')).toContainText(texto);
     await page.unroute(/rpc\/ninera_actual/);
     await page.route(/rpc\/ninera_actual/, r => r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Could not find the function public.ninera_actual in the schema cache' } }));
+    const respuesta404 = page.waitForResponse(r => /rpc\/ninera_actual/.test(r.url()) && r.status() === 404); // el texto de antes sigue en pantalla: sin esto, el unroute llega primero
     await page.getByRole('button', { name: 'Reintentar' }).click();
+    await respuesta404;
     await expect(page.locator('#app')).toContainText(texto);
     await page.unroute(/rpc\/ninera_actual/);
     await page.getByRole('button', { name: 'Reintentar' }).click();
