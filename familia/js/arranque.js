@@ -9,7 +9,7 @@ async function bootFamilia(){
     sbf.auth.onAuthStateChange((evento, sesion) => {
       const estabaAdentro = !!sesionFamilia;
       sesionFamilia = sesion;
-      if(evento === 'SIGNED_OUT' && estabaAdentro) salirFamilia();
+      if(evento === 'SIGNED_OUT' && estabaAdentro && !cerrandoFamilia) sesionVencidaFamilia();
     });
     const token = new URLSearchParams(location.search).get('i');
     await (token ? pantallaLinkFamilia(token) : arrancarFamilia());
@@ -40,6 +40,7 @@ async function seguirConSesionFamilia(){
   if(inicio.error && inicio.error.code !== 'PGRST202'){ mostrarErrorFamilia(); return; }
   datosFamilia = inicio.data || null;
   if(!datosFamilia){ pantallaMuyProntoFamilia(); return; } // la base todavía no tiene los pedidos
+  datosFamiliaEn = Date.now();
   leerBorradorPedido();
   pintarVistaFamilia();
 }

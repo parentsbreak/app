@@ -18,7 +18,12 @@ function rpcFamilia(estado, { ahora }) {
     familia_pedir: ({ p_id, p_pedido: p }) => {
       exigirActiva();
       const { pedidos, chicos, conocidas } = estado.familia, hoy = fechaMontevideo(ahora);
-      if (pedidos.some(x => x.id === p_id)) return p_id;
+      const huella = JSON.stringify(p), previo = estado.enviosFamilia[p_id];
+      if (previo) {
+        if (previo.cancelado) throw errorRpc('cancelado');
+        if (previo.huella !== huella) throw errorRpc('ya_enviado');
+        return p_id;
+      }
       const hora = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Montevideo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ahora));
       if (!['puntual', 'fijo', 'traslado'].includes(p.tipo)) throw errorRpc('tipo');
       if (!p.hora_inicio) throw errorRpc('horario');
@@ -27,7 +32,8 @@ function rpcFamilia(estado, { ahora }) {
       if (p.tipo === 'traslado' ? !(p.origen?.trim() && p.destino?.trim()) : false) throw errorRpc('ruta');
       if (p.tipo !== 'traslado' && (!p.hora_fin || p.hora_fin === p.hora_inicio)) throw errorRpc('horario');
       if ((!p.chicos.length && chicos.length) || p.chicos.some(id => !chicos.some(c => c.id === id))) throw errorRpc('chicos');
-      if (p.preferidas.some(id => !conocidas.some(n => n.id === id))) throw errorRpc('ninera');
+      if (p.preferidas.length > 10 || p.preferidas.some(id => !conocidas.some(n => n.id === id))) throw errorRpc('ninera');
+      estado.enviosFamilia[p_id] = { huella };
       pedidos.push({ id: p_id, tipo: p.tipo, fecha: p.fecha, dias: p.dias || null, hora_inicio: p.hora_inicio, hora_fin: p.hora_fin || null,
         origen: p.origen || null, destino: p.destino || null, estado: 'recibido' });
       return p_id;
@@ -37,6 +43,7 @@ function rpcFamilia(estado, { ahora }) {
       const i = estado.familia.pedidos.findIndex(x => x.id === p_id);
       if (i < 0) throw errorRpc('no_existe');
       estado.familia.pedidos.splice(i, 1);
+      if (estado.enviosFamilia[p_id]) estado.enviosFamilia[p_id].cancelado = true;
       return null;
     },
   };

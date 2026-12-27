@@ -6,13 +6,14 @@ const PASOS_PEDIDO = { puntual: ['tipo', 'dia', 'hora', 'chicos', 'quien', 'revi
   traslado: ['tipo', 'dia', 'viaje', 'chicos', 'quien', 'revisar'] };
 const MAX_DIAS_PEDIDO = 180; // el mismo tope que familia_pedir
 const MIN_HORAS_PEDIDO = 60, MAX_HORAS_PEDIDO = 16 * 60; // hasta donde llegan los botones de media hora
+const MAX_PREFERIDAS = 10; // el mismo tope que familia_pedir
 let pedidoFamilia = null; // el que se está armando
 let semanasPedido = 5;
 
 function pedidoNuevo(){
   // El id va desde ahora: si la respuesta se pierde y se vuelve a enviar, es el mismo pedido.
   return { id: crypto.randomUUID(), tipo: '', fecha: '', dias: [], ini: 20 * 60, fin: 0, origen: '', destino: '', recibe: '', nota: '',
-    chicos: datosFamilia.chicos.map(c => c.id), preferidas: [], repetido: false, enviadoComo: '' };
+    chicos: datosFamilia.chicos.map(c => c.id), preferidas: [], repetido: false, hechos: [] }; // hechos: las preguntas que ya contestó
 }
 function duracionPedido(f){ return (f.fin - f.ini + 1440) % 1440; }
 
@@ -24,14 +25,17 @@ function guardarBorradorPedido(f){
     else localStorage.removeItem(CLAVE_BORRADOR_PEDIDO);
   }catch(e){ /* sin lugar o en modo privado: sigue en memoria */ }
 }
-// Solo el de esta cuenta, con el día todavía por venir y sin chicos ni niñeras que ya no estén.
+function yaLlegoPedido(f){ return datosFamilia.pedidos.some(p => p.id === f.id); }
+// Solo el de esta cuenta, si no llegó ya, y sin chicos ni niñeras que ya no estén. Si el día pasó, se vuelve a preguntar.
 function leerBorradorPedido(){
   pedidoFamilia = null;
   try{
     const { de, f } = JSON.parse(localStorage.getItem(CLAVE_BORRADOR_PEDIDO)) || {};
-    if(!f || de !== sesionFamilia.user.id || !PASOS_PEDIDO[f.tipo] || (f.fecha && f.fecha < todayISO())) return;
+    if(!f || de !== sesionFamilia.user.id || !PASOS_PEDIDO[f.tipo]) return;
+    if(yaLlegoPedido(f)){ guardarBorradorPedido(null); return; }
     const estan = (ids, lista) => ids.filter(id => lista.some(x => x.id === id));
     pedidoFamilia = { ...pedidoNuevo(), ...f, chicos: estan(f.chicos, datosFamilia.chicos), preferidas: estan(f.preferidas, datosFamilia.conocidas) };
+    if(pedidoFamilia.fecha && pedidoFamilia.fecha < todayISO()) Object.assign(pedidoFamilia, { fecha: '', fechaElegida: false });
   }catch(e){ console.warn('[borrador del pedido]', e); }
 }
 function cambiarPedido(cambios){ guardarBorradorPedido({ ...pedidoFamilia, ...cambios }); }
@@ -50,24 +54,25 @@ function pasoPedido(){ return pasosPedido().includes(history.state?.paso) ? hist
 function irAlPaso(paso){ irFamilia('pedir', { paso }); }
 function empezarPedido(){
   semanasPedido = 5;
-  guardarBorradorPedido(null);
-  pedidoFamilia = pedidoNuevo(); // se guarda recién cuando elige algo
+  pedidoFamilia = pedidoNuevo(); // se guarda, y pisa el que hubiera a medias, recién cuando elige algo
   irAlPaso('tipo');
 }
 function repetirPedido(){
   const u = datosFamilia.ultimo;
   semanasPedido = 5;
-  guardarBorradorPedido({ ...pedidoNuevo(), tipo: 'puntual', ini: minutosFamilia(u.hora_inicio), fin: minutosFamilia(u.hora_fin), preferidas: u.ninera_id ? [u.ninera_id] : [], repetido: true });
+  guardarBorradorPedido({ ...pedidoNuevo(), tipo: 'puntual', ini: minutosFamilia(u.hora_inicio), fin: minutosFamilia(u.hora_fin), preferidas: u.ninera_id ? [u.ninera_id] : [], repetido: true,
+    hechos: PASOS_PEDIDO.puntual.filter(p => p !== 'dia') });
   irAlPaso('dia');
 }
-// Al primer paso que falta; si no falta nada, a revisar.
+// A la primera pregunta sin contestar; si no falta ninguna, a revisar.
 function seguirPedido(){
   semanasPedido = 5;
-  irAlPaso(pasosPedido().find(p => !PREGUNTAS_PEDIDO[p]().listo) || 'revisar');
+  irAlPaso(pasosPedido().slice(0, -1).find(p => !pedidoFamilia.hechos.includes(p) || !PREGUNTAS_PEDIDO[p]().listo) || 'revisar');
 }
 function siguientePaso(){
   const pasos = pasosPedido(), paso = pasoPedido();
   if(!PREGUNTAS_PEDIDO[paso]().listo) return;
+  cambiarPedido({ hechos: [...new Set([...pedidoFamilia.hechos, paso])] });
   // Repetir: solo pregunta el día. Desde "Cambiar", se vuelve a revisar.
   irAlPaso(pedidoFamilia.repetido || history.state.cambia ? 'revisar' : pasos[pasos.indexOf(paso) + 1]);
 }
@@ -85,16 +90,15 @@ const PREGUNTAS_PEDIDO = {
     `<button type="button" class="chip" id="sem-${d}" onclick="elegirDiaFijo(${argJs(d)})" aria-label="${nombre}" aria-pressed="${pedidoFamilia.dias.includes(d)}">${mayusculaFamilia(nombre.slice(0, 2))}</button>`).join('')}</div>
     <h2>¿A partir de cuándo?</h2>${htmlCalendarioPedido()}` }),
   hora: () => {
-    const f = pedidoFamilia, dura = duracionPedido(f), paso = yaPasoPedido(f);
-    return { pregunta: '¿De qué hora a qué hora?', listo: dura > 0 && !paso, html: `${htmlHoraPedido('Desde', 'ini')}${htmlHoraPedido('Hasta', 'fin')}
-      <p class="cuenta" role="status">${paso ? '<b>Esa hora ya pasó.</b> Elegí una más tarde.' : !dura ? '<b>Elegí a qué hora termina.</b>'
-        : `<b>Son ${duracionFamilia(dura)}.</b> ${f.fin < f.ini ? 'Termina al día siguiente. ' : ''}${dura > MAX_HORAS_PEDIDO ? 'Fijate si está bien.' : 'Es aproximado.'}`}</p>` };
+    const f = pedidoFamilia;
+    return { pregunta: '¿De qué hora a qué hora?', listo: duracionPedido(f) > 0 && !yaPasoPedido(f), html: `${htmlHoraPedido('Desde', 'ini')}${htmlHoraPedido('Hasta', 'fin')}
+      <p class="cuenta">${textoCuentaHoras()}</p>` };
   },
   viaje: () => {
     const f = pedidoFamilia, campo = (id, etiqueta, ejemplo, max) => `<label for="viaje-${id}">${etiqueta}</label>
       <input id="viaje-${id}" class="campo" autocomplete="off" maxlength="${max}" placeholder="Por ejemplo: ${ejemplo}" value="${escaparHtml(f[id])}" oninput="escribirPedido(${argJs(id)}, this.value)">`;
     return { pregunta: '¿De dónde a dónde?', listo: !!f.origen.trim() && !!f.destino.trim() && !yaPasoPedido(f), html: `${htmlHoraPedido('Sale', 'ini')}
-      ${yaPasoPedido(f) ? '<p class="cuenta" role="status"><b>Esa hora ya pasó.</b> Elegí una más tarde.</p>' : ''}
+      <p class="cuenta">${textoCuentaHoras()}</p>
       ${campo('origen', 'Desde', 'el colegio', 300)}${campo('destino', 'Hasta', 'casa', 300)}${campo('recibe', '¿Quién los recibe? (opcional)', 'la abuela', 120)}` };
   },
   chicos: () => ({ pregunta: pedidoFamilia.tipo === 'traslado' ? '¿Quiénes viajan?' : '¿Con quién se queda?', listo: pedidoFamilia.chicos.length > 0, html: datosFamilia.chicos.map(c =>
@@ -111,19 +115,25 @@ const PREGUNTAS_PEDIDO = {
     const preferidas = listaFamilia(f.preferidas.map(id => datosFamilia.conocidas.find(n => n.id === id).nombre));
     return { pregunta: '¿Está bien así?', listo: pasos.slice(0, -1).every(p => PREGUNTAS_PEDIDO[p]().listo), html: `
       ${f.tipo === 'fijo' ? fila('repetir', mayusculaFamilia(diasFijosFamilia(f.dias)), f.fecha ? `A partir del ${fechaFamilia(f.fecha)}` : '', 'dias') : fila('cal', f.fecha ? mayusculaFamilia(fechaFamilia(f.fecha)) : 'Falta el día', '', 'dia')}
-      ${f.tipo === 'traslado' ? fila('auto', `De ${f.origen.trim()} a ${f.destino.trim()}`, `Sale a las ${horaFamilia(f.ini)}${f.recibe.trim() ? `. Recibe: ${f.recibe.trim()}` : ''}`, 'viaje')
+      ${f.tipo === 'traslado' ? fila('auto', `Desde ${f.origen.trim()} hasta ${f.destino.trim()}`, `Sale a las ${horaFamilia(f.ini)}${f.recibe.trim() ? `. Recibe: ${f.recibe.trim()}` : ''}`, 'viaje')
         : fila('reloj', `${horaFamilia(f.ini)} a ${horaFamilia(f.fin)}`, `${duracionFamilia(duracionPedido(f))}, aproximado`, 'hora')}
       ${pasos.includes('chicos') ? fila('familia', chicos || 'Falta elegir', '', 'chicos') : chicos ? filaFamilia(icoFamilia('familia'), chicos, '') : ''}
       ${pasos.includes('quien') ? fila('corazon', preferidas || 'Cualquier niñera', f.preferidas.length > 1 ? 'En ese orden, si pueden' : f.preferidas.length ? 'Si puede' : '', 'quien') : ''}
       ${yaPasoPedido(f) ? '<p class="error">Esa hora ya pasó. Cambiá el día o la hora.</p>' : ''}
       <label for="pedido-nota">¿Algo más?</label>
-      <textarea id="pedido-nota" class="campo" rows="2" maxlength="500" placeholder="Por ejemplo: cenan antes" oninput="escribirPedido('nota', this.value)">${escaparHtml(f.nota)}</textarea>
-      <p id="pedido-error" class="error" role="alert"></p>` };
+      <textarea id="pedido-nota" class="campo" rows="2" maxlength="500" placeholder="Por ejemplo: cenan antes" oninput="escribirPedido('nota', this.value)">${escaparHtml(f.nota)}</textarea>` };
   },
 };
 function nombreChicoPedido(c){ return c.nombre || 'Sin nombre'; }
 function edadChicoPedido(c){ return c.edad === null ? '' : `<small>${c.edad < 1 ? 'Menos de un año' : c.edad === 1 ? '1 año' : `${c.edad} años`}</small>`; }
-function yaPasoPedido(f){ return f.fecha === todayISO() && f.ini <= ahoraFamilia(); }
+function yaPasoPedido(f){ return !!f.fecha && (f.fecha < todayISO() || (f.fecha === todayISO() && f.ini <= ahoraFamilia())); }
+function textoCuentaHoras(){
+  const f = pedidoFamilia, dura = duracionPedido(f);
+  if(yaPasoPedido(f)) return '<b>Esa hora ya pasó.</b> Elegí una más tarde.';
+  if(f.tipo === 'traslado') return '';
+  if(!dura) return '<b>Elegí a qué hora termina.</b>';
+  return `<b>Son ${duracionFamilia(dura)}.</b> ${f.fin < f.ini ? 'Termina al día siguiente. ' : ''}${dura > MAX_HORAS_PEDIDO ? 'Fijate si está bien.' : 'Es aproximado.'}`;
+}
 
 function htmlCalendarioPedido(){
   const hoy = todayISO(), f = pedidoFamilia;
@@ -134,7 +144,7 @@ function htmlCalendarioPedido(){
   return `<div class="cal">${Object.values(DIAS_FAMILIA).map(d => `<span aria-hidden="true">${mayusculaFamilia(d.slice(0, 2))}</span>`).join('')}${dias.map(d =>
     `<button type="button" id="dia-${d}" onclick="elegirFecha(${argJs(d)})" ${d < hoy || d > limite ? 'disabled' : ''} aria-label="${fechaFamilia(d)}" aria-pressed="${f.fecha === d}">${+d.slice(8)}${
       d.slice(8) === '01' ? `<small>${TEMP_MESES_LARGO[+d.slice(5, 7) - 1].slice(0, 3)}</small>` : ''}</button>`).join('')}</div>
-    <p class="cuenta" role="status">${f.fecha ? `<b>${mayusculaFamilia(fechaFamilia(f.fecha))}</b>` : `<span class="sub">${mayusculaFamilia(listaFamilia(meses))}</span>`}</p>
+    <p class="cuenta">${f.fecha ? `<b>${mayusculaFamilia(fechaFamilia(f.fecha))}</b>` : `<span class="sub">${mayusculaFamilia(listaFamilia(meses))}</span>`}</p>
     ${dias[dias.length - 1] < limite ? '<button type="button" class="link" id="mas-dias" onclick="verMasDiasPedido()">Ver más días</button>' : ''}`;
 }
 // El número se ve siempre en 24 horas; el campo de verdad está encima, transparente, y abre la rueda del celular.
@@ -142,7 +152,7 @@ function htmlHoraPedido(etiqueta, id){
   const hora = horaFamilia(pedidoFamilia[id]);
   return `<div class="hora"><b>${etiqueta}</b>
     <button type="button" class="mm" id="${id}-menos" onclick="moverHora(${argJs(id)}, -30)" aria-label="${etiqueta}, media hora antes">−</button>
-    <span class="num">${hora}<input type="time" id="${id}-hora" value="${hora}" aria-label="${etiqueta}" onclick="abrirRuedaHora(this)" onchange="escribirHora(${argJs(id)}, this.value)"></span>
+    <span class="num"><span id="${id}-num">${hora}</span><input type="time" id="${id}-hora" value="${hora}" aria-label="${etiqueta}" onclick="abrirRuedaHora(this)" onchange="escribirHora(${argJs(id)}, this.value)"></span>
     <button type="button" class="mm" id="${id}-mas" onclick="moverHora(${argJs(id)}, 30)" aria-label="${etiqueta}, media hora después">+</button></div>`;
 }
 function abrirRuedaHora(campo){ try{ campo.showPicker(); }catch(e){ /* el navegador ya la abre solo, o se escribe */ } }
@@ -156,20 +166,23 @@ function pintarPasoPedir({ quieta = false } = {}){
       <div class="avz" role="img" aria-label="Paso ${n} de ${total}"><i style="transform:scaleX(${n / total})"></i></div>
       <button type="button" class="red" onclick="alInicioFamilia()" aria-label="Cerrar">✕</button></header>
     <main class="col pasopedir ${quieta ? '' : 'entra'}"><h1 class="preg">${q.pregunta}</h1>${q.html}
-    ${q.sinSeguir ? '' : `<div class="sig">${paso === 'revisar' ? `<button type="button" class="b primary" id="pedido-seguir" onclick="conGuardado(this, ()=>enviarPedidoFamilia())" ${q.listo ? '' : 'disabled'}>Enviar pedido</button>`
+    ${q.sinSeguir ? '' : `<div class="sig">${paso === 'revisar' ? `<p id="pedido-error" class="error" role="alert"></p><button type="button" class="b primary" id="pedido-seguir" onclick="conGuardado(this, ()=>enviarPedidoFamilia())" ${q.listo ? '' : 'disabled'}>Enviar pedido</button>`
       : `<button type="button" class="b primary" id="pedido-seguir" onclick="siguientePaso()" ${q.listo ? '' : 'disabled'}>Seguir</button>`}</div>`}</main>`;
   if(!quieta){ pintarFamilia(html); return; }
   const y = window.scrollY, foco = document.activeElement?.id;
   document.getElementById('app').innerHTML = html;
   window.scrollTo(0, y);
   if(foco) document.getElementById(foco)?.focus({ preventScroll: true });
+  decirCuentaPedido();
 }
+function decirCuentaPedido(){ document.getElementById('voz').textContent = document.querySelector('.cuenta')?.textContent || ''; }
 function elegirYRepintar(cambios){ cambiarPedido(cambios); pintarPasoPedir({ quieta: true }); }
 
 /* ---- Lo que se toca ---- */
 function elegirTipo(tipo){
   // Cambiar de tipo propone su horario de siempre; tocar el mismo no pisa el que ya eligió.
-  if(tipo !== pedidoFamilia.tipo) cambiarPedido({ tipo, ...{ puntual: { ini: 20 * 60, fin: 0 }, fijo: { ini: 16 * 60, fin: 19 * 60 }, traslado: { ini: 17 * 60, fin: 18 * 60 } }[tipo] });
+  if(tipo !== pedidoFamilia.tipo) cambiarPedido({ tipo, hechos: [], dias: [], ...(pedidoFamilia.fechaElegida ? {} : { fecha: '' }), ...{ puntual: { ini: 20 * 60, fin: 0 }, fijo: { ini: 16 * 60, fin: 19 * 60 }, traslado: { ini: 17 * 60, fin: 18 * 60 } }[tipo] });
+  cambiarPedido({ hechos: [...new Set([...pedidoFamilia.hechos, 'tipo'])] });
   irAlPaso(pasosPedido()[1]);
 }
 function elegirFecha(fecha){ elegirYRepintar({ fecha, fechaElegida: true }); }
@@ -180,15 +193,32 @@ function elegirDiaFijo(d){
   if(!f.fechaElegida) fecha = [1, 2, 3, 4, 5, 6, 7].map(n => sumarDiasISO(todayISO(), n)).find(x => dias.includes(diaSemanaDeISO(x))) || '';
   elegirYRepintar({ dias, fecha });
 }
-function verMasDiasPedido(){ semanasPedido += 4; pintarPasoPedir({ quieta: true }); }
+function verMasDiasPedido(){
+  const ultimo = [...document.querySelectorAll('.cal button')].pop().id.slice(4);
+  semanasPedido += 4;
+  pintarPasoPedir({ quieta: true });
+  document.getElementById(`dia-${sumarDiasISO(ultimo, 1)}`).focus({ preventScroll: true });
+}
 function moverHora(id, minutos){
   const f = pedidoFamilia, dura = duracionPedido(f);
   if(id === 'ini'){
     const ini = (f.ini + minutos + 1440) % 1440;
     elegirYRepintar({ ini, fin: (ini + Math.min(Math.max(dura - minutos, MIN_HORAS_PEDIDO), MAX_HORAS_PEDIDO)) % 1440 });
-  }else if(dura + minutos >= MIN_HORAS_PEDIDO && dura + minutos <= MAX_HORAS_PEDIDO) elegirYRepintar({ fin: (f.fin + minutos + 1440) % 1440 });
+    return;
+  }
+  // Escrita a mano puede quedar fuera de los topes: el botón que la acerca anda, el que la aleja no.
+  const nueva = dura + minutos;
+  if(minutos > 0 ? nueva <= MAX_HORAS_PEDIDO : nueva >= MIN_HORAS_PEDIDO) elegirYRepintar({ fin: (f.ini + Math.max(nueva, MIN_HORAS_PEDIDO)) % 1440 });
 }
-function escribirHora(id, hhmm){ if(/^\d\d:\d\d/.test(hhmm)) elegirYRepintar({ [id]: minutosFamilia(hhmm) }); }
+// Sin repintar: con el teclado, el campo avisa por cada número y seguiría escribiendo en uno que ya no está.
+function escribirHora(id, hhmm){
+  if(!/^\d\d:\d\d/.test(hhmm)) return;
+  cambiarPedido({ [id]: minutosFamilia(hhmm) });
+  document.getElementById(`${id}-num`).textContent = horaFamilia(pedidoFamilia[id]);
+  document.querySelector('.cuenta').innerHTML = textoCuentaHoras();
+  decirCuentaPedido();
+  document.getElementById('pedido-seguir').disabled = !PREGUNTAS_PEDIDO[pasoPedido()]().listo;
+}
 // Sin repintar: se está escribiendo.
 function escribirPedido(campo, valor){
   cambiarPedido({ [campo]: valor });
@@ -196,6 +226,7 @@ function escribirPedido(campo, valor){
 }
 function alternarPedido(lista, id){
   const l = pedidoFamilia[lista];
+  if(lista === 'preferidas' && l.length >= MAX_PREFERIDAS && !l.includes(id)){ toast(`Podés elegir hasta ${MAX_PREFERIDAS}.`, 'bad'); return; }
   elegirYRepintar({ [lista]: l.includes(id) ? l.filter(x => x !== id) : [...l, id] });
 }
 
@@ -205,33 +236,52 @@ const ERRORES_PEDIDO = { fecha: 'Ese día u horario ya no se puede pedir. Elegí
   demasiados: 'Ya hiciste muchos pedidos hoy. Escribinos por WhatsApp y lo vemos.' };
 
 async function enviarPedidoFamilia(){
-  const f = pedidoFamilia, aviso = document.getElementById('pedido-error');
-  aviso.textContent = '';
+  if(!PREGUNTAS_PEDIDO.revisar().listo){ pintarPasoPedir({ quieta: true }); return; } // la hora pudo pasar con la pantalla abierta
+  const f = pedidoFamilia;
+  avisarPedido('');
   const p_pedido = { tipo: f.tipo, fecha: f.fecha, hora_inicio: horaFamilia(f.ini), chicos: f.chicos, preferidas: f.preferidas, nota: f.nota,
     ...(f.tipo === 'traslado' ? { origen: f.origen, destino: f.destino, recibe: f.recibe } : { hora_fin: horaFamilia(f.fin) }), ...(f.tipo === 'fijo' ? { dias: f.dias } : {}) };
-  const como = JSON.stringify(p_pedido);
-  // Un envío anterior pudo haber llegado sin que nos enteráramos. Si desde entonces cambió algo, ese cambio se perdería.
-  if(f.enviadoComo && f.enviadoComo !== como){
-    if(!await actualizarDatosFamilia()){ aviso.textContent = `No pudimos enviarlo. ${TEXTO_SIN_CONEXION_FAMILIA}`; return; }
-    if(datosFamilia.pedidos.some(p => p.id === f.id)){
-      guardarBorradorPedido(null);
-      alInicioFamilia({ vista: 'pedido', datos: { id: f.id, sinElCambio: true } });
-      return;
-    }
-  }
-  cambiarPedido({ enviadoComo: como });
   const { error } = await rpcFamilia('familia_pedir', { p_id: f.id, p_pedido });
-  if(error){
-    if(error.message === 'no_autorizada'){ pantallaFamiliaInactiva(); return; }
+  if(!sesionFamilia) return; // se venció: ya está en el ingreso, con lo suyo guardado
+  if(error?.message === 'no_autorizada'){ pantallaFamiliaInactiva(); return; }
+  if(error?.message === 'cancelado'){
+    // Un envío anterior llegó y después lo canceló: este es otro pedido.
+    if(pedidoFamilia?.id === f.id){ cambiarPedido({ id: crypto.randomUUID() }); return enviarPedidoFamilia(); }
+    return;
+  }
+  const yaEnviado = error?.message === 'ya_enviado';
+  if(error && !yaEnviado){
     // P0001: el raise de familia_pedir. Uno que no conocemos no es de la conexión.
-    aviso.textContent = error.code !== 'P0001' ? `No pudimos enviarlo. ${TEXTO_SIN_CONEXION_FAMILIA}`
-      : ERRORES_PEDIDO[error.message] || 'No pudimos enviarlo. Escribinos por WhatsApp y lo vemos.';
+    avisarPedido(error.code !== 'P0001' ? `No pudimos enviar tu pedido. ${TEXTO_SIN_CONEXION_FAMILIA}`
+      : ERRORES_PEDIDO[error.message] || 'No pudimos enviar tu pedido. Escribinos por WhatsApp y lo vemos.');
+    return;
+  }
+  // Pudo salir de esta pantalla, y hasta empezar otro pedido, mientras se enviaba: eso no se pisa.
+  const sigueAca = () => history.state?.vista === 'pedir' && pedidoFamilia?.id === f.id;
+  const leido = await actualizarDatosFamilia();
+  if(!sesionFamilia) return;
+  if(yaEnviado){
+    // Llegó la primera vez y ahora dice otra cosa: el cambio no se guardó.
+    const abierto = datosFamilia.pedidos.some(p => p.id === f.id);
+    if(!leido){ avisarPedido(`No pudimos enviar tu pedido. ${TEXTO_SIN_CONEXION_FAMILIA}`); return; }
+    const aca = sigueAca();
+    if(pedidoFamilia?.id === f.id) guardarBorradorPedido(null);
+    if(aca && abierto) alInicioFamilia({ vista: 'pedido', datos: { id: f.id, sinElCambio: true } });
+    else if(aca) alInicioFamilia(null, 'Tu pedido ya nos había llegado, sin tu último cambio. Para cambiarlo, escribinos por WhatsApp.');
     return;
   }
   // El pedido ya entró: si la lectura falla, se muestra igual con lo que se mandó.
-  if(!await actualizarDatosFamilia()) datosFamilia.pedidos.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, dias: f.dias, hora_inicio: p_pedido.hora_inicio, hora_fin: p_pedido.hora_fin || null,
+  if(!leido) datosFamilia.pedidos.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, dias: f.dias, hora_inicio: p_pedido.hora_inicio, hora_fin: p_pedido.hora_fin || null,
     origen: f.origen, destino: f.destino, estado: 'recibido' });
-  guardarBorradorPedido(null);
+  const aca = sigueAca();
+  if(pedidoFamilia?.id === f.id) guardarBorradorPedido(null);
   toast('Listo, recibimos tu pedido.');
-  alInicioFamilia({ vista: 'pedido', datos: { id: f.id } });
+  if(aca) alInicioFamilia({ vista: 'pedido', datos: { id: f.id } });
+  else if(!history.state?.vista) pantallaInicioFamilia();
+}
+// Junto al botón; si ya salió de la pantalla, en un aviso.
+function avisarPedido(texto){
+  const aviso = document.getElementById('pedido-error');
+  if(aviso) aviso.textContent = texto;
+  else if(texto) toast(texto, 'bad');
 }

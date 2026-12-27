@@ -389,7 +389,7 @@ async function abrirAppFamilia(page, { sesion = true, activa = true, consulta = 
   familia = {}, baseSinMigrar = false } = {}) {
   const ahora = '2026-10-04T12:00:00-03:00';
   const estado = crearEstado({});
-  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia) });
+  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia), enviosFamilia: {} });
   Object.assign(estado.rpc, rpcFamilia(estado, { ahora }));
   if (baseSinMigrar) ['familia_inicio', 'familia_pedir', 'familia_cancelar_pedido'].forEach(nombre => { estado.rpc[nombre] = rpcNoExiste(nombre); });
   Object.assign(estado.funciones, funciones);

@@ -61,7 +61,7 @@ async function sembrar(beta) {
   await insertar('familia_cuentas', [
     { familia_id: ID.fUno, nombre: 'Madre Uno', celular: '59899100011', user_id: CUENTAS.madreUno.id },
     { familia_id: ID.fDos, nombre: 'Madre Dos', celular: '59899100012', user_id: CUENTAS.madreDos.id }]);
-  await insertar('pedidos_familia', [{ id: crypto.randomUUID(), familia_id: ID.fDos, tipo: 'fijo', fecha: dia(9), dias: ['L'], hora_inicio: '16:00', hora_fin: '19:00', chicos: [], nota: 'Inventada' }]);
+  await insertar('pedidos_familia', [{ id: crypto.randomUUID(), familia_id: ID.fDos, tipo: 'fijo', fecha: dia(9), dias: ['L'], hora_inicio: '16:00', hora_fin: '19:00', chicos: [], nota: 'Inventada', huella: 'inventada' }]);
   for (const c of await exigir(beta, '/rest/v1/familia_cuentas?select=id')) await insertar('familia_invitaciones', [{ cuenta_id: c.id, token: `inventado-${c.id}`, vence_en: `${dia(7)}T00:00:00Z` }]);
   await insertar('chat_mensajes', [{ ninera_id: ID.nPractica, de: 'admin', autor: 'Prueba', texto: 'Hola' }]);
   await insertar('gastos_extra', [{ sitting_id: datos.sittings_traslados[0].id, concepto: 'Boleto', monto: 100, pagado_por: 'ninera', comprobante: 'inventado.jpg' }]);

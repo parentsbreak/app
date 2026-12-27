@@ -11,6 +11,7 @@ const seguir = page => boton(page, 'Seguir').click();
 const enviar = page => boton(page, 'Enviar pedido').click();
 const pregunta = (page, name) => expect(page.getByRole('heading', { name, level: 1 })).toBeFocused();
 const inicio = page => expect(boton(page, 'Pedir una niñera')).toBeVisible();
+const pregunta2 = (page, name) => expect(page.getByRole('heading', { name, level: 1 })).toBeVisible(); // sin exigir el foco
 const PEDIDO = { id: 'e1000000-0000-4000-8000-000000000001', tipo: 'puntual', fecha: '2026-10-10', dias: null, hora_inicio: '20:00', hora_fin: '01:00', origen: null, destino: null, estado: 'recibido' };
 const sitting = (n, cambios) => ({ id: `f1000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, tipo: 'sitting', fecha: '2026-10-04', hora_inicio: '18:00', hora_fin: '22:00', ninera: 'Ana', fijo: false, ...cambios });
 // Hasta "¿Está bien así?" con un sitting del sábado 10.
@@ -59,7 +60,7 @@ test.describe('app de madres: el inicio', () => {
     const e = await abrirAppFamilia(page, { familia: { proximos: [sitting(1, { ninera: mal })], chicos: [{ id: CHICOS[0].id, nombre: mal, edad: null }, CHICOS[1]], conocidas: [{ ...CONOCIDAS[0], nombre: mal }],
       pedidos: [{ ...PEDIDO, tipo: 'traslado', origen: mal, destino: mal, hora_fin: null }] } });
     await page.locator('.fila', { hasText: 'Sábado 10' }).click();
-    await expect(page.locator('main')).toContainText('De <img');
+    await expect(page.locator('main')).toContainText('Desde <img');
     await page.goBack();
     await hastaRevisar(page);
     expect(await page.evaluate(() => window.mal)).toBeUndefined();
@@ -171,9 +172,9 @@ test.describe('app de madres: pedir', () => {
     await pregunta(page, '¿Quiénes viajan?');
     await seguir(page);
     await seguir(page);
-    await expect(page.locator('main')).toContainText('De El colegio a Casa');
+    await expect(page.locator('main')).toContainText('Desde El colegio hasta Casa');
     await enviar(page);
-    await expect(page.locator('main')).toContainText('De El colegio a Casa, a las 12:20');
+    await expect(page.locator('main')).toContainText('Desde El colegio hasta Casa, a las 12:20');
     expect(de(e, PEDIR)[0].p_pedido).toMatchObject({ tipo: 'traslado', hora_inicio: '12:20', origen: 'El colegio', destino: 'Casa' });
     expect(de(e, PEDIR)[0].p_pedido).not.toHaveProperty('hora_fin');
     verificarLimpio(e);
@@ -270,15 +271,210 @@ test.describe('app de madres: pedir', () => {
     verificarLimpio(e);
   });
 
-  test('el borrador de otra cuenta, vencido o roto no aparece', async ({ page }) => {
-    const e = await abrirAppFamilia(page);
-    for (const guardado of ['{roto', JSON.stringify({ de: 'otra', f: { tipo: 'puntual' } }), JSON.stringify({ de: 'X', f: { tipo: 'puntual', fecha: '2026-10-01', chicos: [], preferidas: [] } })]) {
+  test('el borrador de otra cuenta, roto o que ya llegó no aparece', async ({ page }) => {
+    const e = await abrirAppFamilia(page, { familia: { pedidos: [PEDIDO] } });
+    for (const guardado of ['{roto', JSON.stringify({ de: 'otra', f: { tipo: 'puntual' } }), JSON.stringify({ de: 'X', f: { id: PEDIDO.id, tipo: 'puntual', chicos: [], preferidas: [] } })]) {
       await page.evaluate(g => localStorage.setItem('pb-familia-pedido', g.replace('"X"', JSON.stringify(sesionFamilia.user.id))), guardado);
       await page.reload();
       await inicio(page);
       await expect(page.locator('.rep')).toHaveCount(0);
     }
     verificarLimpio(e, { ignorar: [/borrador del pedido/] });
+  });
+});
+
+test.describe('app de madres: lo que encontró la revisión', () => {
+  const seCorta = e => { // la base lo guarda, pero la respuesta no llega
+    const real = e.rpc.familia_pedir;
+    e.rpc.familia_pedir = a => { real(a); throw Object.assign(new Error('x'), { rpc: { status: 504, message: 'timeout' } }); };
+    return () => { e.rpc.familia_pedir = real; };
+  };
+
+  test('llegó sin que nos enteráramos: al cerrar no ofrece seguirlo', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    seCorta(e);
+    await enviar(page);
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar');
+    await boton(page, 'Cerrar').click();
+    await page.reload();
+    await expect(page.locator('.fila')).toContainText('Recibimos tu pedido');
+    await expect(page.locator('.rep')).toHaveCount(0);
+    verificarLimpio(e, RED);
+  });
+
+  test('reenviar uno que se canceló crea otro de verdad', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    const volver = seCorta(e);
+    await enviar(page);
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar');
+    volver();
+    const viejo = e.familia.pedidos[0].id;
+    e.rpc.familia_cancelar_pedido({ p_id: viejo });
+    await enviar(page);
+    await expect(page.locator('.pasos')).toBeVisible();
+    expect(e.familia.pedidos).toHaveLength(1);
+    expect(e.familia.pedidos[0].id).not.toBe(viejo);
+    verificarLimpio(e, RED);
+  });
+
+  test('ya confirmado y con un cambio: dice que el cambio no entró', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    const volver = seCorta(e);
+    await enviar(page);
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar');
+    volver();
+    e.familia.pedidos = []; // el equipo lo confirmó
+    await page.getByLabel('¿Algo más?').fill('Un cambio');
+    await enviar(page);
+    await expect(page.locator('.nota')).toContainText('sin tu último cambio');
+    await expect(page.locator('.toast')).toHaveCount(0);
+    verificarLimpio(e, RED);
+  });
+
+  test('sale mientras se envía y empieza otro: el nuevo no se pisa', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    e.demoraEscrituras = 1500;
+    await enviar(page);
+    await boton(page, 'Cerrar').click();
+    await boton(page, 'Pedir una niñera').click();
+    await page.locator('#tipo-traslado').click();
+    await boton(page, 'lunes 5 de octubre').click();
+    await expect(page.locator('.toast')).toHaveText('Listo, recibimos tu pedido.');
+    await pregunta2(page, '¿Qué día?');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pb-familia-pedido')).f)).toMatchObject({ tipo: 'traslado', fecha: '2026-10-05' });
+    verificarLimpio(e);
+  });
+
+  test('sale mientras se envía y falla: se entera igual', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    e.demoraEscrituras = 600;
+    e.rpc.familia_pedir = async () => { await new Promise(r => setTimeout(r, 800)); throw Object.assign(new Error('x'), { rpc: { status: 504, message: 'timeout' } }); };
+    await enviar(page);
+    await boton(page, 'Cerrar').click();
+    await expect(page.locator('.toast.bad')).toContainText('No pudimos enviar tu pedido.');
+    await expect(page.locator('.rep')).toContainText('Seguir con el pedido');
+    verificarLimpio(e, RED);
+  });
+
+  test('se vence la sesión: lo dice y no pierde lo escrito', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    await page.getByLabel('¿Algo más?').fill('Con la perra adentro');
+    await page.evaluate(() => sbf.auth.signOut({ scope: 'local' })); // no pasa por "Cerrar sesión"
+    await expect(page.getByLabel('Tu celular')).toBeVisible();
+    await expect(page.locator('.toast')).toContainText('Se venció tu sesión.');
+    expect(await page.evaluate(() => localStorage.getItem('pb-familia-pedido'))).toContain('Con la perra adentro');
+    verificarLimpio(e);
+  });
+
+  test('seguir uno a medias retoma en la pregunta que faltaba', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await boton(page, 'Pedir una niñera').click();
+    await page.locator('#tipo-puntual').click();
+    await boton(page, 'sábado 10 de octubre').click();
+    await seguir(page);
+    await boton(page, 'Cerrar').click();
+    await page.locator('.rep').click();
+    await pregunta(page, '¿De qué hora a qué hora?');
+    verificarLimpio(e);
+  });
+
+  test('abrir "Pedir" y cerrar no pisa el que quedó a medias ni inventa otro', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    const abrirYCerrar = async () => { await boton(page, 'Pedir una niñera').click(); await boton(page, 'Cerrar').click(); await inicio(page); };
+    await abrirYCerrar();
+    await expect(page.locator('.rep')).toHaveCount(0);
+    await hastaRevisar(page);
+    await boton(page, 'Cerrar').click();
+    await abrirYCerrar();
+    await expect(page.locator('.rep')).toContainText('Sábado 10 de octubre');
+    verificarLimpio(e);
+  });
+
+  test('cambiar de "Todas las semanas" a "Una vez" no deja un día que no eligió', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await boton(page, 'Pedir una niñera').click();
+    await page.locator('#tipo-fijo').click();
+    await boton(page, 'lunes').click();
+    await page.goBack();
+    await page.locator('#tipo-puntual').click();
+    await expect(boton(page, 'Seguir')).toBeDisabled();
+    verificarLimpio(e);
+  });
+
+  test('la hora escrita con el teclado queda como se escribió, y los botones la acomodan', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await boton(page, 'Pedir una niñera').click();
+    await page.locator('#tipo-puntual').click();
+    await boton(page, 'sábado 10 de octubre').click();
+    await seguir(page);
+    await page.evaluate(() => { window.campo = document.getElementById('ini-hora'); });
+    await page.locator('#ini-hora').fill('19:30');
+    expect(await page.evaluate(() => window.campo.isConnected)).toBe(true);
+    await expect(page.locator('#ini-num')).toHaveText('19:30');
+    await expect(page.locator('#voz')).toContainText('Son 4 h 30.');
+    await page.locator('#fin-hora').fill('19:45');
+    await boton(page, 'Hasta, media hora después').click();
+    await expect(page.locator('#fin-num')).toHaveText('20:30');
+    await page.locator('#fin-hora').fill('15:30');
+    await boton(page, 'Hasta, media hora antes').click();
+    await expect(page.locator('#fin-num')).toHaveText('15:00');
+    verificarLimpio(e);
+  });
+
+  test('pasó la hora con la pantalla abierta: al enviar lo dice', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await hastaRevisar(page);
+    await page.clock.setFixedTime(new Date('2026-10-11T00:30:00-03:00'));
+    await enviar(page);
+    await expect(page.locator('main')).toContainText('Esa hora ya pasó.');
+    expect(de(e, PEDIR)).toEqual([]);
+    await page.reload();
+    await expect(page.locator('main')).toContainText('Falta el día');
+    verificarLimpio(e);
+  });
+
+  test('el error de envío se ve en un celular chico, sin quedar tapado', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const e = await abrirAppFamilia(page, { fallar: p => p.tabla === PEDIR ? 'red' : undefined });
+    await hastaRevisar(page);
+    await enviar(page);
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos');
+    expect(await page.evaluate(() => { const c = document.getElementById('pedido-error').getBoundingClientRect(); return document.elementFromPoint(c.x + 20, c.y + c.height / 2).id; })).toBe('pedido-error');
+    verificarLimpio(e, RED);
+  });
+
+  test('"Ver más días" llega hasta el tope y no pierde el foco', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await boton(page, 'Pedir una niñera').click();
+    await page.locator('#tipo-puntual').click();
+    while (await boton(page, 'Ver más días').count()) await boton(page, 'Ver más días').click();
+    expect(await page.evaluate(() => document.activeElement.id)).toMatch(/^dia-2027-/);
+    verificarLimpio(e);
+  });
+
+  test('cancelar con la cuenta dada de baja o un pedido que ya no está: no echa la culpa a la conexión', async ({ page }) => {
+    const e = await abrirAppFamilia(page, { familia: { pedidos: [PEDIDO] } });
+    await page.locator('.fila').click();
+    e.familia.pedidos = [];
+    await boton(page, 'Cancelar el pedido').click();
+    await boton(page, 'Sí, cancelarlo').click();
+    await expect(page.locator('.nota')).toContainText('Ese pedido ya no está.');
+    verificarLimpio(e, RED);
+  });
+
+  test('una hora que pasó con la app abierta cambia "Va" por "Fue"', async ({ page }) => {
+    const e = await abrirAppFamilia(page, { familia: { proximos: [sitting(1, { hora_inicio: '13:00', hora_fin: '15:00' })] } });
+    await expect(page.locator('.fila')).toContainText('Va Ana');
+    await page.clock.setFixedTime(new Date('2026-10-04T16:00:00-03:00'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(page.locator('.fila')).toContainText('Fue Ana');
+    verificarLimpio(e);
   });
 });
 
@@ -298,7 +494,7 @@ test.describe('app de madres: enviar y cancelar', () => {
     await hastaRevisar(page);
     e.fallar = p => p.tabla === PEDIR ? 'red' : undefined;
     await enviar(page);
-    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviarlo. Revisá tu conexión');
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar tu pedido. Revisá tu conexión');
     e.fallar = null;
     await enviar(page);
     await expect(page.locator('.pasos')).toBeVisible();
@@ -314,7 +510,7 @@ test.describe('app de madres: enviar y cancelar', () => {
     const real = e.rpc.familia_pedir;
     e.rpc.familia_pedir = a => { real(a); throw Object.assign(new Error('x'), { rpc: { status: 504, message: 'timeout' } }); };
     await enviar(page);
-    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviarlo');
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar tu pedido');
     await page.getByLabel('¿Algo más?').fill('Un cambio');
     await enviar(page);
     await expect(page.locator('.nota')).toContainText('sin tu último cambio');
@@ -368,7 +564,7 @@ test.describe('app de madres: enviar y cancelar', () => {
     falla = { status: 400, code: 'P0001', message: 'ya_confirmado' };
     Object.assign(e.familia, { pedidos: [], proximos: [sitting(1, { fecha: '2026-10-10' })] });
     await boton(page, 'Sí, cancelarlo').click();
-    await expect(page.locator('.toast.bad').last()).toContainText('Ya está confirmado.');
+    await expect(page.locator('.nota')).toContainText('ya está confirmado');
     await expect(page.locator('.fila')).toContainText('Va Ana');
     verificarLimpio(e, RED);
   });

@@ -107,12 +107,14 @@ function ahoraFamilia(){
 // pasos hay hasta el inicio.
 let destinoFamilia = null;
 function irFamilia(vista, datos = {}){
+  avisoFamilia = '';
   history.pushState({ vista, ...datos, n: (history.state?.n || 0) + 1 }, '');
   pintarVistaFamilia();
 }
 function volverFamilia(){ history.back(); }
 // Al inicio, sacando del historial lo que quedó en el medio. Con destino, después abre esa pantalla.
-function alInicioFamilia(destino = null){
+function alInicioFamilia(destino = null, aviso = ''){
+  avisoFamilia = aviso;
   destinoFamilia = destino;
   if(history.state?.n) history.go(-history.state.n);
   else llegarFamilia();

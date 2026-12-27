@@ -33,6 +33,8 @@ create table public.pedidos_familia (
   -- Las niñeras que prefiere, en orden.
   preferidas uuid[] default '{}'::uuid[] not null,
   nota text,
+  -- md5 de lo que mandó el celular: distingue un reintento de un cambio.
+  huella text not null,
   solicitud_id uuid,
   cancelado_en timestamp with time zone,
   resuelto_en timestamp with time zone,
@@ -130,11 +132,11 @@ begin
        where p.familia_id = v_familia and p.cancelado_en is null and p.resuelto_en is null
          and (p.tipo = 'fijo' or (p.fecha >= v_hoy and s.id is not null and s.estado <> 'confirmada'))), '[]'::jsonb),
     -- Para "Repetir el último pedido": su último sitting que no fue de un fijo.
+    -- La niñera, solo si la puede volver a pedir: con el nombre y sin poder pedirla se notaría que algo pasó.
     'ultimo', (
       select jsonb_build_object('fecha', s.fecha, 'hora_inicio', to_char(s.hora_inicio, 'HH24:MI'), 'hora_fin', to_char(s.hora_fin, 'HH24:MI'),
-               'ninera', public.nombre_de_pila(s.ninera_nombre),
-               'ninera_id', (select c.id from public.familia_conocidas(v_familia) c where c.id = s.ninera_id))
-        from public.sittings_traslados s
+               'ninera', c.nombre, 'ninera_id', c.id)
+        from public.sittings_traslados s left join public.familia_conocidas(v_familia) c on c.id = s.ninera_id
        where s.familia_id = v_familia and s.tipo = 'sitting' and not s.cancelado and s.asignacion_id is null and s.fecha < v_hoy
          and s.hora_inicio is not null and s.hora_fin is not null
        order by s.fecha desc, s.hora_inicio desc limit 1));
@@ -143,8 +145,9 @@ $function$;
 revoke execute on function public.familia_inicio() from public, anon;
 grant execute on function public.familia_inicio() to authenticated;
 
--- Manda un pedido. p_id lo pone el celular: repetirlo no crea otro. Los errores van en código (el texto lo pone la
--- pantalla): no_autorizada, tipo, fecha, dias, horario, ruta, chicos, ninera, largo, demasiados, invalido.
+-- Manda un pedido. p_id lo pone el celular: repetir lo mismo no crea otro. Los errores van en código (el texto lo pone la
+-- pantalla): no_autorizada, tipo, fecha, dias, horario, ruta, chicos, ninera, largo, demasiados, invalido. Con un id que ya
+-- llegó: 'cancelado' si después se canceló y 'ya_enviado' si ahora dice otra cosa. Nunca un éxito que no guardó nada.
 create or replace function public.familia_pedir(p_id uuid, p_pedido jsonb)
 returns uuid
 language plpgsql
@@ -167,8 +170,11 @@ begin
   -- Traba la familia: dos toques o dos adultos a la vez pasan de a uno.
   select f.* into v_familia from public.familias f where f.id = public.familia_actual() for no key update;
   if exists (select 1 from public.pedidos_familia p where p.id = p_id) then
-    if exists (select 1 from public.pedidos_familia p where p.id = p_id and p.familia_id = v_familia.id) then return p_id; end if;
-    raise exception 'invalido';
+    select p.* into v_p from public.pedidos_familia p where p.id = p_id and p.familia_id = v_familia.id;
+    if not found then raise exception 'invalido'; end if;
+    if v_p.cancelado_en is not null then raise exception 'cancelado'; end if;
+    if v_p.huella <> md5(p_pedido::text) then raise exception 'ya_enviado'; end if;
+    return p_id;
   end if;
 
   begin
@@ -182,9 +188,10 @@ begin
   exception when others then
     raise exception 'invalido';
   end;
-  v_p.origen := nullif(btrim(p_pedido ->> 'origen'), '');
-  v_p.destino := nullif(btrim(p_pedido ->> 'destino'), '');
-  v_p.recibe := nullif(btrim(p_pedido ->> 'recibe'), '');
+  -- En un renglón: la ruta llega a la niñera cuando le asignan el traslado.
+  v_p.origen := nullif(btrim(regexp_replace(p_pedido ->> 'origen', '\s+', ' ', 'g')), '');
+  v_p.destino := nullif(btrim(regexp_replace(p_pedido ->> 'destino', '\s+', ' ', 'g')), '');
+  v_p.recibe := nullif(btrim(regexp_replace(p_pedido ->> 'recibe', '\s+', ' ', 'g')), '');
   v_p.nota := nullif(btrim(p_pedido ->> 'nota'), '');
 
   if v_p.tipo is null or v_p.tipo not in ('puntual', 'fijo', 'traslado') then raise exception 'tipo'; end if;
@@ -228,9 +235,9 @@ begin
     returning solicitudes.id into v_p.solicitud_id;
   end if;
 
-  insert into public.pedidos_familia (id, familia_id, cuenta_id, tipo, fecha, dias, hora_inicio, hora_fin, origen, destino, recibe, chicos, preferidas, nota, solicitud_id)
+  insert into public.pedidos_familia (id, familia_id, cuenta_id, tipo, fecha, dias, hora_inicio, hora_fin, origen, destino, recibe, chicos, preferidas, nota, huella, solicitud_id)
   values (p_id, v_familia.id, v_cuenta, v_p.tipo, v_p.fecha, v_p.dias, v_p.hora_inicio, v_p.hora_fin, v_p.origen, v_p.destino, v_p.recibe,
-          v_p.chicos, v_p.preferidas, v_p.nota, v_p.solicitud_id);
+          v_p.chicos, v_p.preferidas, v_p.nota, md5(p_pedido::text), v_p.solicitud_id);
 
   v_cuando := public.horario_texto(v_p.hora_inicio, v_p.hora_fin, coalesce(v_p.hora_fin < v_p.hora_inicio, false));
   perform public.encolar_aviso('admin:pedido_familia:' || p_id, null, 'todas', 'pedidos',
@@ -267,6 +274,7 @@ begin
   if not found then raise exception 'no_existe'; end if;
   if v_p.cancelado_en is not null then return; end if;
   if v_p.resuelto_en is not null then raise exception 'ya_confirmado'; end if;
+  if v_p.tipo <> 'fijo' and v_p.fecha < public.hoy_mvd() then raise exception 'no_existe'; end if; -- ya no lo ve
   if v_p.tipo <> 'fijo' then
     -- La condición mira el estado ya trabado: si una admin la asigna a la vez, gana la primera.
     update public.solicitudes s set estado = 'cancelada' where s.id = v_p.solicitud_id and s.estado in ('sin_asignar', 'pendiente_confirmar');

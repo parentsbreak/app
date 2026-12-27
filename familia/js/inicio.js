@@ -4,6 +4,8 @@
 let datosFamilia = null; // lo último que dio familia_inicio()
 let datosFamiliaEn = 0;
 let verTodoFamilia = false;
+let avisoFamilia = ''; // algo que tiene que quedar escrito en el inicio, no solo en un aviso que se va
+let inicioPintado = '';
 const FILAS_INICIO_FAMILIA = 6;
 
 // El dibujo del logo, de la maqueta aprobada.
@@ -49,6 +51,11 @@ const ESTADO_PEDIDO_FAMILIA = { recibido: 'Recibimos tu pedido', buscando: 'Esta
 
 /* ---- Inicio ---- */
 function pantallaInicioFamilia(){
+  if(pedidoFamilia && !pedidoFamilia.tipo) leerBorradorPedido(); // abrió "Pedir" y no eligió nada: vuelve el que tenía
+  inicioPintado = htmlInicioFamilia();
+  pintarFamilia(inicioPintado);
+}
+function htmlInicioFamilia(){
   const d = datosFamilia, hoy = todayISO();
   const deHoy = d.proximos.filter(s => s.fecha <= hoy);
   const luego = [
@@ -60,7 +67,7 @@ function pantallaInicioFamilia(){
   const visibles = verTodoFamilia ? luego : luego.slice(0, FILAS_INICIO_FAMILIA);
   const sigue = deHoy.find(s => s.ninera && s.hora_inicio && s.fecha === hoy && ahoraFamilia() < minutosFamilia(s.hora_inicio));
   const u = d.ultimo;
-  pintarFamilia(`<main>
+  return `<main>
     <section class="casa">${ABRAZO_FAMILIA}<div class="col">
       <h1>${saludoFamilia()}</h1>
       <p>${sigue ? `Hoy a las ${sigue.hora_inicio} ${sigue.tipo === 'traslado' ? 'es el traslado con' : 'va'} ${escaparHtml(sigue.ninera)}.` : '¿Necesitás una niñera?'}</p>
@@ -69,19 +76,22 @@ function pantallaInicioFamilia(){
         : u ? `<button type="button" class="rep" onclick="repetirPedido()">Repetir el último<small>${escaparHtml(`${mayusculaFamilia(DIAS_FAMILIA[diaSemanaDeISO(u.fecha)])}, ${horarioFamilia(u)}${u.ninera_id ? `, con ${u.ninera}` : ''}`)}</small></button>` : ''}
     </div></section>
     <div class="col">
+      ${avisoFamilia ? `<p class="nota">${escaparHtml(avisoFamilia)}</p>` : ''}
       ${deHoy.length ? `<h2>Hoy</h2>${deHoy.map(s => filaFamilia(caraFamilia(s.ninera), quienVaFamilia(s), s.hora_inicio ? horarioFamilia(s) : '')).join('')}` : ''}
       <h2>Lo que viene</h2>
-      ${visibles.map(x => x.html).join('') || '<p class="sub">Todavía no hay nada. Lo que pidas aparece acá.</p>'}
+      <div class="lo-que-viene">${visibles.map(x => x.html).join('') || '<p class="sub">Todavía no hay nada. Lo que pidas aparece acá.</p>'}</div>
       ${luego.length > visibles.length ? `<button type="button" class="link" onclick="verTodoLoQueViene()">Ver todo (${luego.length})</button>` : ''}
       <div class="final">${CERRAR_SESION_FAMILIA}</div>
     </div>
-  </main>`);
+  </main>`;
 }
 function verTodoLoQueViene(){
   verTodoFamilia = true;
   const y = window.scrollY;
   pantallaInicioFamilia();
   window.scrollTo(0, y);
+  const nueva = document.querySelectorAll('.lo-que-viene .fila')[FILAS_INICIO_FAMILIA]; // sigue leyendo desde donde estaba
+  if(nueva){ nueva.tabIndex = nueva.tagName === 'BUTTON' ? 0 : -1; nueva.focus({ preventScroll: true }); }
 }
 
 // false si no se pudo leer: quedan los datos de antes.
@@ -90,14 +100,17 @@ async function actualizarDatosFamilia(){
   if(error || !data) return false;
   datosFamilia = data;
   datosFamiliaEn = Date.now();
+  // El que quedó a medias ya había llegado: no se ofrece seguirlo.
+  if(history.state?.vista !== 'pedir' && pedidoFamilia && yaLlegoPedido(pedidoFamilia)) guardarBorradorPedido(null);
   return true;
 }
 // Al volver a la app se actualiza sola, pero solo en las pantallas donde no se escribe nada.
 document.addEventListener('visibilitychange', async () => {
   const seLee = () => sesionFamilia && datosFamilia && history.state?.vista !== 'pedir' && !document.querySelector('#app [data-ocupada]');
   if(document.hidden || !seLee() || Date.now() - datosFamiliaEn < 60000) return;
-  const antes = JSON.stringify(datosFamilia);
-  if(await actualizarDatosFamilia() && seLee() && JSON.stringify(datosFamilia) !== antes) pintarVistaFamilia();
+  if(!await actualizarDatosFamilia() || !seLee()) return;
+  // Aunque los datos sean los mismos, "Va Ana" puede ser ya "Fue Ana". Si no cambió nada, no se mueve.
+  if(history.state?.vista === 'pedido' || htmlInicioFamilia() !== inicioPintado) pintarVistaFamilia();
 });
 
 /* ---- Un pedido sin confirmar ---- */
@@ -107,7 +120,7 @@ function pantallaPedidoFamilia(id){
   pintarFamilia(`<header class="arriba"><button type="button" class="red" onclick="volverFamilia()" aria-label="Volver">${icoFamilia('atras')}</button><p>Tu pedido</p></header>
   <main class="col">
     <h1 class="preg">${escaparHtml(cuandoPedidoFamilia(p))}</h1>
-    <p>${p.tipo === 'traslado' ? `De ${escaparHtml(p.origen)} a ${escaparHtml(p.destino)}, a las ${p.hora_inicio}` : horarioFamilia(p)}${p.tipo === 'fijo' ? `, a partir del ${fechaFamilia(p.fecha)}` : ''}</p>
+    <p>${p.tipo === 'traslado' ? `Desde ${escaparHtml(p.origen)} hasta ${escaparHtml(p.destino)}, a las ${p.hora_inicio}` : horarioFamilia(p)}${p.tipo === 'fijo' ? `, a partir del ${fechaFamilia(p.fecha)}` : ''}</p>
     ${history.state.sinElCambio ? '<p class="nota">Este pedido ya nos había llegado, sin tu último cambio. Si no te sirve así, cancelalo y pedí otro.</p>' : ''}
     ${p.estado === 'cancelado' ? '<p class="nota">Este pedido se canceló. Si no sabías, escribinos por WhatsApp.</p>'
       : `<ol class="pasos">${['Recibido', 'Buscando', 'Confirmado'].map((t, i) => `<li class="${i <= paso ? 'l' : ''}" ${i === paso ? 'aria-current="step"' : ''}>${t}</li>`).join('')}</ol>
@@ -124,10 +137,10 @@ function preguntarCancelarPedido(id){
 }
 async function cancelarPedidoFamilia(id){
   const { error } = await rpcFamilia('familia_cancelar_pedido', { p_id: id });
-  if(error?.message === 'ya_confirmado'){
+  if(error?.message === 'no_autorizada'){ pantallaFamiliaInactiva(); return; }
+  if(error?.message === 'ya_confirmado' || error?.message === 'no_existe'){
     await actualizarDatosFamilia();
-    toast('Ya está confirmado. Para cancelarlo, escribinos por WhatsApp.', 'bad');
-    alInicioFamilia();
+    alInicioFamilia(null, error.message === 'ya_confirmado' ? 'Ese pedido ya está confirmado. Para cancelarlo, escribinos por WhatsApp.' : 'Ese pedido ya no está. Si tenés dudas, escribinos por WhatsApp.');
     return;
   }
   if(error){ toast(`No pudimos cancelarlo. ${TEXTO_SIN_CONEXION_FAMILIA}`, 'bad'); return; }

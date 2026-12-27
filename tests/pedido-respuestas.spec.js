@@ -167,6 +167,16 @@ test.describe('link del push: ?ir=agenda&solicitud=<id>', () => {
     verificarLimpio(e);
   });
 
+  test('muestra lo que escribió la madre en su app, sin ejecutarlo', async ({ page }) => {
+    const d = datos();
+    Object.assign(d.solicitudes.find(s => s.id === SOL), { notas: 'Pedido por la app.\nDice: <img src=x onerror="window.mal=1">', origen: 'El <b>colegio</b>', destino: 'Casa' });
+    const e = await abrirApp(page, { datos: d, ruta: `/?ir=agenda&solicitud=${SOL}` });
+    await expect(page.locator('#sol-notas')).toContainText('Dice: <img');
+    await expect(page.locator('#editmodal')).toContainText('Desde El <b>colegio</b> hasta Casa');
+    expect(await page.evaluate(() => window.mal)).toBeUndefined();
+    verificarLimpio(e);
+  });
+
   test('un pedido de esta misma semana no mueve la Agenda', async ({ page }) => {
     const e = await abrirApp(page, { datos: datos(), ruta: `/?ir=agenda&solicitud=${SOL}` });
     await expect(page.locator('#editmodal.show h2').first()).toHaveText('Familia Prueba Uno');

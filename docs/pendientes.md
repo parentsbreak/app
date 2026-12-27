@@ -35,7 +35,9 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
   sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
 - `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
-- Los avisos de `toast()` (las tres apps) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
+- `descargarCSV` (js/postulantes.js): un texto que empieza con `=`, `+`, `-` o `@` Excel lo toma como fórmula, y ahora la ruta de un traslado la escribe la madre.
+- App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; mirar también `ninera/`).
+- Los avisos de `toast()` (panel y niñeras; en `familia/` ya está) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
 - App de niñeras: sin conexión, "Cerrar sesión" dice que no se pudo, pero supabase-js ya sacó la sesión del celular (arreglado en `familia/`).
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.

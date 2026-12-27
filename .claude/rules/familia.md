@@ -27,7 +27,7 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
 - Pedir (27/12/2026, migración `20261231_pedidos_familia`): `familia_inicio()` trae todo el inicio en una lectura, con nombres de pila.
   `familia_pedir(id, pedido)` guarda lo pedido en `pedidos_familia`; un sitting o un traslado crea además una `solicitudes` sin asignar (lo que
   escribió la madre va en `notas`, interna, nunca en `notas_para_ninera`) y avisa a las admins. Un fijo solo avisa: lo arma una admin y marca
-  `resuelto_en`. El id lo pone el celular, así reintentar no duplica. `familia_cancelar_pedido` anda hasta que hay una niñera confirmada. Los
+  `resuelto_en`. El id lo pone el celular, así reintentar no duplica (`ya_enviado` si cambió algo, `cancelado` si ya se canceló). `familia_cancelar_pedido` anda hasta que hay una niñera confirmada. Los
   errores van en código (`ERRORES_PEDIDO` en `familia/js/pedir.js` tiene el texto).
 - Las que puede preferir salen de `familia_conocidas`: activas y que ya fueron (por id, nunca por nombre), sin incidentes ahí ni "no volvería".
 - Navegación: cada pantalla es un paso del historial (`irFamilia`, `alInicioFamilia` en `base.js`), así anda el gesto de volver. El pedido a medias

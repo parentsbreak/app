@@ -120,7 +120,8 @@ select pg_temp.verificar('un pedido rechazado no deja nada', (select count(*) = 
 -- Un sitting, repetido por mala conexión
 set local role authenticated;
 select public.familia_pedir(pg_temp.idp(1), pg_temp.cuerpo('{"nota":" cenan antes ","preferidas":["e3000000-0000-4000-8000-000000000005","e3000000-0000-4000-8000-000000000004"]}'));
-select public.familia_pedir(pg_temp.idp(1), pg_temp.cuerpo());
+select public.familia_pedir(pg_temp.idp(1), pg_temp.cuerpo('{"nota":" cenan antes ","preferidas":["e3000000-0000-4000-8000-000000000005","e3000000-0000-4000-8000-000000000004"]}'));
+select pg_temp.verificar('el mismo id con otra cosa: no finge que guardó el cambio', pg_temp.error_de('select public.familia_pedir(pg_temp.idp(1), pg_temp.cuerpo())') = 'ya_enviado');
 reset role;
 select pg_temp.verificar('un solo pedido, una solicitud sin asignar y un aviso',
   (select count(*) = 1 from pedidos_familia) and (select count(*) = 1 from solicitudes) and (select count(*) = 1 from avisos));
@@ -134,7 +135,7 @@ select pg_temp.verificar('el aviso va a todas las admins y abre la solicitud',
 
 -- Un traslado y un fijo
 set local role authenticated;
-select public.familia_pedir(pg_temp.idp(2), pg_temp.cuerpo('{"tipo":"traslado","origen":"El colegio","destino":"Casa","recibe":"la abuela"}'));
+select public.familia_pedir(pg_temp.idp(2), pg_temp.cuerpo('{"tipo":"traslado","origen":" El\n colegio ","destino":"Casa","recibe":"la abuela"}'));
 select public.familia_pedir(pg_temp.idp(3), pg_temp.cuerpo('{"tipo":"fijo","dias":["M","L","L"],"hora_inicio":"16:00","hora_fin":"19:00"}'));
 reset role;
 select pg_temp.verificar('traslado: con su ruta y sin hora de fin; avisa que ya había otro a esa hora',
@@ -170,6 +171,7 @@ select pg_temp.sesion('e1000000-0000-4000-8000-000000000001');
 select pg_temp.verificar('un fijo ya resuelto no se cancela desde la app', pg_temp.error_de('select public.familia_cancelar_pedido(pg_temp.idp(3))') = 'ya_confirmado');
 select public.familia_cancelar_pedido(pg_temp.idp(1));
 select public.familia_cancelar_pedido(pg_temp.idp(1));
+select pg_temp.verificar('reenviar uno cancelado: lo dice', pg_temp.error_de('select public.familia_pedir(pg_temp.idp(1), pg_temp.cuerpo())') = 'cancelado');
 reset role;
 select pg_temp.verificar('cancelar: la solicitud queda cancelada y sale un solo aviso',
   (select s.estado = 'cancelada' from solicitudes s join pedidos_familia p on p.solicitud_id = s.id where p.id = pg_temp.idp(1))
@@ -195,5 +197,13 @@ select pg_temp.sesion('e1000000-0000-4000-8000-000000000003');
 select public.familia_pedir(pg_temp.idp(30), pg_temp.cuerpo('{"chicos":[]}'));
 reset role;
 select pg_temp.verificar('sin chicos cargados', (select chicos = '{}' from pedidos_familia where id = pg_temp.idp(30)));
+
+-- Uno que ya pasó no se cancela, y la del último sitting deja de nombrarse si ya no la puede pedir
+update pedidos_familia set fecha = hoy_mvd() - 2 where id = pg_temp.idp(30);
+insert into sitting_cierres (sitting_id, ninera_id, volveria) values ('e6000000-0000-4000-8000-000000000002', 'e3000000-0000-4000-8000-000000000004', false);
+set local role authenticated;
+select pg_temp.verificar('cancelar uno pasado: no_existe', pg_temp.error_de('select public.familia_cancelar_pedido(pg_temp.idp(30))') = 'no_existe');
+select pg_temp.sesion('e1000000-0000-4000-8000-000000000001');
+select pg_temp.verificar('el último sin nombre si no la puede pedir', public.familia_inicio() -> 'ultimo' ->> 'fecha' is not null and public.familia_inicio() #>> '{ultimo,ninera}' is null);
 
 rollback;

@@ -30,7 +30,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="estilos.css?v=6efd355b">
+<link rel="stylesheet" href="estilos.css?v=7dd76fff">
 </head>
 <body>
 <div id="app">
@@ -41,14 +41,18 @@
   </div>
 </div>
 
+<!-- Afuera de #app, que se vuelve a pintar: así un lector de pantalla dice los avisos de toast() y lo que cambia al elegir. -->
+<div class="toaststack" role="status"></div>
+<p id="voz" class="solo-voz" role="status"></p>
+
 <!-- Scripts clásicos, en este orden (tests/estatico.spec.js lo controla). Cada pantalla nueva suma su archivo antes de
      arranque.js, que va siempre último. -->
 <script src="../vendor/supabase-js-2.117.2.umd.js"></script>
 <script src="../js/comun.js?v=d6488810"></script>
-<script src="js/base.js?v=a8701e47"></script>
-<script src="js/cuenta.js?v=c5051c8d"></script>
-<script src="js/inicio.js?v=34c4b136"></script>
-<script src="js/pedir.js?v=b5f629f3"></script>
-<script src="js/arranque.js?v=54c0c9a6"></script>
+<script src="js/base.js?v=ed9ec1a2"></script>
+<script src="js/cuenta.js?v=72812888"></script>
+<script src="js/inicio.js?v=240e8e4c"></script>
+<script src="js/pedir.js?v=e4b93d59"></script>
+<script src="js/arranque.js?v=3c3902f2"></script>
 </body>
 </html>
