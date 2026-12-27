@@ -11,6 +11,6 @@ Antes: mirá la maqueta en `docs/maquetas/` y una pantalla parecida que ya exist
 3. Texto que viene de datos: `escaparHtml()`, `argJs()`, `urlSegura()`. Todo botón que guarda: `conGuardado()`.
 4. Si es larga de completar, no se pierde lo escrito (`protegerModal` o un borrador).
 5. Panel en voseo, app de niñeras en "tú". Sin emojis nuevos ni "·". Siempre fondo claro.
-6. Un archivo nuevo va en el orden de carga y en `tests/support/fuentes.js`.
+6. Un archivo nuevo va en el orden de carga y en `tests/support/fuentes.js`. Después, `npm run versionar`.
 
 Terminada: un test por acción y por estado, y capturas en las cuatro medidas en el PR.
