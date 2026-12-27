@@ -5,7 +5,7 @@
 // domingo 04/10/2026 a las 12:00. Ana: sin la guía (guia_firmas: []) salvo donde se dice; tiene sittings
 // desde el 14/09. Datos inventados.
 const { test, expect } = require('@playwright/test');
-const { abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
 const { errorRpc } = require('./support/rpc-ninera');
 const { CONTENIDO } = require('./support/rpc-guia');
 const { ID, datosBase } = require('./support/datos');
@@ -492,6 +492,16 @@ test.describe('la firma', () => {
     await page.getByRole('button', { name: 'Firmar', exact: true }).click();
     await expect(errorForm(page)).toHaveText('Te falta terminar Protocolos y RCP antes de firmar.');
     verificarLimpio(e, { ignorar: RUIDO });
+  });
+
+  test('los links de las fuentes se tocan cómodos y el párrafo no se parte en renglones sueltos', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const e = await abrir(page, { guia: { ...casiTodo, repasos: aprobados(['protocolos', 'auxilios']) } });
+    await page.evaluate(() => pantallaLeccionGuia('auxilios', 'x4'));
+    await expect(page.locator('.guia-leccion .src a').first()).toBeVisible();
+    expect(await bajosParaElDedo(page, '.guia-leccion .src a')).toEqual([]);
+    expect((await page.locator('.guia-leccion .src').last().boundingBox()).height).toBeLessThan(80);
+    verificarLimpio(e);
   });
 
   test('390 px: la lección y la firma sin scroll de costado', async ({ page }) => {
