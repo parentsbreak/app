@@ -2,7 +2,7 @@
 // ficha abierta en el panel. Guardar en el panel manda solo lo que cambió la admin, y si las dos tocaron lo
 // mismo pregunta antes de pisar. Datos inventados.
 const { test, expect } = require('@playwright/test');
-const { abrirApp, irAModulo, verificarLimpio } = require('./support/app');
+const { abrirApp, irAModulo, esperarQuieta, verificarLimpio } = require('./support/app');
 const { datosBase, ID } = require('./support/datos');
 
 const CUENTA_NUEVA = 'BROU 0001234567';
@@ -172,5 +172,75 @@ test('panel de temporadas: si ella guardó lo mismo que ya tenía, Cancelar igua
   await expect(pregunta(page)).toBeVisible();
   await page.locator('#confirm-no').click();
   await expect(fila(page).locator('.tq.on')).toHaveCount(0);
+  verificarLimpio(e);
+});
+
+// Un borrador escrito antes de que ella cambiara sus datos: se deja a medio editar, se recarga y se recupera.
+async function conBorradorViejo(page, escribir, cambiosDeElla) {
+  const e = await abrirEditar(page);
+  await escribir();
+  page.on('dialog', d => d.accept());
+  await page.reload();
+  await esperarQuieta(page);
+  cambiaPerfil(e, cambiosDeElla);
+  await irAModulo(page, 'ninieras');
+  await page.evaluate(id => editarNinera(id), ID.nCarla);
+  await page.locator('#modal-borrador-aviso').getByRole('button', { name: 'Recuperar' }).click();
+  return e;
+}
+const preguntaBorrador = page => page.locator('.confirmoverlay .confirmmsg', { hasText: 'Después de que escribiste eso' });
+const zonasMarcadas = page => page.evaluate(() => leerZonasChecklist('ed'));
+
+test('recuperar un borrador viejo trae la nota y deja el tipo y la zona que cambió ella', async ({ page }) => {
+  const e = await conBorradorViejo(page, () => page.fill('#ed-notas', 'Nota a medio escribir'), { tipo: 'Traslados', zona: 'Pocitos' });
+  await expect(page.locator('#ed-notas')).toHaveValue('Nota a medio escribir');
+  await expect(page.locator('#ed-tipo')).toHaveValue('Traslados');
+  expect(await zonasMarcadas(page)).toBe('Pocitos');
+  await expect(preguntaBorrador(page)).toHaveCount(0);
+  await guardar(page);
+  await expect(toasts(page).filter({ hasText: 'Cambios guardados.' })).toBeVisible();
+  expect(carla(e)).toMatchObject({ tipo: 'Traslados', zona: 'Pocitos', notas: 'Nota a medio escribir' });
+  verificarLimpio(e);
+});
+
+for (const [boton, tipo] of [['Cancelar', 'Traslados'], ['Poner lo mío', 'Niñera']]) {
+  test(`recuperar un borrador con el mismo dato cambiado por las dos: pregunta, "${boton}" deja ${tipo}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const e = await conBorradorViejo(page, async () => {
+      await page.selectOption('#ed-tipo', 'Niñera');
+      await page.fill('#ed-notas', 'Nota a medio escribir');
+    }, { tipo: 'Traslados' });
+    await expect(preguntaBorrador(page)).toContainText('cambió Tipo (ahora: Traslados)');
+    await page.locator('.confirmoverlay:not(#editmodal)').getByRole('button', { name: boton }).click();
+    await expect(page.locator('#ed-notas')).toHaveValue('Nota a medio escribir');
+    await expect(page.locator('#ed-tipo')).toHaveValue(tipo);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    verificarLimpio(e);
+  });
+}
+
+test('escribir antes de tocar "Recuperar" no se confunde con un cambio de ella', async ({ page }) => {
+  const e = await abrirEditar(page);
+  await page.fill('#ed-notas', 'Nota a medio escribir');
+  page.on('dialog', d => d.accept());
+  await page.reload();
+  await esperarQuieta(page);
+  await irAModulo(page, 'ninieras');
+  await page.evaluate(id => editarNinera(id), ID.nCarla);
+  await page.fill('#ed-notas', 'Otra');
+  await page.fill('#ed-nombre', 'Carla Corregida');
+  await page.locator('#modal-borrador-aviso').getByRole('button', { name: 'Recuperar' }).click();
+  await expect(page.locator('#ed-notas')).toHaveValue('Nota a medio escribir');
+  await expect(page.locator('#ed-nombre')).toHaveValue('Carla Corregida'); // no estaba en el borrador: queda
+  await expect(preguntaBorrador(page)).toHaveCount(0);
+  verificarLimpio(e);
+});
+
+test('si se queda con lo de ella y no había nada más, el aviso no dice que recuperó algo', async ({ page }) => {
+  const e = await conBorradorViejo(page, () => page.selectOption('#ed-tipo', 'Niñera'), { tipo: 'Traslados' });
+  await expect(preguntaBorrador(page)).toBeVisible();
+  await page.locator('#confirm-no').click();
+  await expect(toasts(page).filter({ hasText: 'No había nada más para recuperar' })).toBeVisible();
+  await expect(page.locator('#ed-tipo')).toHaveValue('Traslados');
   verificarLimpio(e);
 });

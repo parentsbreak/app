@@ -1161,7 +1161,7 @@ function editarNinera(id){
     if(filaEdad) filaEdad.closest('.field').remove();
   }
   ninEditAntes = { id, fila: {...n}, form: leerFormularioNinera() };
-  protegerModal('ninera:'+id); // borrador y aviso antes de cerrar con cambios (21/10/2026)
+  protegerModal('ninera:'+id, { conAlAbrir: true }); // borrador y aviso antes de cerrar con cambios (21/10/2026)
 }
 // Cómo estaban la ficha y el formulario al abrir "Editar": al guardar se manda solo lo que cambió la admin.
 let ninEditAntes = null;

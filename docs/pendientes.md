@@ -118,8 +118,8 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Perfil de la niñera (27/10/2026): un segmento de zona que no es un grupo de `zona_grupos` se pierde cuando
   ella guarda desde la app. Pregunta de producto para Diego: ¿se conserva o se descarta?
 - `.ics` de "Próximos sittings" (27/10/2026): falta probar la descarga en la app instalada en un iPhone real.
-- "Recuperar" un borrador de la ficha de la niñera (panel, 27/12/2026) vuelve a poner todos los campos de cuando se
-  escribió: si ella cambió su tipo o su zona después, el borrador los pisa sin preguntar. Recuperar solo lo que la admin había tocado.
+- El borrador de la ficha de la niñera (panel, 27/12/2026) no guarda las categorías extra, la cuenta bancaria, la temporada ni la
+  foto recién subida (son campos sin `id`): si se recarga la página a medio editar, eso se pierde sin aviso.
 - `ninera-cuenta`: con `email_exists` (cuenta huérfana de un alta anterior, por ejemplo si falló
   borrarla) buscar el usuario por mail y vincularlo; hoy da 500 en cada reintento.
 - `ninera-cuenta`: en un reset con dos pedidos en paralelo gana el último `updateUserById`; conviene
