@@ -125,7 +125,7 @@ paths:
 - `tests/modo-claro.spec.js`: con el aparato en modo oscuro, Hoy, Postulantes y Finanzas se ven claros.
 - `tests/cierre-fijos.spec.js`: "Cierre de los fijos" en Hoy (Sí, terminó / Otra hora con entrada y fin que
   recalcula con la tarifa y los términos, medianoche, ya cobrado, otra admin, base que falla, traslado, 390 px).
-- `tests/ninieras-lista.spec.js`: lista de Niñeras por fecha de entrevista (sin entrevista al
+- `tests/ninieras-lista.spec.js`: lista de Niñeras (y el cartel de eliminar) por fecha de entrevista (sin entrevista al
   final), sittings y traslados de cada una en su fila, una sola fecha de nacimiento al editar.
 - `tests/parpadeo-ninieras.spec.js`: guardar en Niñeras repinta Utilización y Temporadas a lo sumo
   una vez aunque vuelva el eco por Realtime (y no vuelve a armar el gráfico si el panel no cambió),

@@ -148,6 +148,11 @@ paths:
   `user_metadata` de la cuenta (nombre, ninera_id) lo puede editar la propia niñera desde su
   sesión (`auth.updateUser`): sirve solo para saludar, nunca para autorizar ni para buscar su
   ficha; la identidad es `ninieras.user_id` + `ninera_actual()` (26/10/2026).
+- Cuentas sueltas y links (27/12/2026, migración `20261228_cuentas_sueltas`): `ninera-cuenta` marca el link antes de tocar la cuenta y lo
+  suelta si algo falla (`soltar_invitacion_ninera`, que no revive uno viejo). Antes de crear o cambiar la cuenta libera el celular
+  (`liberar_mail_ninera` borra la cuenta sin ficha; si es de otra niñera, 409 `celular_en_uso`). Al cambiar la contraseña, Auth cierra las
+  sesiones y la función borra los dispositivos: al entrar, la app borra su marca `pb-ninera-push-guardado` y los vuelve a guardar. Eliminar la ficha
+  borra la cuenta (trigger `ninieras_borrar_cuenta`).
 - Push y niñeras (26/10/2026): `push_subscriptions.user_id` identifica los dispositivos de niñeras
   (política `push_propias`); `enviar-push-urgentes` V11 manda solo a las filas con `user_id` nulo
   (admins). Los avisos a niñeras van por la cola de la etapa 3.
