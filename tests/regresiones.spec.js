@@ -293,8 +293,8 @@ test.describe('editar un registro de otro mes', () => {
     // datos: primero se espera a que esté abierto ese registro (21/10/2026, el test fallaba 1 de
     // cada 3 veces por mirar el formulario viejo).
     await expect.poll(() => page.evaluate(() => sitEditId)).toBe(SIT_28);
-    await expect(page.locator('#sit-cobro')).toHaveValue('1140');
-    expect(await valoresForm(page)).toEqual(datos28);
+    // 27/12/2026: `sitEditId` cambia antes de que termine de abrirse, y en el medio no hay formulario.
+    await expect(async () => expect(await valoresForm(page)).toEqual(datos28)).toPass({ timeout: 5000 });
     expect(e.escrituras.filter(w => w.tabla === 'sittings_traslados')).toEqual([]);
     verificarLimpio(e);
   });
