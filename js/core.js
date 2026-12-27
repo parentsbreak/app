@@ -1095,11 +1095,12 @@ async function chequearDobleReservaDB(nineraNombre, fecha, horaInicio, horaFin, 
   ]);
   const [{data:regs}, {data:asigs}, {data:sols}] = lecturas;
   const sinLeer = lecturas.some(l=>l.error);
-  // Un día de un fijo que ya tiene su registro (hecho, cancelado o con una reemplazante) lo cuenta el registro.
-  const fijoCorre = (a, f)=> a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f)
-    && !(regs||[]).some(r=>r.asignacion_id===a.id && r.fecha===f)
-    && !fijoPausadoEn(pausas, a.id, f);
   const key = normaliza(nineraNombre);
+  // Un día de un fijo que ya tiene su registro (hecho, cancelado o con una reemplazante) lo cuenta el registro,
+  // salvo que sea de ella y haya quedado sin horario: ahí vale el del fijo.
+  const fijoCorre = (a, f)=> a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f)
+    && !(regs||[]).some(r=>r.asignacion_id===a.id && r.fecha===f && (r.hora_inicio || r.cancelado || normaliza(r.ninera_nombre)!==key))
+    && !fijoPausadoEn(pausas, a.id, f);
   for(const r of (regs||[])){
     if(r.cancelado || normaliza(r.ninera_nombre)!==key || mismaFamilia(r) || (asignacionId && r.asignacion_id===asignacionId)) continue;
     if(sePisa(r, r.fecha)) return choque(r, r.familia_nombre, r.fecha);

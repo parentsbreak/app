@@ -30,6 +30,11 @@ for (const [caso, campos] of [
   expect(await dobleReserva(page)).toBeNull();
   verificarLimpio(e);
 });
+test('el registro del fijo quedó sin horario: vale el del fijo', async ({ page }) => {
+  const e = await abrir(page, d => d.sittings_traslados.push(registro({ asignacion_id: ID.aFijo, hora_inicio: null, hora_fin: null })));
+  expect((await dobleReserva(page)).familia_nombre).toBe('Familia Prueba Uno');
+  verificarLimpio(e);
+});
 test('un sitting suelto cancelado no choca; sin cancelar, sí', async ({ page }) => {
   const e = await abrir(page, d => {
     d.asignaciones = [];
