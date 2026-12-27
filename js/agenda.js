@@ -546,9 +546,7 @@ async function esperarPreciosAgenda(){
   while(agendaPreciosFam.promesa && !agendaPreciosFam.leida) await agendaPreciosFam.promesa;
   if(!modalSigueAbierto(token)) return false;
   aplicarPagoHoraAgenda(familiaNuevaSolicitud());
-  if(!document.getElementById('agenda-precios-aviso')?.innerHTML) return true;
-  toast(avisoPreciosNoLeidosTarifa(nineraNuevaSolicitud().nombre), 'bad');
-  return false;
+  return nadaNuevoTrasEsperarPrecios('agenda-precios-aviso', 'agenda-guardar-precio-wrap', nineraNuevaSolicitud()?.nombre);
 }
 // La lectura de los precios falló (la tabla existe): el precio por hora va con la tarifa, con el aviso a
 // la vista (avisoPreciosNoLeidosTarifa, core.js). Solo con niñera elegida: sin niñera no se guarda pago.

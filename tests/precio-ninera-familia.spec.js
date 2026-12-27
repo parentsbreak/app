@@ -1124,4 +1124,41 @@ test.describe('guardar mientras todavía se lee el precio de la niñera', () => 
     expect(escrituras(e, 'solicitudes', 'POST')).toEqual([]);
     verificarLimpio(e, RUIDO);
   });
+
+  // Con otro pago tipeado, "Guardar como precio de..." recién aparece (tildada) al llegar la lectura: guardar
+  // en ese instante dejaba un precio para siempre que nadie había visto.
+  test('Sittings: si al llegar aparece la casilla del precio, no guarda hasta que se vea', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCon() });
+    const soltar = await retenerPrecios(page);
+    await nuevoSitting(page);
+    await pagoPorHora(page);
+    await page.fill('#sit-pago-hora', '300');
+    await expect(casilla(page)).toBeHidden();
+    await guardarSit(page);
+    soltar();
+    await expect(casilla(page)).toBeVisible();
+    await expect(page.locator('#editmodal button', { hasText: /^Guardar registro$/ })).toBeEnabled();
+    expect(escrituras(e, 'sittings_traslados', 'POST')).toEqual([]);
+    await casilla(page).uncheck();
+    await guardarSit(page);
+    await expect(page.locator('#editmodal')).toHaveCount(0);
+    expect(escrituras(e, 'sittings_traslados', 'POST')[0].cuerpo).toMatchObject({ pago_ninera: 900 });
+    expect(escrituras(e, 'precios_ninera_familia', 'POST')).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('"+ Nueva solicitud": si al llegar aparece la casilla del precio, no guarda hasta que se vea', async ({ page }) => {
+    const e = await abrirApp(page, { datos: conDireccionDos(datosCon()) });
+    const soltar = await retenerPrecios(page);
+    await nuevaSolicitud(page);
+    await elegirNineraAgenda(page, 'ana', 'Ana Ficticia');
+    await page.fill('#agenda-pago-hora', '300');
+    await guardarSolicitud(page);
+    soltar();
+    await expect(page.locator('#agenda-guardar-precio')).toBeVisible();
+    await expect(page.locator('#editmodal button', { hasText: 'Guardar solicitud' })).toBeEnabled();
+    expect(escrituras(e, 'solicitudes', 'POST')).toEqual([]);
+    expect(escrituras(e, 'precios_ninera_familia', 'POST')).toEqual([]);
+    verificarLimpio(e);
+  });
 });

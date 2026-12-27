@@ -864,17 +864,15 @@ function cargarPreciosSit({ reintentar=false }={}){
   return carga.promesa;
 }
 // Guardar con la lectura en camino (27/12/2026): con internet lento el pago quedaba con la tarifa, sin
-// aviso. Se espera y el pago se recalcula. false: no guardar (falló y recién ahora se ve el aviso, o se
-// cerró el formulario mientras tanto).
+// aviso. Se espera y el pago se recalcula. false: no guardar (apareció algo
+// que hay que revisar, o se cerró el formulario mientras tanto).
 async function esperarPreciosSit(){
   if(sitTipo!=='sitting' || !sitPrecios.promesa || sitPrecios.leida) return true;
   const token = modalToken;
   while(sitPrecios.promesa && !sitPrecios.leida) await sitPrecios.promesa; // puede cambiar la familia en la espera
   if(!modalSigueAbierto(token)) return false;
   recalcularPorNineraSit();
-  if(!document.getElementById('sit-precios-aviso')?.innerHTML) return true;
-  toast(avisoPreciosNoLeidosTarifa(sitNineraSel.nombre), 'bad');
-  return false;
+  return nadaNuevoTrasEsperarPrecios('sit-precios-aviso', 'sit-guardar-precio-wrap', sitNineraSel?.nombre);
 }
 function leerPreciosYRecalcularSit(opciones){
   const fid = sitFamiliaSel?.id || null;

@@ -1282,6 +1282,17 @@ async function leerPreciosNinera(familiaId, nineraId=null){
 // puede seguir con la tarifa en silencio (le pagaría de menos a una niñera con precio): avisa y no
 // guarda. Sin la tabla (base sin migrar), la tarifa como siempre.
 const AVISO_PRECIOS_NO_LEIDOS = 'No se pudo leer el precio de la niñera con esta familia. Probá de nuevo.';
+// Guardar esperó la lectura de los precios (27/12/2026): si recién ahí aparece algo que la admin no vio (el
+// aviso de que falló, o "Guardar como precio de..." ya tildada, que deja un precio para siempre), se dice y
+// no se guarda esa vez. Devuelve true si se puede seguir.
+function nadaNuevoTrasEsperarPrecios(avisoId, casillaId, nineraNombre){
+  if(document.getElementById(avisoId)?.innerHTML){ toast(avisoPreciosNoLeidosTarifa(nineraNombre), 'bad'); return false; }
+  const wrap = document.getElementById(casillaId);
+  if(!wrap || wrap.style.display==='none') return true;
+  toast(`Fijate si querés guardar ese pago como precio de ${nineraNombre} con esta familia y tocá Guardar de nuevo.`, 'bad');
+  wrap.scrollIntoView({ block: 'center' });
+  return false;
+}
 function preciosNoLeidos(precios){ return precios===null && preciosNineraDisponible; }
 // Donde el pago queda a la vista y se puede corregir antes de guardar (Sittings, "+ Nueva solicitud" y
 // "Asignar niñera"), se sigue con la tarifa pero con este aviso al lado (revisión final, 31/10/2026).
