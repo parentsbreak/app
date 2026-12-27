@@ -94,6 +94,42 @@ test.describe('Cambiar de niñera', () => {
     verificarLimpio(e);
   });
 
+  // 27/12/2026: guardar antes de que llegara su precio la dejaba con el pago de la anterior, sin aviso.
+  for (const [caso, titulo] of [['llega', 'espera y va con el suyo'], ['falla', 'si falla, no cambia nada y avisa'], ['cierra', 'si se cierra en la espera, no cambia nada']]) {
+    test(`guardar mientras se lee el precio de la nueva: ${titulo}`, async ({ page }) => {
+      const d = datos();
+      d.precios_ninera_familia = [{ id: 'a1000000-0000-4000-8000-0000000000e1', familia_id: ID.fUno, ninera_id: ID.nAna, pago_hora: 300 }];
+      const e = await abrirApp(page, { datos: d });
+      let soltar;
+      const listo = new Promise(res => { soltar = res; });
+      await page.route(/precios_ninera_familia/, async r => {
+        await listo;
+        return caso === 'falla' ? r.fulfill({ status: 500, json: { code: 'XX000', message: 'falla simulada' } }) : r.fallback();
+      });
+      await abrirCambiar(page);
+      await elegir(page, 'ana', 'Ana Ficticia');
+      await guardar(page);
+      await page.waitForTimeout(300);
+      expect(escrituras(e, 'solicitud_ninieras')).toEqual([]);
+      if (caso === 'cierra') await page.evaluate(() => cerrarModal());
+      soltar();
+      if (caso === 'cierra') {
+        await expect(page.locator('#editmodal')).toHaveCount(0);
+        await page.waitForTimeout(300);
+        expect(escrituras(e, 'solicitud_ninieras')).toEqual([]);
+      } else if (caso === 'falla') {
+        await expect(page.locator('#cambio-ninera-precios-aviso')).toContainText('No se pudo leer el precio de Ana Ficticia');
+        await expect(page.locator('#editmodal button', { hasText: 'Cambiar de niñera' })).toBeEnabled();
+        expect(escrituras(e, 'solicitud_ninieras')).toEqual([]);
+        expect(escrituras(e, 'sittings_traslados')).toEqual([]);
+      } else {
+        await expect(page.locator('#editmodal h2')).toHaveText('Confirmación para la madre');
+        expect(escrituras(e, 'sittings_traslados', 'PATCH')[0].cuerpo).toMatchObject({ ninera_id: ID.nAna, pago_ninera: 900 });
+      }
+      verificarLimpio(e, RUIDO);
+    });
+  }
+
   test('sin elegir o una que no está en la lista: avisa y no escribe; la anterior no se ofrece', async ({ page }) => {
     const e = await abrirApp(page, { datos: datos() });
     await abrirCambiar(page);

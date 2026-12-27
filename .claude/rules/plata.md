@@ -126,7 +126,8 @@ paths:
   ni pisa un pago con la tarifa en silencio (`preciosNoLeidos`): el día de un fijo, el reemplazo, alinear el de
   hoy, "Otra hora" y "Fue otra" avisan y no guardan; Sittings, "+ Nueva solicitud" y "Asignar niñera" van con
   la tarifa y el aviso a la vista (`avisoPreciosNoLeidosTarifa`), que se va cuando una lectura sale bien
-  (elegir la niñera la vuelve a probar) o cambia la niñera o la familia; sin la tabla, todo como antes. Al tipear otro
+  (elegir la niñera la vuelve a probar) o cambia la niñera o la familia; tocar Guardar con la lectura en camino la espera
+  (27/12/2026, también "Cambiar de niñera") y, si falla, no guarda esa vez; sin la tabla, todo como antes. Al tipear otro
   pago, "Guardar como precio de [niñera] con esta familia" viene tildada solo si no tenía precio
   (`casillaPrecioNinera`), y se guarda sin centavos (`redondearPago`). Un fijo que cambia de niñera no copia
   `pago_hora`. Guardar o borrar un precio recalcula los previstos si el par tiene un fijo vigente, y el de hoy

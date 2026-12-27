@@ -522,8 +522,8 @@ async function precargarPagoHoraAgenda(){
     // Mientras se lee, la tarifa: guardar en ese momento no puede dar un pago de $0 (revisión final,
     // 31/10/2026). Cuando llega la lectura se corrige con el precio de la niñera (si no se tipeó a mano).
     aplicarPagoHoraAgenda(f);
-    carga.filas = await leerPreciosNinera(f.id);
-    carga.leida = true;
+    carga.promesa = leerPreciosNinera(f.id).then(filas=>{ carga.filas = filas; carga.leida = true; });
+    await carga.promesa;
     if(agendaPreciosFam!==carga || familiaNuevaSolicitud()?.id!==f.id) return; // mientras tanto cambió la familia
   }
   aplicarPagoHoraAgenda(f);
@@ -536,6 +536,17 @@ function aplicarPagoHoraAgenda(f){
     actualizarAgendaPagoPreview();
   }
   pintarGuardarPrecioAgenda();
+}
+// Guardar con la lectura en camino (27/12/2026): como esperarPreciosSit (sittings.js). Sin niñera no hay
+// pago que calcular: no se espera nada.
+async function esperarPreciosAgenda(){
+  if(document.getElementById('agenda-tipo')?.value!=='sitting' || !nineraNuevaSolicitud()) return true;
+  if(!agendaPreciosFam.promesa || agendaPreciosFam.leida) return true;
+  const token = modalToken;
+  while(agendaPreciosFam.promesa && !agendaPreciosFam.leida) await agendaPreciosFam.promesa;
+  if(!modalSigueAbierto(token)) return false;
+  aplicarPagoHoraAgenda(familiaNuevaSolicitud());
+  return nadaNuevoTrasEsperarPrecios('agenda-precios-aviso', 'agenda-guardar-precio-wrap', nineraNuevaSolicitud()?.nombre);
 }
 // La lectura de los precios falló (la tabla existe): el precio por hora va con la tarifa, con el aviso a
 // la vista (avisoPreciosNoLeidosTarifa, core.js). Solo con niñera elegida: sin niñera no se guarda pago.
@@ -790,6 +801,7 @@ async function guardarSolicitud(){
   return await guardarSolicitudPuntual();
 }
 async function guardarSolicitudPuntual(){
+  if(!(await esperarPreciosAgenda())) return;
   const familiaTxt = document.getElementById('agenda-familia').value.trim();
   const tipo = document.getElementById('agenda-tipo').value;
   const zona = leerZonasChecklist('agenda');
@@ -2296,7 +2308,10 @@ async function abrirCambiarNinera(regId){
   cambioNinera = { r, token: modalToken }; // el modal de este cambio: lo que llega tarde de otro no pinta
   attachAutocomplete('cambio-ninera', 'cambio-ninera-dropdown',
     ()=>agendaNinierasBase.filter(n=>nineraHaceTipo(n, r.tipo) && n.id!==r.ninera_id), ()=>{
-      precargarPagoCambioNinera();
+      // Guardar espera esta lectura (27/12/2026): si no, la nueva quedaba con el pago de la anterior.
+      const st = cambioNinera, lectura = precargarPagoCambioNinera();
+      st.lectura = lectura;
+      lectura.then(()=>{ if(st.lectura===lectura) st.lectura = null; });
       // Un traslado a una niñera sin el carsitting aprobado (etapa 10): aviso sin frenar.
       const n = nineraCambioElegida();
       if(r.tipo==='traslado') pintarAvisoCarsitting('cambio-ninera-carsitting-aviso', n ? n.id : null, n ? n.nombre : '');
@@ -2331,6 +2346,12 @@ async function guardarCambioDeNinera(){
   const warn = document.getElementById('cambio-ninera-warn');
   const aviso = html => { if(warn) warn.innerHTML = html; };
   aviso('');
+  if(st.lectura){
+    while(st.lectura) await st.lectura;
+    if(!modalSigueAbierto(st.token)) return; // se cerró mientras tanto
+    const falla = document.getElementById('cambio-ninera-precios-aviso')?.textContent;
+    if(falla){ toast(falla, 'bad'); return; } // recién ahora se ve: que lo revise antes de guardar
+  }
   const n = nineraCambioElegida();
   if(!n){ aviso('<div class="warnbox">Elegí una niñera de la lista.</div>'); return; }
   const pago = redondearPago(Number(document.getElementById('cambio-ninera-pago')?.value)||0);

@@ -145,7 +145,7 @@ paths:
 - `tests/precio-ninera-familia.spec.js` (31/10/2026): el precio de cada niñera con cada familia al registrar
   (Sittings, "+ Nueva solicitud", "Asignar niñera", el día de un fijo, el reemplazo, alinear el de hoy, "Otra
   hora" y "Fue otra" del Cierre de los fijos), la casilla "Guardar como precio de...", lectura que falla, base
-  sin la tabla, doble toque y escape. `tests/precio-ninera-ficha.spec.js`: "Precio por niñera" en la ficha de la
+  sin la tabla, doble toque, escape y guardar con la lectura en camino. `tests/precio-ninera-ficha.spec.js`: "Precio por niñera" en la ficha de la
   familia (agregar con precarga, par repetido, editar y borrar con otra admin, previstos, Realtime) y "Precio
   por familia" en la de la niñera. En la base: `supabase/pruebas/precios_ninera_familia.sql`, y los fijos con
   precio de niñera en `fijos_automaticos.sql` y `paridad_plata.sql`.
