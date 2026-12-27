@@ -198,6 +198,20 @@ test.describe('Niñeras: la lista y la ficha', () => {
     verificarLimpio(e);
   });
 
+  // Rediseño (27/12/2026): Paulina recorre la guía sin cuenta y sin guardar (tests/ninera-guia.spec.js).
+  test('"Ver la guía como niñera" abre la guía de prueba, a 1280 y a 390 px', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datos() });
+    await irAModulo(page, 'ninieras');
+    const link = page.getByRole('link', { name: 'Ver la guía como niñera' });
+    await expect(link).toHaveAttribute('href', 'ninera/?vista=guia');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(link).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.screenshot({ path: test.info().outputPath('ninieras-ver-guia-390.png') });
+    verificarLimpio(e);
+  });
+
   test('390 px: la ficha sin scroll de costado', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const e = await abrirApp(page, { datos: datos() });

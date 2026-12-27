@@ -953,6 +953,10 @@ reporte.
   anual; las sin app, igual que siempre. Los pide la regla `programar_avisos_temporada()` (1/10 al 31/12, de 9 a
   21 h, claves `temporada:<año>:<id>` y `:q<n>`, recordatorio cada 15 días desde su primer aviso). `textoQuincenas`,
   `TEMP_MESES_LARGO`, `LUGARES_TEMPORADA` y `resumenLugaresTemporada` viven en `comun.js` (las usan las dos puertas).
+- La guía (27/12/2026, rediseño PR 3): el repaso va de a una pregunta (`pintarPreguntaGuia`, guia.js) y se sigue recién con la correcta. Con la
+  firma vigente, Protocolos y RCP figuran leídos con su fecha (`cubiertoPorFirmaGuia`); los otros módulos no los cubre la firma. "Ver la guía como
+  niñera" (Niñeras, en el panel) abre `ninera/?vista=guia`, sin cuenta y sin guardar nada de la guía: todo lo que la guía guarda pasa por
+  `guardarEnGuia()` / `guardarImagenFirma()`, que ahí no llaman a la base (`vistaPreviaGuia`); un guardado nuevo de la guía va por ahí.
 - Tarjeta de hoy en la app de niñeras (27/12/2026, rediseño PR 2): qué se ofrece lo decide `pasosDiaNinera(s, ahora)` (dia.js, pura): el
   recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede
   marcar, así nadie queda trabada por saltearse uno). Un botón nuevo del día va ahí, nunca suelto en la tarjeta. La tarjeta se rearma
