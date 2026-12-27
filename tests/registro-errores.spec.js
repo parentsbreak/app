@@ -30,13 +30,17 @@ test('un error de JavaScript y una promesa sin atrapar se anotan con el archivo'
   expect(e.erroresRegistrados.some(x => /^\/js\/comun\.js:\d+$/.test(x.p_donde))).toBe(true);
 });
 
-test('no se anota lo esperado: sin conexión, reglas que explica la base, sesión vencida', async ({ page }) => {
+test('no se anota lo esperado: sin conexión, lo que la pantalla ya explica, sesión vencida, topes, extensiones', async ({ page }) => {
   const e = await abrirApp(page);
-  for (const falla of ['red', { status: 400, code: 'P0001', message: 'ya_cerrado' }, { status: 401, code: 'PGRST301', message: 'JWT expired' }]) {
+  for (const falla of ['red', { status: 400, code: 'P0001', message: 'ya_cerrado' }, { status: 401, code: 'PGRST301', message: 'JWT expired' },
+    { status: 406, code: 'PGRST116', message: 'The result contains 0 rows' }, { status: 429, message: 'tope' }]) {
     e.fallar = ({ tabla }) => tabla === 'familias' && falla;
     await leer(page, 'sb', 'familias');
   }
-  await page.evaluate(() => { Promise.reject(new Error('Failed to fetch')); });
+  await page.evaluate(() => {
+    Promise.reject(new Error('Failed to fetch'));
+    window.dispatchEvent(new ErrorEvent('error', { filename: 'chrome-extension://abc/x.js', lineno: 1, message: 'ajeno' }));
+  });
   await page.waitForTimeout(300);
   expect(e.erroresRegistrados).toEqual([]);
 });
@@ -70,10 +74,42 @@ test('sin sesión no se manda nada', async ({ page }) => {
   expect(e.erroresRegistrados).toEqual([]);
 });
 
-test('la campanita del panel no muestra los avisos de errores', async ({ page }) => {
+test('no salen nombres: ni el del archivo que se sube ni el dato citado en el mensaje', async ({ page }) => {
   const e = await abrirApp(page);
-  const pedido = page.waitForRequest(r => r.url().includes('/rest/v1/avisos?'));
-  await page.evaluate(() => { cargarNotificaciones(); });
-  expect(new URL((await pedido).url()).searchParams.get('tipo')).toBe('neq.errores');
+  await page.route('**/storage/v1/object/**', r => r.fulfill({ status: 400, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"message":"muy grande"}' }));
+  await page.evaluate(async () => {
+    await sb.storage.from('ninieras-fotos').upload('ninera-1-Ana_Ficticia.jpg', new Blob(['x']));
+    await registrarError('pantalla', 'x', null, `Unexpected token 'A', "Ana "Fic" Ficticia"... is not valid JSON`);
+    await registrarError('base', 'x', null, 'invalid input value for enum estado: "Ana Ficticia"');
+    await registrarError('base', 'x', null, 'null value in column "nombre" violates');
+  });
+  await expect.poll(() => e.erroresRegistrados.length).toBe(4);
+  expect(JSON.stringify(e.erroresRegistrados)).not.toContain('Ficticia');
+  expect(e.erroresRegistrados.map(x => x.p_donde)).toContain('POST object/ninieras-fotos');
+  expect(e.erroresRegistrados.map(x => x.p_mensaje)).toContain('null value in column "nombre" violates');
+});
+
+// Recién publicada: comun.js viejo en la caché del celular (10 minutos en GitHub Pages) con el resto nuevo.
+for (const [puerta, abrir] of [['panel', abrirApp], ['app de niñeras', abrirAppNinera]]) {
+  test(`${puerta}: con el comun.js anterior en caché abre igual`, async ({ page }) => {
+    await page.route('**/js/comun.js', async r => {
+      const resp = await r.fetch();
+      const viejo = (await resp.text()).replace('async function fetchConRegistro(', 'async function yaNoEsta1(').replace('function iniciarRegistroErrores(', 'function yaNoEsta2(');
+      await r.fulfill({ response: resp, body: viejo });
+    });
+    const e = await abrir(page);
+    await expect(page.locator('#app')).not.toContainText('Cargando');
+    verificarLimpio(e);
+  });
+}
+
+test('la campanita del panel no muestra los avisos de errores', async ({ page }) => {
+  const aviso = (id, tipo, titulo) => ({ id, clave: id, tipo, titulo, cuerpo: 'x', url: './', datos: {}, para_admin: 'prueba@ejemplo.test', para_ninera_id: null, creado_en: '2026-10-04T14:00:00Z' });
+  const datos = require('./support/datos').datosBase();
+  datos.avisos.push(aviso('94000000-0000-4000-8000-0000000000e1', 'errores', 'Error en el panel'), aviso('94000000-0000-4000-8000-0000000000e2', 'pedidos', 'Una puede'));
+  const e = await abrirApp(page, { datos });
+  const titulos = await page.evaluate(async () => { await cargarNotificaciones(); return JSON.stringify(notifItems); });
+  expect(titulos).toContain('Una puede');
+  expect(titulos).not.toContain('Error en el panel');
   verificarLimpio(e);
 });

@@ -5,10 +5,10 @@
 const sb = (typeof supabase !== 'undefined' && typeof supabase.createClient === 'function')
   ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, experimental: { passkey: true } },
-      global: { fetch: fetchConRegistro },
+      global: typeof fetchConRegistro === 'function' ? { fetch: fetchConRegistro } : {},
     })
   : null;
-iniciarRegistroErrores(sb, 'panel', () => (typeof moduloActivo !== 'undefined' && moduloActivo) || 'hoy');
+if(typeof iniciarRegistroErrores === 'function') iniciarRegistroErrores(sb, 'panel', () => (typeof moduloActivo !== 'undefined' && moduloActivo) || 'hoy');
 
 /* ---- Pantalla de carga y error de arranque (05/10/2026, E4) ----
    Mientras arranca, se busca la sesión o se entra, se ve el símbolo latiendo (el HTML

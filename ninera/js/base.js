@@ -8,10 +8,10 @@
 // base. Si supabase-js no cargó, sbn queda en null y bootNinera lo avisa (como el panel).
 const sbn = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: 'sb-ninera-auth' },
-  global: { fetch: fetchConRegistro },
+  global: typeof fetchConRegistro === 'function' ? { fetch: fetchConRegistro } : {},
 }) : null;
 // Sin el id: '#pedido/<id>' queda '#pedido'.
-iniciarRegistroErrores(sbn, 'ninera', () => location.hash.split('/')[0] || '#inicio');
+if(typeof iniciarRegistroErrores === 'function') iniciarRegistroErrores(sbn, 'ninera', () => location.hash.split('/')[0] || '#inicio');
 let sesionNinera = null;
 // El id de su ficha, de ninera_actual() al entrar (arranque.js): el chat filtra su canal de Realtime
 // con eso (30/10/2026), sin otra consulta.

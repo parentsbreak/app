@@ -22,18 +22,22 @@ const SUPABASE_KEY = 'sb_publishable_NX4E4FfAkwFQSFo4Rgl0Jg_IcebuaaI';
    Ahora cada error distinto se anota en la base (registrar_error, tabla errores_app) y le llega un aviso
    a la cuenta de desarrollo. Es una red de seguridad: si anotar falla, la app sigue como siempre.
    - Cada puerta crea su cliente con global.fetch = fetchConRegistro y llama a iniciarRegistroErrores().
-   - Los datos personales los tacha la base, en un solo lugar (limpiar_error).
+   - Los datos personales los tacha la base (limpiar_error); lo que ella no puede reconocer (el nombre de un
+     archivo, un dato citado en el mensaje) no sale de acá.
+   - Las dos puertas la usan solo si existe: recién publicada, un celular puede tener este archivo viejo en caché.
    ============================================================ */
 let _registro = null;               // { cliente, puerta, pantalla }
 const _erroresAnotados = new Set(); // uno por error distinto y por carga: un loop no llena la base
 const MAX_ERRORES_POR_CARGA = 20;
 const RPC_REGISTRAR_ERROR = 'registrar_error';
+// Lo que la pantalla ya explica con su texto: reglas de la base ("ya lo tomó otra") y la fila que otra acaba de cambiar.
+const CODIGOS_ESPERADOS = ['P0001', 'PGRST116'];
 function iniciarRegistroErrores(cliente, puerta, pantalla){
   if(!cliente) return;
   _registro = { cliente, puerta, pantalla };
   window.addEventListener('error', ev => {
-    // Sin archivo es de una extensión o de otro sitio ("Script error."): no dice nada.
-    if(!ev.filename || /ResizeObserver/.test(ev.message)) return;
+    // De una extensión del navegador o de otro sitio ("Script error.", sin archivo): no dice nada.
+    if(!String(ev.filename).startsWith(location.origin) || /ResizeObserver/.test(ev.message)) return;
     registrarError('pantalla', `${ev.filename.replace(location.origin, '').split('?')[0]}:${ev.lineno}`, null, ev.message);
   });
   window.addEventListener('unhandledrejection', ev => {
@@ -44,6 +48,10 @@ function iniciarRegistroErrores(cliente, puerta, pantalla){
   });
 }
 function esErrorDeConexion(msg){ return !navigator.onLine || /fetch|network|load failed|conexi|timeout|abort/i.test(msg); }
+// El navegador y Postgres citan el valor que no entendieron: "Ana..." is not valid JSON, enum estado: "Ana...".
+function sinDatosCitados(msg){
+  return String(msg).replace(/".*"(?=\.{0,3} is not valid JSON)/s, '"..."').replace(/((?:enum|literal|type) ?[\w. ]*: )".*"/s, '$1"..."');
+}
 async function registrarError(tipo, donde, codigo, mensaje){
   if(!_registro || !mensaje) return;
   const clave = [tipo, donde, codigo, mensaje].join('|');
@@ -54,23 +62,26 @@ async function registrarError(tipo, donde, codigo, mensaje){
     if(!data?.session) return; // la base solo acepta a admins y niñeras
     await _registro.cliente.rpc(RPC_REGISTRAR_ERROR, {
       p_puerta: _registro.puerta, p_tipo: tipo, p_donde: donde, p_codigo: codigo == null ? null : String(codigo),
-      p_mensaje: String(mensaje).slice(0, 1000), p_pantalla: String(_registro.pantalla() || '').slice(0, 100), p_dispositivo: navigator.userAgent.slice(0, 300),
+      p_mensaje: sinDatosCitados(mensaje).slice(0, 1000), p_pantalla: String(_registro.pantalla() || '').slice(0, 100), p_dispositivo: navigator.userAgent.slice(0, 300),
     });
   }catch(e){ /* red de seguridad: nunca molesta */ }
 }
+// De un archivo, solo la carpeta principal: el nombre original puede traer el de una persona.
+function rutaSinArchivo(ruta){
+  return ruta.replace(/^\/(rest|storage|functions)\/v1\//, '').replace(/^(object\/(?:(?:sign|public|authenticated|upload|info)\/)*[^/]+)\/.+$/, '$1');
+}
 // El fetch de supabase-js: responde lo mismo y, si la base o Storage rechazaron el pedido, lo anota.
-// No cuentan: el ingreso (una contraseña mal escrita), la sesión vencida ni las reglas que la propia
-// base explica (P0001: "ya lo tomó otra"), que la pantalla muestra con su texto.
+// No cuentan: el ingreso (una contraseña mal escrita), la sesión vencida, los topes de uso (429) ni CODIGOS_ESPERADOS.
 async function fetchConRegistro(url, opciones){
   const r = await fetch(url, opciones);
   try{
     const ruta = new URL(typeof url === 'string' ? url : url.url || String(url)).pathname;
-    if(r.status >= 400 && r.status !== 401 && !ruta.startsWith('/auth/') && !ruta.endsWith('/' + RPC_REGISTRAR_ERROR)){
+    if(r.status >= 400 && ![401, 429].includes(r.status) && !ruta.startsWith('/auth/') && !ruta.endsWith('/' + RPC_REGISTRAR_ERROR)){
       const copia = r.clone();
       copia.json().catch(() => ({})).then(c => {
-        if(c && c.code === 'P0001') return;
+        if(c && CODIGOS_ESPERADOS.includes(c.code)) return;
         const metodo = (opciones && opciones.method) || 'GET';
-        registrarError('base', `${metodo} ${ruta.replace(/^\/(rest|storage|functions)\/v1\//, '')}`, (c && c.code) || r.status, (c && (c.message || c.error)) || 'Respuesta ' + r.status);
+        registrarError('base', `${metodo} ${rutaSinArchivo(ruta)}`, (c && c.code) || r.status, (c && (c.message || c.error)) || 'Respuesta ' + r.status);
       });
     }
   }catch(e){ /* anotar nunca cambia la respuesta */ }
