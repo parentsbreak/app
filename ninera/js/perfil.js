@@ -701,6 +701,7 @@ async function guardarParteNinera(parte){
   }
   const fotoElegida = parte === 'foto' ? fotoPerfilElegida : null;
   if(parte === 'foto' && !fotoElegida){ aviso.textContent = 'Elige una foto.'; return; }
+  const disponibles = zonasDisponiblesNinera; // al volver al Perfil se vacía
   // Lo que no se edita acá se vuelve a leer justo antes de guardar (27/12/2026): si el equipo cambió la cuenta desde el
   // panel con el Perfil abierto, guardar otra parte volvía a poner la vieja.
   let actual;
@@ -713,7 +714,7 @@ async function guardarParteNinera(parte){
     return;
   }
   const tipo = editado.tipo || (SERVICIOS_NINERA.some(([v]) => v === actual.tipo) ? actual.tipo : null);
-  const zonas = editado.zonas || zonasParaGuardarNinera(actual.zona, zonasDisponiblesNinera);
+  const zonas = editado.zonas || zonasParaGuardarNinera(actual.zona, disponibles);
   const cuenta = editado.cuenta || cuentasNinera(actual);
   if(!tipo){ avisarFallaGuardadoNinera(vigente, aviso, 'Antes elige tus servicios.'); return; }
   if(!zonas.length){ avisarFallaGuardadoNinera(vigente, aviso, 'Antes elige al menos una zona en Zonas.'); return; }

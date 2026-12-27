@@ -512,8 +512,8 @@ test.describe('Perfil: editar cada parte', () => {
     const e = await abrirEdicion(page, parte, { antes: conCuentas });
     if (parte === 'Cobro') await page.getByRole('button', { name: 'Agregar otra cuenta' }).click();
     await tocar(page);
-    // La relectura tarda (la demora va en la página: así "Volver" cae seguro en el medio).
-    await page.evaluate(() => { const rpc = sbn.rpc.bind(sbn); sbn.rpc = async (n, ...r) => { if (n === 'ninera_mi_perfil') await new Promise(ok => setTimeout(ok, 500)); return rpc(n, ...r); }; });
+    // La relectura tarda más que volver a cargar el Perfil (la demora va en la página: "Volver" cae seguro en el medio).
+    await page.evaluate(() => { let primera = true; const rpc = sbn.rpc.bind(sbn); sbn.rpc = async (n, ...r) => { if (n === 'ninera_mi_perfil' && primera) { primera = false; await new Promise(ok => setTimeout(ok, 1200)); } return rpc(n, ...r); }; });
     await page.getByRole('button', { name: 'Guardar' }).click();
     await page.getByRole('button', { name: 'Volver' }).click();
     await expect(page.locator('.toast')).toHaveText(LISTO);
