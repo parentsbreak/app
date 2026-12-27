@@ -31,7 +31,14 @@ function monthLabel(mesStr){
   return f.charAt(0).toUpperCase() + f.slice(1);
 }
 function findFamilia(nombre){ const n = normaliza(nombre); return sitFamilias.find(f=>normaliza(f.nombre)===n) || null; }
-function findNinera(nombre){ const n = normaliza(nombre); return sitNinieras.find(x=>normaliza(x.nombre)===n) || null; }
+// La niñera del registro que se está editando, si ya no está activa: sitNinieras trae solo las activas, y
+// sin esto cualquier edición (una nota) guardaba el registro sin su ninera_id (27/12/2026).
+let sitNineraDeBaja = null;
+function findNinera(nombre){
+  const n = normaliza(nombre);
+  if(sitNineraDeBaja && normaliza(sitNineraDeBaja.nombre)===n) return sitNineraDeBaja;
+  return sitNinieras.find(x=>normaliza(x.nombre)===n) || null;
+}
 
 async function renderSittings(body){
   sitMes = sitMes || currentMonthStr();
@@ -729,7 +736,9 @@ async function abrirModalSitForm(id=null){
   sitAsignacionVariantes = r?.asignacion_id || sitAsignacionId;
   sitTipo = r ? r.tipo : (sitPrefill?.tipo==='traslado' ? 'traslado' : 'sitting');
   sitFamiliaSel = r ? (sitFamilias.find(f=>f.id===r.familia_id) || findFamilia(r.familia_nombre)) : (sitPrefill ? findFamilia(sitPrefill.familiaNombre||'') : null);
-  sitNineraSel = r ? (sitNinieras.find(n=>n.id===r.ninera_id) || findNinera(r.ninera_nombre)) : null;
+  const activa = r && sitNinieras.find(n=>n.id===r.ninera_id);
+  sitNineraDeBaja = r?.ninera_id && !activa ? { id: r.ninera_id, nombre: r.ninera_nombre } : null;
+  sitNineraSel = r ? (activa || findNinera(r.ninera_nombre)) : null;
   // Precio por niñera (01/11/2026): antes de abrir, los precios de esa familia y el precio propio del
   // fijo, así el pago sale con el de esa niñera y un registro hecho con ese precio no se toma como
   // puesto a mano. Un registro nuevo en blanco no espera nada (todavía no tiene familia).

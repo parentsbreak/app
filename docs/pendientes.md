@@ -208,7 +208,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   del margen no cambia de mes.
 - `chequearFijoNuevoContraTodo` corre dentro de un loop por día (fijo con horario por día);
   `abrirModalAsignar` lee toda la historia de registros cada vez que se abre.
-- Editar un registro de una niñera inactiva deja `ninera_id` nulo (`cargarSitBase` trae solo activas).
 - Borrar una familia borra sus fijos en cascada (FK `ON DELETE CASCADE`): conviene baja lógica.
   "Descartar" una candidata es un DELETE físico: decidido (21/10/2026) que pase al estado
   `descartada`; va en el PR de Postulantes del rediseño.
