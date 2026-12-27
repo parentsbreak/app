@@ -199,11 +199,13 @@ function linksMapaNinera(lugar){
 // dos (etapa 11): al origen y al destino.
 function alternarComoLlegarNinera(id = 'como-llegar-opciones'){
   const op = document.getElementById(id);
-  if(op) op.hidden = !op.hidden;
+  if(!op) return;
+  op.hidden = !op.hidden;
+  document.querySelector(`[aria-controls="${CSS.escape(id)}"]`)?.setAttribute('aria-expanded', String(!op.hidden));
 }
 // clase: 'primary' en el detalle; 'ghost' en la tarjeta del día, donde el botón principal es otro.
 function htmlComoLlegarNinera(lugar, texto, id, clase = 'primary'){
-  return `<button type="button" class="btn ${clase} ancho" aria-controls="${id}" onclick="alternarComoLlegarNinera(${argJs(id)})">${escaparHtml(texto)}</button>
+  return `<button type="button" class="btn ${clase} ancho" aria-expanded="false" aria-controls="${id}" onclick="alternarComoLlegarNinera(${argJs(id)})">${escaparHtml(texto)}</button>
     <div id="${id}" class="como-llegar" hidden>
       ${linksMapaNinera(lugar).map(([nombre, url]) => `<a class="btn ghost ancho" href="${urlSegura(url)}" target="_blank" rel="noopener">${nombre}</a>`).join('')}
     </div>`;

@@ -1171,7 +1171,8 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   avisarResultadoAsignacion(resultado);
   // Después, el mensaje para la madre (pantalla 5), con la Agenda al día atrás si está a la vista.
   // Lo mismo con "Pedidos en curso" de Hoy, si se asignó desde ahí: el pedido sale de la tarjeta de atrás.
-  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge) : null;
+  // El puntito de "Agenda" en el menú se ve desde cualquier pantalla: se actualiza siempre (27/12/2026).
+  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge) : actualizarAgendaBadge();
   const recargaHoy = document.getElementById('dash-pedidos') ? cargarPedidosEnCurso() : null;
   await Promise.all([abrirConfirmacionMadre(s.id, ninera.nombre), recarga, recargaHoy]);
   return true;

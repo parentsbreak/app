@@ -2037,8 +2037,9 @@ async function historialPedidosEnCurso(solicitudes){
   if(nombres.length) condiciones.push(`familia_nombre.in.(${nombres.map(valorListaPostgrest).join(',')})`);
   let respuesta;
   try {
-    respuesta = await sb.from('sittings_traslados').select('ninera_id,ninera_nombre,familia_id,familia_nombre')
-      .eq('tipo', 'sitting').eq('cancelado', false).neq('estado', 'previsto').or(condiciones.join(','));
+    // Por partes: la base corta en 1.000 filas y "Ya fue N veces" contaba de menos (27/12/2026).
+    respuesta = await leerTodasLasFilas(()=>sb.from('sittings_traslados').select('ninera_id,ninera_nombre,familia_id,familia_nombre')
+      .eq('tipo', 'sitting').eq('cancelado', false).neq('estado', 'previsto').or(condiciones.join(',')).order('id'));
   } catch(e){ respuesta = { error: e }; }
   if(respuesta.error){ console.error('[pedidos en curso] historial', respuesta.error); return null; }
   const out = {};

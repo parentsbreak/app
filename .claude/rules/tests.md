@@ -252,6 +252,8 @@ paths:
   copia a mano, chat de la ficha, filtros de Sittings, entrevista de cero que falla a la mitad).
 - `tests/ninera-borradores.spec.js` (27/12/2026): lo escrito sin enviar en el cierre, la ficha de la familia y carsitting (salir, recargar,
   enviar, fallar, otra cuenta, 3 días).
+- `tests/fallas-chicas.spec.js` (27/12/2026): celular aceptado con app, "Ya fue N veces" con más de 1.000 registros, el puntito de la
+  Agenda, el mes del margen, la candidata suelta.
 - `tests/sitting-ninera-inactiva.spec.js` (27/12/2026): editar un registro de una niñera de baja conserva su `ninera_id`.
 - `tests/borrador-fichas.spec.js` (27/12/2026): el borrador de las fichas de niñera y familia trae también cuentas, hijos, temporada,
   foto y categorías extra; lo que se cambia con un botón también pregunta al cerrar.
