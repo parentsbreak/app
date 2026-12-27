@@ -1,5 +1,5 @@
 // App de niñeras (fase 1, etapa 5, 02/11/2026): los pedidos que manda una admin. En el inicio, arriba de
-// "Próximos sittings": "Pedidos por responder" (con "Puedo" / "No puedo") y "Esperando confirmación" (lo
+// "Próximos sittings": "Pedidos para responder" (con "Puedo" / "No puedo") y "Esperando confirmación" (lo
 // que ya dijo que puede). "No puedo" pide el motivo y después ofrece marcar otros días en que no puede.
 // Un push abre #pedido/<id>. Lee y escribe solo por ninera_mis_pedidos(), responder_pedido() y
 // ninera_marcar_no_disponible(): la base nunca manda la familia, la dirección, el cobro ni las notas.
@@ -65,7 +65,7 @@ function horaMontevideoNinera(ts){
   return new Intl.DateTimeFormat('es-UY', { timeZone: 'America/Montevideo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 }
 
-// El mismo texto que el push de la base: "(aproximada, se puede extender)" solo si el pedido trae la marca
+// Como el push de la base, con "a" en vez del guion: "(aproximada, se puede extender)" solo si el pedido trae la marca
 // (horario_aproximado, etapa 6: antes iba siempre); sin fin, "sin hora de fin"; si pasa de la medianoche, se dice.
 function horarioPedidoNinera(p){
   if(!p.hora_inicio) return 'horario a confirmar';
@@ -73,7 +73,7 @@ function horarioPedidoNinera(p){
   // Un traslado (etapa 11): la hora de salida.
   if(p.tipo === 'traslado') return `a las ${inicio}`;
   if(!p.hora_fin) return `${inicio}, sin hora de fin`;
-  return `${inicio} – ${horaCortaNinera(p.hora_fin)}${p.termina_dia_siguiente ? ' del día siguiente' : ''}${p.horario_aproximado ? ` ${MARCA_APROXIMADA_NINERA}` : ''}`;
+  return `${inicio} a ${horaCortaNinera(p.hora_fin)}${p.termina_dia_siguiente ? ' del día siguiente' : ''}${p.horario_aproximado ? ` ${MARCA_APROXIMADA_NINERA}` : ''}`;
 }
 
 function limitePedidoNinera(p, ahora){
@@ -85,9 +85,15 @@ function limitePedidoNinera(p, ahora){
 
 /* ---- Tarjetas y secciones ---- */
 
-// Las zonas de un traslado ("De Pocitos a Carrasco"); las direcciones, recién cuando la eligen.
-function zonasTrasladoNinera(p){
-  return p.zona && p.destino_zona ? `De ${p.zona} a ${p.destino_zona}` : p.zona ? `Zona: ${p.zona}` : '';
+// "20:00 a 23:00 en Pocitos", con la hora en negrita; un traslado, la hora de salida y las zonas (las direcciones,
+// recién cuando la eligen).
+function htmlCuandoDondePedido(p){
+  const horario = horarioPedidoNinera({ ...p, horario_aproximado: false });
+  const aproximada = p.horario_aproximado && p.hora_inicio && p.hora_fin && p.tipo !== 'traslado' ? ` ${MARCA_APROXIMADA_NINERA}` : '';
+  const hora = `<b>${escaparHtml(horario.charAt(0).toUpperCase() + horario.slice(1))}</b>`;
+  if(!p.zona) return hora + aproximada;
+  if(p.tipo === 'traslado') return `${hora}, ${escaparHtml(p.destino_zona ? `de ${p.zona} a ${p.destino_zona}` : `desde ${p.zona}`)}`;
+  return `${hora}${p.hora_inicio && !p.hora_fin ? ',' : ''} en ${escaparHtml(p.zona)}${aproximada}`;
 }
 // Lo que se le ofrece: por hora en un sitting, por viaje en un traslado (etapa 11). Nunca un total ni el cobro.
 function precioPedidoNinera(p){
@@ -95,26 +101,24 @@ function precioPedidoNinera(p){
   const h = pesosTextoNinera(p.precio_hora);
   return h ? `Precio por hora: ${h}` : '';
 }
+function diaPedidoNinera(p){ return p.tipo === 'traslado' ? `Traslado ${diaLargoNinera(p.fecha)}` : diaLargoNinera(p.fecha); }
 function tarjetaPedidoNinera(p, ahora){
   const esperandoConfirmar = p.estado === 'acepto';
   const limite = esperandoConfirmar ? '' : limitePedidoNinera(p, ahora);
   const traslado = p.tipo === 'traslado';
   const precio = precioPedidoNinera(p);
-  const horario = horarioPedidoNinera(p);
-  const zona = traslado ? zonasTrasladoNinera(p) : (p.zona ? `Zona: ${p.zona}` : '');
   return `<article class="pedido-tarjeta${p.id === pedidoDestacadoNinera ? ' pedido-destacado' : ''}${traslado ? ' pedido-traslado' : ''}" id="pedido-${escaparHtml(p.id)}">
     ${limite ? `<p class="pedido-limite">${escaparHtml(limite)}</p>` : ''}
-    <h3 class="pedido-dia">${escaparHtml(traslado ? `Traslado ${diaLargoNinera(p.fecha)}` : diaLargoNinera(p.fecha))}</h3>
+    <h3 class="pedido-dia">${escaparHtml(diaPedidoNinera(p))}</h3>
     <div class="pedido-datos">
-      <p>${escaparHtml(horario.charAt(0).toUpperCase() + horario.slice(1))}</p>
-      ${zona ? `<p>${escaparHtml(zona)}</p>` : ''}
+      <p>${htmlCuandoDondePedido(p)}</p>
       ${p.chicos ? `<p>${escaparHtml(p.chicos)}</p>` : ''}
       ${precio ? `<p>${escaparHtml(precio)}</p>` : ''}
     </div>
     ${esperandoConfirmar ? `<p class="pedido-dijiste">✓ Dijiste que puedes</p>
       <p class="helper">¡Gracias! Te confirmamos a la brevedad.</p>` : `<div class="pedido-botones">
-      <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>responderPedidoNinera(${argJs(p.id)}, 'acepto'))">Puedo</button>
       <button type="button" class="btn ghost ancho" onclick="pantallaNoPuedoNinera(${argJs(p.id)})">No puedo</button>
+      <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>responderPedidoNinera(${argJs(p.id)}, 'acepto'))">Puedo</button>
     </div>
     <p class="error-form pedido-error" role="alert"></p>`}
   </article>`;
@@ -125,7 +129,11 @@ const TITULO_SELECCIONADA_NINERA = '¡Quedaste seleccionada!';
 // La tarjeta de la elegida: solo el día, el horario y a dónde tocar; los datos van en el detalle.
 function tarjetaSeleccionadaNinera(p){
   return `<article class="pedido-tarjeta pedido-seleccionada" id="pedido-${escaparHtml(p.id)}">
-    <p class="pedido-dato-principal">${escaparHtml(`${p.tipo === 'traslado' ? 'Traslado del ' : ''}${diaLargoNinera(p.fecha)}, ${horarioPedidoNinera(p)}. Ya tienes todos los datos.`)}</p>
+    <h3 class="pedido-dia">${escaparHtml(diaPedidoNinera(p))}</h3>
+    <div class="pedido-datos">
+      <p>${htmlCuandoDondePedido(p)}</p>
+      <p>Ya tienes todos los datos.</p>
+    </div>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>verDatosSeleccionadaNinera(${argJs(p.id)}))">Ver los datos</button>
   </article>`;
 }
@@ -153,7 +161,7 @@ function htmlPedidosNinera(filas, ahora = new Date()){
     ${seleccionadas.map(tarjetaSeleccionadaNinera).join('')}
   </section>` : '')
     + cierres.map(t => `<p class="aviso-info aviso-pedido" role="status">${escaparHtml(t)}</p>`).join('')
-    + seccion('pedidos-por-responder', 'Pedidos por responder', porResponder)
+    + seccion('pedidos-por-responder', 'Pedidos para responder', porResponder)
     + seccion('pedidos-esperando', 'Esperando confirmación', esperando);
   return seleccionadas.length || porResponder.length || esperando.length ? html : html + `<p class="vacio">${SIN_PEDIDOS_NINERA}</p>`;
 }

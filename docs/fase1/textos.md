@@ -46,7 +46,7 @@ Primera línea = título; segunda = cuerpo.
 ## 4. Pantallas de la niñera: pedidos
 - Tarjeta de pedido: Responde antes de las [hora límite]. [día], [hora inicio] a [hora fin aproximada]. Zona: [zona]. [chicos: cantidad y edades]. Precio por hora: $[precio hora]. (Sin total, sin "te pagamos".)
 - Debajo de los botones: Borrado (Diego, 31/10/2026): sin "Aceptar no es quedar seleccionada..." ni "La familia elige entre las que aceptaron".
-- Después de Puedo (Diego, 31/10/2026, antes "Acepto"): ¡Gracias! Te confirmamos a la brevedad. El pedido pasa a la sección "Esperando confirmación", aparte de "Pedidos por responder".
+- Después de Puedo (Diego, 31/10/2026, antes "Acepto"): ¡Gracias! Te confirmamos a la brevedad. El pedido pasa a la sección "Esperando confirmación", aparte de "Pedidos para responder".
 - Esperando confirmación: sección del inicio con los pedidos a los que dijo Puedo y todavía no se eligió (Diego, 31/10/2026).
 - No puedo: ¿Cuál es el motivo? Lo ve solo el equipo. Tengo otro trabajo o sitting / Tengo examen o facultad / Me queda lejos / Es muy tarde para la vuelta / Otro motivo.
 - Marcar días: ¿Quieres marcar otros días en los que no puedes? (Sin explicar el orden.)

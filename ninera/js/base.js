@@ -143,22 +143,49 @@ function esErrorDeRedAuth(error){
 /* ---- Modal mínimo (copiar a mano, el detalle de un sitting) ----
    copiarAlPortapapeles (js/comun.js) lo usa cuando el navegador no deja copiar. Mismo aspecto que
    el del panel (confirmoverlay / confirmbox), sin borradores: acá no hay formularios largos. */
-function abrirModalNinera(html){
+// hoja: sube desde abajo en el celular ("Algo pasó", dia.js); en la tablet y la compu, el cuadro de siempre.
+function abrirModalNinera(html, { hoja = false } = {}){
   cerrarModalNinera();
   const overlay = document.createElement('div');
-  overlay.className = 'confirmoverlay';
+  overlay.className = `confirmoverlay${hoja ? ' hoja' : ''}`;
   overlay.id = 'modal-ninera';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.innerHTML = `<div class="confirmbox"><button type="button" class="modal-close" onclick="cerrarModalNinera()" aria-label="Cerrar">×</button>${html}</div>`;
   overlay.addEventListener('click', e => { if(e.target === overlay) cerrarModalNinera(); });
   document.body.appendChild(overlay);
+  if(hoja) avisarCambioBajoElDedo();
   requestAnimationFrame(() => overlay.classList.add('show'));
 }
 function cerrarModalNinera(){
   const overlay = document.getElementById('modal-ninera');
   if(overlay) overlay.remove();
 }
+
+/* ---- Doble toque (27/12/2026) ----
+   conGuardado frena el segundo toque mientras guarda; después, en el mismo lugar puede haber quedado OTRO botón ("Ya
+   entré" donde estaba "Estoy saliendo", una opción de "Algo pasó" que subió bajo el dedo) y se marcaba algo que no se
+   puede deshacer. Quien cambia lo que hay bajo el dedo lo avisa, y por un momento se ignora un toque en el mismo punto
+   que el anterior si cae en otro botón. El mismo botón (reintentar) y cualquier otro punto responden siempre. */
+const PAUSA_DOBLE_TOQUE_MS = 800;
+const RADIO_DOBLE_TOQUE_PX = 40;
+let ultimoToqueNinera = null;
+let cambioBajoElDedo = 0; // el temporizador en curso; 0: no hay nada que frenar
+function avisarCambioBajoElDedo(){
+  clearTimeout(cambioBajoElDedo);
+  cambioBajoElDedo = setTimeout(() => { cambioBajoElDedo = 0; }, PAUSA_DOBLE_TOQUE_MS);
+}
+document.addEventListener('click', e => {
+  if(!e.detail) return; // teclado o lector de pantalla: no hay dedo
+  const antes = ultimoToqueNinera;
+  const boton = e.target.closest('button, a');
+  if(cambioBajoElDedo && antes && boton !== antes.boton && Math.hypot(e.clientX - antes.x, e.clientY - antes.y) < RADIO_DOBLE_TOQUE_PX){
+    e.preventDefault();
+    e.stopPropagation();
+    return;
+  }
+  ultimoToqueNinera = { x: e.clientX, y: e.clientY, boton };
+}, true);
 
 /* ---- La barra de abajo (rediseño, 23/11/2026; maqueta docs/maquetas/app-ninera.html) ----
    Una sola, fuera de #app: pintar() no la toca, así no parpadea ni pierde el número de Mensajes al cambiar de pantalla.

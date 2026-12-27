@@ -47,7 +47,7 @@ test.describe('el pedido de un traslado', () => {
     const e = await abrir(page);
     await expect(tarjeta(page).locator('h3')).toHaveText('Traslado Martes 06/10');
     const datosTarjeta = tarjeta(page).locator('.pedido-datos p');
-    await expect(datosTarjeta).toHaveText(['A las 08:00', 'De Pocitos a Carrasco', '1 chico (4 años)', 'Precio: $350 por viaje']);
+    await expect(datosTarjeta).toHaveText(['A las 08:00, de Pocitos a Carrasco', '1 chico (4 años)', 'Precio: $350 por viaje']);
     const html = await page.locator('main').innerHTML();
     for (const prohibido of [ORIGEN, 'Colegio Inventado', 'Nota interna', 'Precio por hora', 'Familia (práctica)']) expect(html).not.toContain(prohibido);
     expect(html).not.toMatch(PLATA);
@@ -68,7 +68,7 @@ test.describe('el pedido de un traslado', () => {
   test('escape: una zona con HTML se ve tal cual', async ({ page }) => {
     const d = datos({ solicitud: { destino_zona: '<img src=x onerror="window.__xss=1">' } });
     const e = await abrir(page, { datos: d });
-    await expect(tarjeta(page)).toContainText('De Pocitos a <img src=x onerror="window.__xss=1">');
+    await expect(tarjeta(page)).toContainText('de Pocitos a <img src=x onerror="window.__xss=1">');
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
     verificarLimpio(e);
   });
@@ -87,7 +87,8 @@ test.describe('"¡Quedaste seleccionada!" en un traslado', () => {
 
   test('la tarjeta y "Ver los datos": las dos direcciones, las zonas, el precio por viaje y "Cómo llegar" a cada una', async ({ page }) => {
     const e = await abrir(page, { datos: elegida() });
-    await expect(page.locator('#pedidos-seleccionada p').first()).toHaveText('Traslado del Martes 06/10, a las 08:00. Ya tienes todos los datos.');
+    await expect(page.locator('#pedidos-seleccionada h3')).toHaveText('Traslado Martes 06/10');
+    await expect(page.locator('#pedidos-seleccionada .pedido-datos p')).toHaveText(['A las 08:00, de Pocitos a Carrasco', 'Ya tienes todos los datos.']);
     await boton(page, 'Ver los datos').click();
     await expect(modal(page).locator('h2')).toHaveText('¡Quedaste seleccionada!');
     await expect(modal(page)).toContainText(`Desde: ${ORIGEN}`);

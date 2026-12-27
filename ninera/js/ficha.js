@@ -26,7 +26,7 @@ const SITTING_FUERA_DEL_DIA = 'Este sitting ya no está en tu día. Si algo no e
 // Sin la migración: lo que ya está en pantalla de la etapa 8 se va (el botón de la ficha en la tarjeta del día).
 function marcarEtapa8SinMigrar(){
   etapa8NineraSinMigrar = true;
-  document.querySelectorAll('.dia-ficha').forEach(el => el.remove());
+  refrescarTarjetasDia();
 }
 
 /* ---- La ficha de la familia ---- */
@@ -42,13 +42,11 @@ async function leerFichaFamiliaNinera(sittingId){
   return fila && fila.datos && typeof fila.datos === 'object' ? fila : null;
 }
 
-// El botón de la tarjeta del día (dia.js), debajo de lo que toca según la hora: es opcional.
+// El acceso debajo de la tarjeta del día (dia.js): es opcional.
 function htmlBotonFichaDia(s){
   if(etapa8NineraSinMigrar) return '';
-  return `<div class="dia-ficha">
-    <button type="button" class="btn ghost ancho" onclick="pantallaFichaFamilia(${argJs(s.id)})">Ficha de la familia</button>
-    <p class="dia-ficha-ayuda">Repásala con los padres antes de que se vayan.</p>
-  </div>`;
+  return htmlAtajoDia('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>', 'Ficha de la familia',
+    'Alergias, sueño, comidas', `pantallaFichaFamilia(${argJs(s.id)})`);
 }
 
 // #sitting/<id>/ficha: el formulario, precargado. Las casillas son de lo que revisó ella en este sitting: solo se
@@ -87,7 +85,7 @@ async function pantallaFichaFamilia(id){
       <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
       <h1>Ficha de la familia</h1>
     </header>
-    <p class="helper">Repásala con los padres antes de que se vayan.${s.madre ? ` Familia: ${escaparHtml(s.madre)}.` : ''}</p>
+    <p class="helper">Repásala con los padres antes de que se vayan.${s.madre ? ` ${escaparHtml(textoFamiliaNinera(s.madre).replace(/\.$/, ''))}.` : ''}</p>
     ${ficha && !propia ? '<p class="aviso-info">Ya viene con lo que sabemos de la familia. Revisa con los padres que siga igual.</p>' : ''}
     ${propia ? `<p class="aviso-info">Ya la guardaste a las ${escaparHtml(horaMvdNinera(Date.parse(ficha.actualizada_en)))}. Puedes corregirla hasta mañana.</p>` : ''}
     ${GRUPOS_FICHA_FAMILIA.map(([titulo, campos]) => `<fieldset class="grupo">
@@ -174,7 +172,7 @@ function htmlTarjetaCambio(c){
     <h2>${c.tipo === 'traslado' ? (c.es_fijo ? 'Cambió el horario de tu fijo de traslados' : 'Cambió el horario de tu traslado')
       : (c.es_fijo ? 'Cambió el horario de tu fijo' : 'Cambió el horario de tu sitting')}</h2>
     <p class="dia-cuando">${escaparHtml(textoCambioNinera(c))}</p>
-    ${c.madre ? `<p class="helper">Familia: ${escaparHtml(c.madre)}${c.zona && c.tipo !== 'traslado' ? `, en ${escaparHtml(c.zona)}` : ''}</p>` : ''}
+    ${c.madre ? `<p class="helper">${escaparHtml(textoFamiliaNinera(c.madre))}${c.zona && c.tipo !== 'traslado' ? `, en ${escaparHtml(c.zona)}` : ''}</p>` : ''}
     <div class="dia-botones">
       <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>responderCambioNinera(${id}, true))">Ok</button>
       <button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>responderCambioNinera(${id}, false))">A esa hora no puedo</button>

@@ -36,7 +36,7 @@ async function abrir(page, { hora = '17:00', datos = datosBase(), fichas = [], h
   }
   return e;
 }
-const tarjetaDia = page => page.locator(`#inicio-dia .tarjeta-dia[data-sitting="${SID}"]`);
+const tarjetaDia = page => page.locator(`#inicio-dia .dia-hoy[data-sitting="${SID}"]`);
 const bloques = page => page.locator('.para-sitting-bloque h2');
 async function abrirDesdeLaTarjeta(page) {
   await tarjetaDia(page).getByRole('button', { name: 'Para este sitting' }).click();
@@ -48,11 +48,9 @@ function hijo(id, extra) {
 }
 
 test.describe('Para este sitting', () => {
-  test('en la tarjeta del día, debajo de "Ficha de la familia"; la pantalla con emergencias, lo de cada edad y los juegos', async ({ page }) => {
+  test('en la tarjeta del día, al lado de "Ficha de la familia"; la pantalla con emergencias, lo de cada edad y los juegos', async ({ page }) => {
     const e = await abrir(page);
-    const botones = tarjetaDia(page).locator('button');
-    const textos = await botones.allTextContents();
-    expect(textos.indexOf('Para este sitting')).toBe(textos.indexOf('Ficha de la familia') + 1);
+    await expect(tarjetaDia(page).locator('.dia-atajo-titulo')).toHaveText(['Ficha de la familia', 'Para este sitting']);
     await abrirDesdeLaTarjeta(page);
     expect(new URL(page.url()).hash).toBe(`#sitting/${SID}/guia`);
     await expect(page.locator('main > .helper').first()).toContainText('Hoy, 18:00 a 22:00');
@@ -222,7 +220,7 @@ test.describe('Para este sitting', () => {
     const s = datos.sittings_traslados.find(x => x.id === SID);
     Object.assign(s, { tipo: 'traslado', origen: 'A', destino: 'B' });
     await abrir(page, { datos });
-    await expect(page.locator('#inicio-dia .tarjeta-dia')).toContainText('Traslado de hoy');
+    await expect(page.locator('#inicio-dia .dia-hoy')).toContainText('Traslado');
     await expect(page.locator('#inicio-dia').getByRole('button', { name: 'Para este sitting' })).toHaveCount(0);
   });
 

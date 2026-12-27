@@ -10,6 +10,9 @@
 // tarde", "No están los chicos", "Ya los busqué" y "Ya los dejé" (que abre el cierre); un fijo, solo "Ya los busqué"
 // / "Ya los dejé". El cierre de un traslado no tiene hora (es un viaje): el gasto (peajes o estacionamiento) y los
 // comentarios (ninera_cerrar_traslado).
+// Rediseño (27/12/2026, docs/estado-diciembre-2026.md, PR 2): la tarjeta muestra el recorrido y UN botón grande con lo
+// que toca ahora; los problemas (tarde, no me abren, no encuentro la casa, no están los chicos) y lo que se olvidó de
+// marcar van en "Algo pasó", una hoja que sube desde abajo. Qué se ofrece lo decide pasosDiaNinera (pura).
 
 // Las filas de la última lectura de ninera_mi_dia (la tarjeta y el cierre las buscan por id).
 let diaNinera = [];
@@ -68,11 +71,14 @@ function sittingsVisiblesDiaNinera(filas, ahora = Date.now()){
 async function cargarTarjetaDia(){
   const cont = document.getElementById('inicio-dia');
   if(!cont || diaNineraSinMigrar) return;
+  // Un inicio recién pintado está vacío: no se refresca hasta que llegue la lectura.
+  if(!cont.firstChild) htmlTarjetasDia = null;
   try{
     await cargarDiaNinera();
   }catch(err){
     console.error('[el día] al leer', err);
     const actual = document.getElementById('inicio-dia');
+    htmlTarjetasDia = null;
     if(actual) actual.innerHTML = `<section class="tarjeta-dia">
       <p class="vacio">${escaparHtml(FALLA_CARGAR_DIA)}</p>
       <button type="button" class="btn ghost ancho" onclick="cargarTarjetaDia()">Reintentar</button>
@@ -82,91 +88,149 @@ async function cargarTarjetaDia(){
     // Marca de que la carga terminó (con tarjeta o sin ella): los tests esperan esto.
     document.getElementById('inicio-dia')?.setAttribute('data-cargada', '1');
   }
-  const actual = document.getElementById('inicio-dia');
-  if(actual) actual.innerHTML = sittingsVisiblesDiaNinera(diaNinera).map(s => htmlTarjetaDia(s)).join('');
+  pintarTarjetasDia();
+}
+
+// Lo último que se pintó: refrescarTarjetasDia solo toca la pantalla si cambió algo. null: no hay tarjetas propias a la
+// vista (todavía carga, o quedó el aviso de que no se pudo leer).
+let htmlTarjetasDia = null;
+
+function htmlDeTarjetasDia(){ return sittingsVisiblesDiaNinera(diaNinera).map(s => htmlTarjetaDia(s)).join(''); }
+function pintarTarjetasDia(){
+  const cont = document.getElementById('inicio-dia');
+  if(!cont) return;
+  htmlTarjetasDia = htmlDeTarjetasDia();
+  cont.innerHTML = htmlTarjetasDia;
+}
+// Con un solo botón, la hora manda: si entró y dejó la app abierta (o la vuelve a abrir), "Llegaron los padres" tiene
+// que aparecer solo. Se arma de nuevo con lo que ya se leyó, sin ir a la base. También la llama "Próximos sittings"
+// (inicio.js) cuando llega: de ahí salen los chicos y las direcciones de "Cómo llegar". Con un guardado en curso no se
+// toca (el botón perdería la ruedita y aceptaría otro toque): la próxima vuelta lo pone al día.
+function refrescarTarjetasDia(){
+  const cont = document.getElementById('inicio-dia');
+  if(!cont || htmlTarjetasDia === null || cont.querySelector('[data-guardando]')) return;
+  if(htmlDeTarjetasDia() === htmlTarjetasDia) return;
+  const errores = [...cont.querySelectorAll('.dia-error')].filter(x => x.textContent).map(x => [x.id, x.textContent]);
+  const abiertos = [...cont.querySelectorAll('.como-llegar:not([hidden])')].map(x => x.id);
+  pintarTarjetasDia();
+  avisarCambioBajoElDedo();
+  abiertos.forEach(id => { const el = document.getElementById(id); if(el) el.hidden = false; });
+  errores.forEach(([id, texto]) => { const el = document.getElementById(id); if(el) el.textContent = texto; });
+}
+setInterval(refrescarTarjetasDia, 30000);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') refrescarTarjetasDia(); });
+
+// Los botones que puede ofrecer el día: [tipo de evento o acción, texto].
+const ACCIONES_DIA = {
+  saliendo: 'Estoy saliendo', entre: 'Ya entré', padres: 'Llegaron los padres',
+  busque: 'Ya los busqué', deje: 'Ya los dejé', cerrar: 'Cerrar el traslado',
+  tarde: 'Voy a llegar tarde', no_abren: 'Estoy afuera y no me abren', no_encuentro: 'No encuentro la casa', no_estan: 'No están los chicos',
+};
+
+// Qué toca ahora, según la hora y lo que ya marcó. pasos: el recorrido ({ texto, estado: 'hecho' | 'ahora' | '', hora });
+// principal: la acción del botón grande (null: ya entró y todavía no empezó, no hay nada para tocar); problemas y
+// olvidos: lo de "Algo pasó". Un olvido es un paso de más adelante que ya puede marcar aunque se haya salteado el
+// anterior: nunca queda trabada por no haber tocado "Estoy saliendo". Un fijo no tiene "Estoy saliendo" ni problemas (4.10).
+function pasosDiaNinera(s, ahora = Date.now()){
+  const inicio = inicioDiaNinera(s), fin = finPrevistoDiaNinera(s);
+  const empezo = s.fecha < todayISO() || inicio == null || ahora >= inicio;
+  const termino = fin != null && ahora >= fin;
+  const marco = tipo => eventoDiaNinera(s, tipo);
+  const paso = (tipo, hecho, falta, accion) => {
+    const e = tipo && marco(tipo);
+    return { texto: e ? hecho : falta, estado: e ? 'hecho' : principal === accion ? 'ahora' : '', hora: e ? horaMvdNinera(Date.parse(e.en)) : '' };
+  };
+  const salir = !s.es_fijo && !marco('saliendo') && !empezo;
+  let principal, problemas = [], olvidos = [];
+  if(s.tipo === 'traslado'){
+    const busque = marco('busque'), deje = marco('deje');
+    principal = deje ? 'cerrar' : busque ? 'deje' : salir ? 'saliendo' : 'busque';
+    if(!busque && !deje){
+      if(!s.es_fijo) problemas = ['tarde', 'no_estan'].filter(t => t === 'tarde' || !marco(t));
+      olvidos = [salir && 'busque', empezo && 'deje'].filter(Boolean);
+    }
+    return { principal, problemas, olvidos, pasos: [
+      ...(s.es_fijo ? [] : [paso('saliendo', 'Salí', 'Salir', 'saliendo')]),
+      paso('busque', 'Los busqué', 'Buscarlos', 'busque'), paso('deje', 'Los dejé', 'Dejarlos', 'deje')] };
+  }
+  const entre = marco('entre');
+  principal = entre ? (empezo ? 'padres' : null) : termino ? 'padres' : salir ? 'saliendo' : 'entre';
+  if(!entre){
+    if(!s.es_fijo) problemas = ['tarde', 'no_abren', 'no_encuentro'].filter(t => t === 'tarde' || !marco(t));
+    olvidos = [principal !== 'entre' && 'entre', empezo && !termino && 'padres'].filter(Boolean);
+  }
+  return { principal, problemas, olvidos, pasos: [
+    ...(s.es_fijo ? [] : [paso('saliendo', 'Salí', 'Salir', 'saliendo')]),
+    paso('entre', 'Entré', 'Entrar', 'entre'), paso(null, '', 'Cerrar', 'padres')] };
+}
+
+function htmlAccionDia(s, accion, clase){
+  const id = argJs(s.id);
+  const hacer = accion === 'padres' || accion === 'cerrar' ? `cerrarModalNinera(); pantallaCierreSitting(${id})`
+    : accion === 'tarde' ? `abrirDemoraDia(${id})`
+    : `conGuardado(this, ()=>marcarEventoDia(${id}, '${accion}'))`;
+  return `<button type="button" class="btn ${clase} ancho" onclick="${hacer}">${ACCIONES_DIA[accion]}</button>`;
+}
+
+function htmlRecorridoDia(pasos){
+  return `<ol class="recorrido" aria-label="Recorrido">${pasos.map((p, i) => `<li class="paso${p.estado ? ` ${p.estado}` : ''}"${p.estado === 'ahora' ? ' aria-current="step"' : ''}>
+      <span class="paso-marca">${p.estado === 'hecho' ? '✓' : i + 1}</span><span class="paso-texto">${p.texto}</span>${p.hora ? `<span class="paso-hora">${p.hora}</span>` : ''}
+    </li>`).join('')}</ol>`;
+}
+
+// "Sitting en Pocitos, con 2 chicos (3 y 10 años). Familia de Carolina A." Los chicos vienen de "Próximos sittings"
+// (ninera_mis_sittings, que no trae lo de ayer): si todavía no llegó, se suman al llegar.
+function htmlDondeDia(s){
+  const negrita = t => `<b>${escaparHtml(t)}</b>`;
+  const traslado = s.tipo === 'traslado';
+  const que = traslado ? 'Traslado' : 'Sitting';
+  // La inicial no queda sola en otro renglón.
+  const familia = s.madre ? textoFamiliaNinera(s.madre).replace(/ (?=\S+$)/, '\u00a0') : '';
+  const donde = !s.zona ? '' : !traslado ? ` en ${negrita(s.zona)}`
+    : s.destino_zona ? ` de ${negrita(s.zona)} a ${negrita(s.destino_zona)}` : ` desde ${negrita(s.zona)}`;
+  const chicos = sittingsNineraCargados.find(x => x.id === s.id)?.chicos;
+  return `${que}${donde}${chicos ? `, con ${escaparHtml(chicos)}` : ''}.${familia ? ` ${escaparHtml(familia)}.` : ''}`.replace(/\.\.$/, '.');
 }
 
 function htmlTarjetaDia(s, ahora = Date.now()){
-  if(s.tipo === 'traslado') return htmlTarjetaTraslado(s, ahora);
-  const hoy = todayISO();
-  const inicio = inicioDiaNinera(s), fin = finPrevistoDiaNinera(s);
-  const empezo = s.fecha < hoy || inicio == null || ahora >= inicio;
-  const termino = fin != null && ahora >= fin;
-  const entre = eventoDiaNinera(s, 'entre'), saliendo = eventoDiaNinera(s, 'saliendo'), tarde = eventoDiaNinera(s, 'tarde');
-  const noAbren = eventoDiaNinera(s, 'no_abren'), noEncuentro = eventoDiaNinera(s, 'no_encuentro');
-  const id = argJs(s.id);
-  const horario = s.hora_inicio
-    ? `${horaCortaNinera(s.hora_inicio)}${s.hora_fin ? ` a ${horaCortaNinera(s.hora_fin)}${s.termina_dia_siguiente ? ' del día siguiente' : ''}` : ''}`
-    : 'Sin horario';
-  const lineas = [];
-  if(saliendo && !entre) lineas.push(`Saliste a las ${horaMvdNinera(Date.parse(saliendo.en))}.`);
-  if(tarde && !entre) lineas.push(`Avisaste que llegas ${tarde.minutos === 30 ? '30 min o más' : `${tarde.minutos} min`} tarde. Le avisamos al equipo.`);
-  if(noAbren && !entre) lineas.push('Avisaste que no te abren. Le avisamos al equipo.');
-  if(noEncuentro && !entre) lineas.push('Avisaste que no encuentras la casa. Le avisamos al equipo.');
-  if(entre) lineas.push(`Entraste a las ${horaMvdNinera(Date.parse(entre.en))}.`);
-  const botones = [];
-  if(!entre){
-    if(!s.es_fijo && !saliendo && !empezo) botones.push(`<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'saliendo'))">Estoy saliendo</button>`);
-    if(!s.es_fijo) botones.push(`<button type="button" class="btn ghost ancho" onclick="abrirDemoraDia(${id})">Voy a llegar tarde</button>`);
-    botones.push(`<button type="button" class="btn ${termino ? 'ghost' : 'primary'} ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'entre'))">Ya entré</button>`);
-    if(!s.es_fijo && !noAbren) botones.push(`<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'no_abren'))">Estoy afuera y no me abren</button>`);
-    if(!s.es_fijo && !noEncuentro) botones.push(`<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'no_encuentro'))">No encuentro la casa</button>`);
-  }
-  if(empezo) botones.push(`<button type="button" class="btn ${entre || termino ? 'primary' : 'ghost'} ancho" onclick="pantallaCierreSitting(${id})">Llegaron los padres</button>`);
-  return `<section class="tarjeta-dia" data-sitting="${escaparHtml(s.id)}">
-    <h2>${s.fecha < hoy ? 'Sitting de ayer' : 'Sitting de hoy'}</h2>
-    <p class="dia-cuando">${escaparHtml(horario)}${s.zona ? `, en ${escaparHtml(s.zona)}` : ''}</p>
-    ${s.madre ? `<p class="helper">Familia: ${escaparHtml(s.madre)}</p>` : ''}
-    ${lineas.map(l => `<p class="dia-estado">${escaparHtml(l)}</p>`).join('')}
-    <div class="dia-botones">${botones.join('')}</div>
-    ${htmlBotonFichaDia(s)}
-    ${htmlBotonParaSittingDia(s)}
-    <p class="error-form dia-error" id="dia-error-${escaparHtml(s.id)}" role="alert"></p>
+  const traslado = s.tipo === 'traslado';
+  const { principal, problemas, olvidos, pasos } = pasosDiaNinera(s, ahora);
+  const cuando = !s.hora_inicio ? 'Sin horario' : traslado ? `A las ${horaCortaNinera(s.hora_inicio)}`
+    : s.hora_fin ? `${horaCortaNinera(s.hora_inicio)} a ${horaCortaNinera(s.hora_fin)}` : `Desde las ${horaCortaNinera(s.hora_inicio)}`;
+  const ayer = s.fecha < todayISO();
+  // Lo que ya avisó, mientras no haya llegado.
+  const llego = ['entre', 'busque', 'deje'].some(t => eventoDiaNinera(s, t));
+  const tarde = eventoDiaNinera(s, 'tarde');
+  const avisado = llego ? [] : [
+    tarde && `Avisaste que llegas ${tarde.minutos === 30 ? '30 min o más' : `${tarde.minutos} min`} tarde.`,
+    eventoDiaNinera(s, 'no_abren') && 'Avisaste que no te abren.',
+    eventoDiaNinera(s, 'no_encuentro') && 'Avisaste que no encuentras la casa.',
+    eventoDiaNinera(s, 'no_estan') && 'Avisaste que no están los chicos.',
+  ].filter(Boolean);
+  const atajos = traslado ? '' : htmlBotonFichaDia(s) + htmlBotonParaSittingDia(s);
+  return `<section class="dia-hoy" data-sitting="${escaparHtml(s.id)}">
+    <div class="dia-caja">
+      <h2 class="dia-cuando">${escaparHtml(ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando)}</h2>
+      <p class="dia-donde">${s.hora_fin && s.termina_dia_siguiente && !traslado ? 'Termina al día siguiente. ' : ''}${htmlDondeDia(s)}</p>
+      ${htmlRecorridoDia(pasos)}
+      ${avisado.map(l => `<p class="dia-estado">${escaparHtml(l)} Le avisamos al equipo.</p>`).join('')}
+      <div class="dia-botones">${principal ? htmlAccionDia(s, principal, 'primary') : '<p class="helper">Cuando lleguen los padres, lo cierras desde aquí.</p>'}</div>
+      ${traslado ? `<div class="dia-llegar">${htmlComoLlegarDia(s)}</div>` : ''}
+      <p class="error-form dia-error" id="dia-error-${escaparHtml(s.id)}" role="alert"></p>
+      ${problemas.length || olvidos.length ? `<button type="button" class="dia-algo" aria-haspopup="dialog" onclick="abrirAlgoPasoDia(${argJs(s.id)})">Algo pasó</button>` : ''}
+    </div>
+    ${atajos ? `<div class="dia-atajos">${atajos}</div>` : ''}
   </section>`;
 }
 
-// La tarjeta de un traslado: antes de buscarlos, "Estoy saliendo" (hasta la hora de salida), "Voy a llegar tarde",
-// "No están los chicos" y "Ya los busqué"; después, "Ya los dejé" (también sin haber marcado que los buscó, si ya
-// era la hora) y, si no cerró, "Cerrar el traslado". Un fijo, solo "Ya los busqué" / "Ya los dejé" (4.10).
-function htmlTarjetaTraslado(s, ahora = Date.now()){
-  const hoy = todayISO();
-  const inicio = inicioDiaNinera(s);
-  const empezo = s.fecha < hoy || inicio == null || ahora >= inicio;
-  const saliendo = eventoDiaNinera(s, 'saliendo'), tarde = eventoDiaNinera(s, 'tarde'), noEstan = eventoDiaNinera(s, 'no_estan');
-  const busque = eventoDiaNinera(s, 'busque'), deje = eventoDiaNinera(s, 'deje');
-  const id = argJs(s.id);
-  const cuando = s.hora_inicio ? `A las ${horaCortaNinera(s.hora_inicio)}` : 'Sin horario';
-  const ruta = s.zona && s.destino_zona ? `, de ${s.zona} a ${s.destino_zona}` : s.zona ? `, desde ${s.zona}` : '';
-  const lineas = [];
-  if(saliendo && !busque && !deje) lineas.push(`Saliste a las ${horaMvdNinera(Date.parse(saliendo.en))}.`);
-  if(tarde && !busque && !deje) lineas.push(`Avisaste que llegas ${tarde.minutos === 30 ? '30 min o más' : `${tarde.minutos} min`} tarde. Le avisamos al equipo.`);
-  if(noEstan && !busque && !deje) lineas.push('Avisaste que no están los chicos. Le avisamos al equipo.');
-  if(busque) lineas.push(`Los buscaste a las ${horaMvdNinera(Date.parse(busque.en))}.`);
-  if(deje) lineas.push(`Los dejaste a las ${horaMvdNinera(Date.parse(deje.en))}.`);
-  const botones = [];
-  if(!busque && !deje){
-    if(!s.es_fijo && !saliendo && !empezo) botones.push(`<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'saliendo'))">Estoy saliendo</button>`);
-    if(!s.es_fijo) botones.push(`<button type="button" class="btn ghost ancho" onclick="abrirDemoraDia(${id})">Voy a llegar tarde</button>`);
-    if(!s.es_fijo && !noEstan) botones.push(`<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'no_estan'))">No están los chicos</button>`);
-    botones.push(`<button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'busque'))">Ya los busqué</button>`);
-  }
-  if(!deje && (busque || empezo)) botones.push(`<button type="button" class="btn ${busque ? 'primary' : 'ghost'} ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${id}, 'deje'))">Ya los dejé</button>`);
-  if(deje) botones.push(`<button type="button" class="btn primary ancho" onclick="pantallaCierreSitting(${id})">Cerrar el traslado</button>`);
-  return `<section class="tarjeta-dia" data-sitting="${escaparHtml(s.id)}">
-    <h2>${s.fecha < hoy ? 'Traslado de ayer' : 'Traslado de hoy'}</h2>
-    <p class="dia-cuando">${escaparHtml(cuando + ruta)}</p>
-    ${s.madre ? `<p class="helper">Familia: ${escaparHtml(s.madre)}</p>` : ''}
-    ${lineas.map(l => `<p class="dia-estado">${escaparHtml(l)}</p>`).join('')}
-    <div class="dia-botones">${botones.join('')}</div>
-    <div class="dia-llegar" data-llegar="${escaparHtml(s.id)}">${htmlComoLlegarDia(s)}</div>
-    <p class="error-form dia-error" id="dia-error-${escaparHtml(s.id)}" role="alert"></p>
-  </section>`;
+// Un acceso chico debajo de la tarjeta (la ficha, ficha.js; "Para este sitting", para-sitting.js).
+function htmlAtajoDia(trazos, titulo, detalle, onclick){
+  return `<button type="button" class="dia-atajo" onclick="${onclick}">${iconoNinera(trazos)}<span class="dia-atajo-titulo">${titulo}</span><small>${detalle}</small></button>`;
 }
 
 // "Cómo llegar" en la tarjeta del traslado (03/11/2026, Diego): las direcciones salen del registro confirmado que ya
 // trae ninera_mis_sittings ("Próximos sittings", inicio.js), sin sumar nada a ninera_mi_dia. Antes de "Ya los
-// busqué", al origen; después, al destino; ya los dejó, nada. Las dos lecturas llegan cada una por su lado: la que
-// termina última pinta el botón (pintarComoLlegarDia).
+// busqué", al origen; después, al destino; ya los dejó, nada.
 function htmlComoLlegarDia(s){
   const r = sittingsNineraCargados.find(x => x.id === s.id);
   if(!r || eventoDiaNinera(s, 'deje')) return '';
@@ -175,19 +239,27 @@ function htmlComoLlegarDia(s){
   if(!lugar) return '';
   return htmlComoLlegarNinera(lugar, busque ? 'Cómo llegar al destino' : 'Cómo llegar al origen', `llegar-${s.id}`, 'ghost');
 }
-function pintarComoLlegarDia(){
-  document.querySelectorAll('#inicio-dia .dia-llegar[data-llegar]').forEach(caja => {
-    const s = diaNinera.find(x => x.id === caja.dataset.llegar);
-    if(s) caja.innerHTML = htmlComoLlegarDia(s);
-  });
+
+/* ---- "Algo pasó": la hoja desde abajo ---- */
+
+function abrirAlgoPasoDia(id){
+  const s = diaNinera.find(x => x.id === id);
+  if(!s) return;
+  const { problemas, olvidos } = pasosDiaNinera(s);
+  abrirModalNinera(`<h2 class="modal-titulo">Algo pasó</h2>
+    ${problemas.length ? `<p class="helper">Le avisamos al equipo al instante.</p>
+    <div class="hoja-opciones">${problemas.map(a => htmlAccionDia(s, a, 'ghost')).join('')}</div>` : ''}
+    ${olvidos.length ? `<p class="helper hoja-olvidos">Si te olvidaste de marcar un paso:</p>
+    <div class="hoja-opciones">${olvidos.map(a => htmlAccionDia(s, a, 'ghost')).join('')}</div>` : ''}
+    <p class="error-form" id="dia-error-hoja" role="alert"></p>`, { hoja: true });
 }
 
 // "Voy a llegar tarde": la demora, un toque (textos.md 5).
 function abrirDemoraDia(id){
   abrirModalNinera(`<h2 class="modal-titulo">¿Cuánta demora aproximada tienes?</h2>
     <p class="helper">Le avisamos al equipo.</p>
-    ${DEMORAS_DIA.map(([min, texto]) => `<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${argJs(id)}, 'tarde', ${min}))">${escaparHtml(texto)}</button>`).join('')}
-    <p class="error-form" id="dia-error-demora" role="alert"></p>`);
+    <div class="hoja-opciones">${DEMORAS_DIA.map(([min, texto]) => `<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>marcarEventoDia(${argJs(id)}, 'tarde', ${min}))">${escaparHtml(texto)}</button>`).join('')}</div>
+    <p class="error-form" id="dia-error-hoja" role="alert"></p>`, { hoja: true });
 }
 
 // que: 'sitting' o 'traslado' (el texto de los avisos).
@@ -202,22 +274,32 @@ function mensajeErrorDia(err, que = 'sitting'){
 function queDiaNinera(s){ return s && s.tipo === 'traslado' ? 'traslado' : 'sitting'; }
 
 // Un toque del día. El aviso de error no se borra al empezar (como en la guía: si la pantalla se mueve, un
-// segundo toque cae en otro botón); con éxito se vuelve a pintar la tarjeta. "Ya los dejé" (traslados) abre el
-// cierre enseguida: un paso menos.
+// segundo toque cae en otro botón); con éxito se vuelve a pintar la tarjeta. Desde "Algo pasó", el aviso sale en la
+// hoja, que queda abierta para reintentar. "Ya los dejé" (traslados) abre el cierre enseguida: un paso menos.
 async function marcarEventoDia(id, tipo, minutos){
-  const aviso = document.getElementById(tipo === 'tarde' ? 'dia-error-demora' : `dia-error-${id}`);
+  const hoja = document.getElementById('dia-error-hoja');
   try{
     const { error } = await sbn.rpc('ninera_marcar_evento', tipo === 'tarde'
       ? { p_sitting_id: id, p_tipo: tipo, p_minutos: minutos } : { p_sitting_id: id, p_tipo: tipo });
     if(error) throw error;
   }catch(err){
     console.error('[el día] al marcar', err);
-    if(aviso) aviso.textContent = mensajeErrorDia(err, queDiaNinera(diaNinera.find(x => x.id === id)));
+    // Se busca recién ahora: pudo cerrar la hoja mientras guardaba, o la tarjeta se volvió a pintar, y tiene que
+    // enterarse igual de que el equipo no está avisado.
+    const texto = mensajeErrorDia(err, queDiaNinera(diaNinera.find(x => x.id === id)));
+    const aviso = hoja && hoja.isConnected ? hoja : document.getElementById(`dia-error-${id}`);
+    if(aviso) aviso.textContent = texto; else toast(texto, 'bad');
     return;
   }
-  if(tipo === 'tarde') cerrarModalNinera();
-  if(tipo === 'deje') return pantallaCierreSitting(id);
+  avisarCambioBajoElDedo();
+  if(hoja && hoja.isConnected) cerrarModalNinera();
+  if(tipo === 'deje'){
+    // Con internet lenta pudo irse al chat mientras guardaba: el cierre le sacaba la pantalla con lo escrito.
+    if(rutaActual() !== '#inicio') return toast('Listo. Cuando puedas, cierra el traslado desde Inicio.');
+    return pantallaCierreSitting(id);
+  }
   await cargarTarjetaDia();
+  avisarCambioBajoElDedo();
 }
 
 /* ---- El cierre (#sitting/<id>/cierre) ---- */

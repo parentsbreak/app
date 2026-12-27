@@ -13,7 +13,7 @@ const SOL = ID.sPendiente;
 const REGISTRO = '70000000-0000-4000-8000-0000000000e1';
 const RUIDO = [/status of [45]\d\d/, /Failed to load resource|ERR_FAILED|Failed to fetch/, /\[pedidos\]|\[marcar_pedido_visto\]|\[ninera_mis_sittings\]/];
 const RUIDO_SIN_MIGRAR = [/Failed to load resource: the server responded with a status of 404/];
-const TARJETA = 'Miércoles 07/10, 18:00 – 22:00. Ya tienes todos los datos.';
+const TARJETA = ['18:00 a 22:00 en Pocitos', 'Ya tienes todos los datos.'];
 const COMPLETAR = 'Los datos todavía no están completos: escríbenos.';
 const MARCA = '(aproximada, se puede extender)';
 
@@ -46,7 +46,8 @@ test.describe('¡Quedaste seleccionada!', () => {
     const e = await abrir(page);
     await expect(tarjeta(page)).toBeVisible();
     await expect(tarjeta(page).locator('h2')).toHaveText('¡Quedaste seleccionada!');
-    await expect(tarjeta(page).locator('p').first()).toHaveText(TARJETA);
+    await expect(tarjeta(page).locator('h3')).toHaveText('Miércoles 07/10');
+    await expect(tarjeta(page).locator('.pedido-datos p')).toHaveText(TARJETA);
     await expect(boton(page, 'Ver los datos')).toBeVisible();
     const texto = await tarjeta(page).innerText();
     expect(texto).not.toMatch(/\$/);
@@ -60,7 +61,7 @@ test.describe('¡Quedaste seleccionada!', () => {
 
   test('con la marca de aproximado, el horario lo dice', async ({ page }) => {
     const e = await abrir(page, { datos: datos({ solicitud: { horario_aproximado: true } }) });
-    await expect(tarjeta(page).locator('p').first()).toHaveText(`Miércoles 07/10, 18:00 – 22:00 ${MARCA}. Ya tienes todos los datos.`);
+    await expect(tarjeta(page).locator('p').first()).toHaveText(`18:00 a 22:00 en Pocitos ${MARCA}`);
     verificarLimpio(e, { ignorar: RUIDO });
   });
 
@@ -72,7 +73,8 @@ test.describe('¡Quedaste seleccionada!', () => {
     await expect(modal(page).locator('.modal-titulo')).toHaveText('¡Quedaste seleccionada!');
     await expect(modal(page)).toContainText(`18:00 a 22:00 ${MARCA}`);
     await expect(modal(page)).toContainText('Zona: Pocitos');
-    await expect(modal(page)).toContainText('Familia: Familia U.');
+    await expect(modal(page)).toContainText('Familia U.');
+    await expect(modal(page)).not.toContainText('Familia: ');
     await expect(modal(page)).toContainText('Chicos: 2 chicos (3 y 5 años)');
     await expect(modal(page)).toContainText('Dirección: Calle Falsa 123');
     await expect(modal(page)).toContainText('Indicaciones: Hay un perro. Tocar el timbre 5.');
@@ -137,7 +139,7 @@ test.describe('¡Quedaste seleccionada!', () => {
     await boton(page, 'Ver los datos').click();
     await expect(modal(page).locator('.modal-titulo')).toHaveText('¡Quedaste seleccionada!');
     await expect(modal(page)).toContainText('Miércoles 07/10');
-    await expect(modal(page)).toContainText('18:00 – 22:00');
+    await expect(modal(page)).toContainText('18:00 a 22:00');
     await expect(modal(page)).toContainText('Zona: Pocitos');
     await expect(modal(page)).toContainText('Precio por hora: $200');
     await expect(modal(page)).toContainText(COMPLETAR);

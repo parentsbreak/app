@@ -321,6 +321,13 @@ Panel (voseo, PROVISORIOS):
 
 ## Etapa 7: el día y el cierre (02/11/2026, esperan a las dueñas)
 App de niñeras (tú, PROVISORIOS salvo los de textos.md 5, que van tal cual):
+- Rediseño (27/12/2026), reemplaza la tarjeta de abajo y la del traslado (etapa 11b): "[18:00] a [22:00]" (traslado: "A las [18:00]");
+  "Sitting en [zona], con [chicos]. Familia de [nombre e inicial]." ("Ayer, [18:00] a [22:00]", "Termina al día siguiente.", "Traslado de
+  [zona] a [zona]..."). Recorrido: Salir / Salí, Entrar / Entré, Cerrar; traslado: Buscarlos / Los busqué, Dejarlos / Los dejé, con la
+  hora de lo hecho. "Algo pasó": "Le avisamos al equipo al instante." y "Si te olvidaste de marcar un paso:". Entró antes de la hora:
+  "Cuando lleguen los padres, lo cierras desde aquí." Accesos: "Ficha de la familia" (Alergias, sueño, comidas) y "Para este sitting"
+  (Según la edad, 911). Pedidos: "Pedidos para responder", "[20:00] a [23:00] en [zona]". "Familia: X" pasa a "Familia de X" en toda
+  la app de niñeras.
 - Tarjeta del inicio (desde 3 horas antes): "Sitting de hoy" / "Sitting de ayer", "[18:00] a [22:00], en [zona]", "Familia: [nombre e
   inicial]". Lo marcado: "Saliste a las [hh:mm].", "Avisaste que llegas [20 min] tarde. Le avisamos al equipo.", "Avisaste que no te
   abren. Le avisamos al equipo.", "Avisaste que no encuentras la casa. Le avisamos al equipo.", "Entraste a las [hh:mm]." Botones de
