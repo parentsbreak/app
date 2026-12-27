@@ -437,8 +437,9 @@ async function enviarCierreSitting(id){
   if(!aviso || !s) return;
   const elegida = horaElegidaCierre(s);
   if(!elegida){ aviso.textContent = 'Pon la hora en que te fuiste.'; return; }
+  const vigente = tomarTurnoNinera();
   const gasto = await gastoCierreSubido(id, aviso);
-  if(!gasto) return;
+  if(!gasto){ if(!vigente()) toast(aviso.textContent, 'bad'); return; }
   const { monto, concepto } = gasto;
   const valor = nombre => document.querySelector(`input[name="${nombre}"]:checked`)?.value || null;
   const texto = idCampo => (document.getElementById(idCampo)?.value || '').trim() || null;
@@ -454,11 +455,13 @@ async function enviarCierreSitting(id){
     if(error) throw error;
   }catch(err){
     console.error('[el día] al cerrar', err);
-    aviso.textContent = mensajeErrorCierre(err, s);
+    avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorCierre(err, s));
     return;
   }
-  comprobanteCierreElegido = null;
-  pantallaGraciasCierre();
+  await terminarGuardadoNinera(vigente, '¡Gracias! El cierre ya quedó registrado.', '#inicio', () => {
+    comprobanteCierreElegido = null;
+    pantallaGraciasCierre();
+  });
 }
 
 // Enviar el cierre del traslado: como el del sitting, sin hora.
@@ -466,8 +469,9 @@ async function enviarCierreTraslado(id){
   const aviso = document.getElementById('cierre-error');
   const s = diaNinera.find(x => x.id === id);
   if(!aviso || !s) return;
+  const vigente = tomarTurnoNinera();
   const gasto = await gastoCierreSubido(id, aviso, 'Responde si pagaste algún gasto.');
-  if(!gasto) return;
+  if(!gasto){ if(!vigente()) toast(aviso.textContent, 'bad'); return; }
   try{
     const { error } = await sbn.rpc('ninera_cerrar_traslado', {
       p_sitting_id: id, p_comentarios: (document.getElementById('cierre-comentarios')?.value || '').trim() || null,
@@ -476,11 +480,13 @@ async function enviarCierreTraslado(id){
     if(error) throw error;
   }catch(err){
     console.error('[el día] al cerrar el traslado', err);
-    aviso.textContent = mensajeErrorCierre(err, s);
+    avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorCierre(err, s));
     return;
   }
-  comprobanteCierreElegido = null;
-  pantallaGraciasCierre();
+  await terminarGuardadoNinera(vigente, '¡Gracias! El cierre ya quedó registrado.', '#inicio', () => {
+    comprobanteCierreElegido = null;
+    pantallaGraciasCierre();
+  });
 }
 
 function pantallaGraciasCierre(){

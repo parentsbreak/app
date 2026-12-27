@@ -118,15 +118,17 @@ async function guardarFichaFamilia(id){
   const datos = {};
   CAMPOS_FICHA_FAMILIA.forEach(c => { datos[c.clave] = (document.getElementById(`ficha-${c.clave}`)?.value || '').trim(); });
   CASILLAS_FICHA_FAMILIA.forEach(([clave]) => { datos[clave] = !!document.getElementById(`ficha-${clave}`)?.checked; });
+  const vigente = tomarTurnoNinera();
   try{
     const { error } = await sbn.rpc('ninera_guardar_ficha_familia', { p_sitting_id: id, p_datos: datos });
     if(error) throw error;
   }catch(err){
     console.error('[ficha] al guardar', err);
-    if(aviso) aviso.textContent = mensajeErrorFicha(err);
+    avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorFicha(err));
     return;
   }
-  pintarMensajeNinera('¡Gracias! La ficha quedó guardada.', '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
+  const texto = '¡Gracias! La ficha quedó guardada.';
+  await terminarGuardadoNinera(vigente, texto, '#inicio', () => pintarMensajeNinera(texto, '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>'));
 }
 
 // En el detalle del sitting y en "¡Quedaste seleccionada!" (inicio.js): la ficha que le toca ver, sin las casillas.

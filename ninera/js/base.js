@@ -50,6 +50,8 @@ function pintar(html){
   document.body.classList.remove('escribiendo');
   const app = document.getElementById('app');
   if(app) app.innerHTML = html;
+  // Toda pantalla empieza desde arriba (26/12/2026): la Guía abría por la mitad si se venía de más abajo en otra pestaña.
+  window.scrollTo(0, 0);
 }
 
 // La misma pantalla de carga de index.html (el símbolo latiendo). Si ya está, solo cambia el texto.
@@ -100,6 +102,19 @@ let turnoPantallaNinera = 0;
 function tomarTurnoNinera(){
   const turno = ++turnoPantallaNinera;
   return () => turno === turnoPantallaNinera;
+}
+// Al terminar de guardar un formulario que pidió su turno (26/12/2026): con internet lenta se puede tocar "Volver" y
+// ponerse a escribir en el chat; la pantalla que venía después de guardar se la sacaba y borraba lo escrito. Si ya está
+// en otra pantalla, solo se avisa; si esa pantalla es la que muestra lo guardado, se vuelve a cargar.
+function terminarGuardadoNinera(vigente, texto, rutaQueLoMuestra, seguir){
+  if(vigente()) return seguir();
+  toast(texto);
+  if(rutaActual() === rutaQueLoMuestra) return irA(rutaQueLoMuestra);
+}
+// El error va en el formulario; si ya salió de ahí, también en un aviso (si no, creería que se guardó).
+function avisarFallaGuardadoNinera(vigente, aviso, texto){
+  if(aviso) aviso.textContent = texto;
+  if(!vigente()) toast(texto, 'bad');
 }
 function irA(hash){
   // #avisos es la pantalla para activar los avisos del celular; #mis-avisos, la lista (etapa 3).

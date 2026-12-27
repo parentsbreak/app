@@ -159,18 +159,19 @@ async function enviarCarsitting(){
   const yaCargadas = (carsittingNinera && carsittingNinera.fotos) || {};
   const falta = FOTOS_CARSITTING.find(([clave]) => !yaCargadas[clave] && !fotosCarsittingElegidas[clave]);
   if(falta){ aviso.textContent = `Falta la foto: ${falta[1]}.`; return; }
+  const vigente = tomarTurnoNinera();
   const fotos = { ...fotosCarsittingSubidas };
   for(const [clave, archivoOriginal] of Object.entries(fotosCarsittingElegidas)){
     if(fotos[clave]) continue;
     const archivo = await achicarFoto(archivoOriginal, 1600, 0.8);
-    if(!/^image\/(jpeg|png|webp)$/.test(archivo.type || '')){ aviso.textContent = `${FOTO_TIPO_INVALIDO} (${etiquetaCarsitting(clave)})`; return; }
+    if(!/^image\/(jpeg|png|webp)$/.test(archivo.type || '')){ avisarFallaGuardadoNinera(vigente, aviso, `${FOTO_TIPO_INVALIDO} (${etiquetaCarsitting(clave)})`); return; }
     const ruta = `carsitting/${nineraIdSesion}/${clave}_${sufijoFotoCarsitting()}.jpg`;
     try{
       const { error } = await sbn.storage.from('ninieras-privado').upload(ruta, archivo, { upsert: false, contentType: archivo.type });
       if(error) throw error;
     }catch(err){
       console.error('[carsitting] al subir una foto', err);
-      aviso.textContent = FALLA_SUBIR_FOTO_CARSITTING;
+      avisarFallaGuardadoNinera(vigente, aviso, FALLA_SUBIR_FOTO_CARSITTING);
       return;
     }
     fotos[clave] = ruta;
@@ -181,11 +182,11 @@ async function enviarCarsitting(){
     if(error) throw error;
   }catch(err){
     console.error('[carsitting] al enviar', err);
-    aviso.textContent = mensajeErrorCarsitting(err);
+    avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorCarsitting(err));
     return;
   }
   fotosCarsittingElegidas = {};
   fotosCarsittingSubidas = {};
-  pintarMensajeNinera('¡Listo! Gracias.', `<p class="helper">El equipo lo va a revisar.</p>
-    <button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>`);
+  await terminarGuardadoNinera(vigente, '¡Listo! El equipo va a revisar los datos del auto.', '#inicio', () => pintarMensajeNinera('¡Listo! Gracias.', `<p class="helper">El equipo lo va a revisar.</p>
+    <button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>`));
 }

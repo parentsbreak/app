@@ -140,6 +140,12 @@ async function cargarGuiaParaPantalla(){
 
 // El índice, por grupo ("Antes de ir", "Por edad", "Necesidades especiales").
 async function pantallaGuiaNinera(){
+  // Enseguida, antes de leer (26/12/2026): con internet lenta, tocar la pestaña parecía no hacer nada.
+  marcarRuta('#guia');
+  pintar(`<main class="pantalla pantalla-guia">
+    ${cabeceraGuia('Guía')}
+    <p class="vacio">Cargando…</p>
+  </main>`);
   const cargada = await cargarGuiaParaPantalla();
   if(!cargada) return;
   const { guia, e } = cargada;
@@ -150,7 +156,6 @@ async function pantallaGuiaNinera(){
     if(!g){ g = { nombre: m.grupo, modulos: [] }; grupos.push(g); }
     g.modulos.push(m);
   });
-  marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
     ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : '<p class="helper">Tu guía está al día.</p>'}

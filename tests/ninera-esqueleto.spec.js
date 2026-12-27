@@ -168,6 +168,81 @@ test.describe('la barra de abajo', () => {
     verificarLimpio(e);
   });
 
+  // 26/12/2026: con internet lenta, guardar, tocar "Volver" y escribir en el chat: al terminar de guardar, la app volvía
+  // sola al Perfil (o a "¡Gracias!") y borraba lo escrito.
+  const guardados = [
+    ['Zonas', 'ninera_guardar_perfil', () => irA('#perfil/zonas'), '#perfil-guardar', '¡Listo! Tu perfil quedó guardado.'],
+    ['la ficha de la familia', 'ninera_guardar_ficha_familia', id => irA(`#sitting/${id}/ficha`), '.pantalla-ficha .btn.primary', '¡Gracias! La ficha quedó guardada.'],
+  ];
+  for (const [nombre, rpc, abrirForm, botonGuardar, listo] of guardados) {
+    for (const falla of [false, true]) {
+      test(`guardar ${nombre} con internet lenta y ponerse a escribir en el chat: ${falla ? 'si falla, avisa' : 'avisa que guardó'} y no se pierde lo escrito`, async ({ page }) => {
+        const e = await abrir(page);
+        const id = e.db.sittings_traslados.find(s => s.ninera_id === ID.nAna && s.fecha === '2026-10-04').id;
+        if (falla) e.fallar = p => (p.tabla === `rpc/${rpc}` ? { status: 500, message: 'falla simulada' } : undefined);
+        let soltar;
+        const espera = new Promise(r => { soltar = r; });
+        let pedidas = 0;
+        await page.route(`**/rest/v1/rpc/${rpc}`, async ruta => { pedidas++; await espera; await ruta.fallback(); });
+        await page.evaluate(abrirForm, id);
+        await page.locator(botonGuardar).click();
+        await expect.poll(() => pedidas).toBe(1);
+        await page.getByRole('button', { name: 'Volver', exact: true }).click();
+        await pestana(page, 'mensajes').click();
+        await page.locator('#chat-texto').fill('Hola, llego en 10');
+        soltar();
+        await expect(page.locator('.toaststack .toast').last()).toContainText(falla ? 'No pudimos' : listo);
+        await page.waitForTimeout(300);
+        await expect(page.locator('#chat-texto')).toHaveValue('Hola, llego en 10');
+        await expect(page).toHaveURL(/#chat$/);
+      });
+    }
+  }
+
+  test('guardar Zonas con internet lenta y volver al Perfil: al terminar, el Perfil muestra lo nuevo', async ({ page }) => {
+    const e = await abrir(page);
+    let soltar;
+    const espera = new Promise(r => { soltar = r; });
+    await page.route('**/rest/v1/rpc/ninera_guardar_perfil', async ruta => { await espera; await ruta.fallback(); });
+    await page.evaluate(() => irA('#perfil/zonas'));
+    await page.locator('.perfil-zona[value="Carrasco"]').check();
+    await page.locator('#perfil-guardar').click();
+    await page.getByRole('button', { name: 'Volver', exact: true }).click();
+    const fila = page.locator('.fila-perfil', { hasText: 'Zonas' });
+    await expect(fila).not.toContainText('Carrasco');
+    soltar();
+    await expect(fila).toContainText('Carrasco');
+    verificarLimpio(e);
+  });
+
+  test('la Guía abre desde arriba aunque se venga de más abajo en el Perfil', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 664 });
+    const e = await abrir(page);
+    await pestana(page, 'perfil').click();
+    await expect(page.locator('.perfil-grupo').last()).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 9999));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(50);
+    await pestana(page, 'guia').click();
+    await expect(page.locator('.guia-modulo').first()).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    verificarLimpio(e);
+  });
+
+  test('la Guía con internet lenta: "Cargando…" enseguida, con su pestaña marcada', async ({ page }) => {
+    const e = await abrir(page);
+    await expect(page.locator('#inicio-guia')).toHaveAttribute('data-cargada', '1');
+    let soltar;
+    const espera = new Promise(r => { soltar = r; });
+    await page.route('**/rest/v1/rpc/ninera_estado_guia', async ruta => { await espera; await ruta.fallback(); });
+    await pestana(page, 'guia').click();
+    await expect(page.locator('h1')).toHaveText('Guía');
+    await expect(page.locator('#app')).toContainText('Cargando…');
+    await expect(pestana(page, 'guia')).toHaveAttribute('aria-current', 'page');
+    soltar();
+    await expect(page.locator('.guia-modulo').first()).toBeVisible();
+    verificarLimpio(e);
+  });
+
   test('sin barra en el login, instalar, activar los avisos, cuenta inactiva, la temporada, el carsitting y la firma', async ({ page }) => {
     const e = await abrir(page, { datos: guiaParaFirmar(datosBase()) });
     await expect(barra(page)).toBeVisible();

@@ -21,6 +21,7 @@ const FALLA_GUARDAR_PERFIL = 'No pudimos guardar tu perfil. Revisa tu conexión 
 const FOTO_TIPO_INVALIDO = 'La foto tiene que ser JPG o PNG.';
 // La base rechaza más de 10 cuentas (demasiadas_cuentas, 27/10/2026): no es un problema de conexión.
 const DEMASIADAS_CUENTAS = 'Puedes cargar hasta 10 cuentas.';
+const PERFIL_GUARDADO = '¡Listo! Tu perfil quedó guardado.';
 const FALLA_ABRIR_PERFIL = 'No pudimos abrir tu perfil. Revisa tu conexión a internet y vuelve a intentar.';
 // El RCP se guarda en su propia pantalla del Perfil (rediseño, 23/11/2026): ya no va con el resto del perfil.
 const FALLA_RCP_PERFIL = 'No pudimos guardar lo del curso de RCP. Revisa tu conexión a internet y vuelve a intentar.';
@@ -266,7 +267,7 @@ async function guardarPerfilNinera(){
   const fallo = await guardarPerfilEnBaseNinera({ tipo: servicio.value, zonas, cuenta, fotoRuta: foto.ruta });
   if(fallo){ aviso.textContent = fallo; return; }
   limpiarFotoPerfil();
-  toast('¡Listo! Tu perfil quedó guardado.');
+  toast(PERFIL_GUARDADO);
   await abrirPrimeraPantallaNinera();
 }
 
@@ -428,15 +429,19 @@ async function guardarContrasenaNinera(){
   const pass2 = document.getElementById('pass-nueva2').value;
   if(pass.trim().length < MIN_PASSWORD_NINERA){ aviso.textContent = 'Mínimo 8 letras o números.'; return; }
   if(pass !== pass2){ aviso.textContent = 'Las contraseñas no coinciden.'; return; }
+  const vigente = tomarTurnoNinera();
   let error = null;
   try{ ({ error } = await sbn.auth.updateUser({ password: pass })); }catch(e){ error = e; }
   if(error){
     console.error('[contraseña]', error);
-    aviso.textContent = textoErrorContrasenaNinera(error);
+    avisarFallaGuardadoNinera(vigente, aviso, textoErrorContrasenaNinera(error));
     return;
   }
-  toast('Listo, cambiaste tu contraseña.');
-  await pantallaPerfilNinera();
+  // La contraseña no se ve en ninguna pantalla: si ya salió, alcanza con el aviso.
+  await terminarGuardadoNinera(vigente, 'Listo, cambiaste tu contraseña.', null, () => {
+    toast('Listo, cambiaste tu contraseña.');
+    return pantallaPerfilNinera();
+  });
 }
 
 async function pantallaPerfilNinera(){
@@ -566,11 +571,16 @@ async function guardarParteNinera(parte){
   const perfil = perfilNineraActual;
   if(!aviso || !perfil) return;
   aviso.textContent = '';
+  const vigente = tomarTurnoNinera();
+  const listo = () => terminarGuardadoNinera(vigente, PERFIL_GUARDADO, '#perfil', () => {
+    limpiarFotoPerfil();
+    toast(PERFIL_GUARDADO);
+    return pantallaPerfilNinera();
+  });
   if(parte === 'rcp'){
     const fallo = await guardarRcpPerfil(perfil);
-    if(fallo){ aviso.textContent = fallo; return; }
-    toast('¡Listo! Tu perfil quedó guardado.');
-    return pantallaPerfilNinera();
+    if(fallo){ avisarFallaGuardadoNinera(vigente, aviso, fallo); return; }
+    return listo();
   }
   let tipo = SERVICIOS_NINERA.some(([v]) => v === perfil.tipo) ? perfil.tipo : null;
   let zonas = zonasParaGuardarNinera(perfil.zona, zonasDisponiblesNinera);
@@ -589,10 +599,8 @@ async function guardarParteNinera(parte){
   if(!tipo){ aviso.textContent = 'Antes elige tus servicios.'; return; }
   if(!zonas.length){ aviso.textContent = 'Antes elige al menos una zona en Zonas.'; return; }
   const foto = parte === 'foto' ? await subirFotoPerfilNinera(perfil) : { ruta: null };
-  if(foto.error){ aviso.textContent = foto.error; return; }
+  if(foto.error){ avisarFallaGuardadoNinera(vigente, aviso, foto.error); return; }
   const fallo = await guardarPerfilEnBaseNinera({ tipo, zonas, cuenta, fotoRuta: foto.ruta });
-  if(fallo){ aviso.textContent = fallo; return; }
-  limpiarFotoPerfil();
-  toast('¡Listo! Tu perfil quedó guardado.');
-  await pantallaPerfilNinera();
+  if(fallo){ avisarFallaGuardadoNinera(vigente, aviso, fallo); return; }
+  await listo();
 }

@@ -924,6 +924,8 @@ reporte.
   manda lo demás como estaba; las zonas, solo las que son un grupo (`zonasParaGuardarNinera`). Cambiar la contraseña no
   pide la actual (`auth.updateUser`); si Auth pide reautenticarse, se le dice que pida un link nuevo. Una pantalla que lee
   antes de pintar toma su turno (`tomarTurnoNinera`, base.js): si mientras carga se toca otra pestaña, gana la última.
+  Un formulario también lo toma al guardar y termina con `terminarGuardadoNinera`: si ya salió de ahí, solo avisa y no le saca la
+  pantalla (borraba lo escrito en el chat). `pintar()` siempre deja la pantalla arriba de todo.
 - Avisos obligatorios en la app de niñeras (31/10/2026): "Activa los avisos" sin "Ahora no", y sale cada vez que
   entra con los avisos apagados. Con el permiso bloqueado, pantalla con los pasos de Ajustes y "Ya los activé".
   "Seguir sin avisos" solo en esa pantalla o tras una activación fallida (red, base): pasa al inicio con el aviso
@@ -1150,6 +1152,10 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Ninguno se mergea sin la revisión de capturas del orquestador.
 - Servicios del Perfil (26/12/2026, para el PR 4 del rediseño): con Carsittings o Ambos todavía dice "Pronto vas a poder cargar los datos
   del auto desde aquí.", y eso ya se carga en la fila Carsitting (etapa 10).
+- Carsitting desde el Perfil (26/12/2026): "Volver" y el final del envío llevan al Inicio y no al Perfil.
+- Cobro del Perfil (26/12/2026, para el PR 4): cada parte manda lo demás como estaba al abrir el Perfil; si mientras tanto una admin cambió
+  la cuenta (o el tipo o las zonas) desde el panel, guardar otra parte vuelve a poner lo viejo. Condicionarlo a `perfil_actualizado_en` o que
+  la base reciba solo la parte que cambió.
 - Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
   Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Sin borrador del cuadro del
   chat en la ficha del panel (si se cierra, se pierde lo escrito). Probar en un iPhone real: el textarea
