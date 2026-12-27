@@ -207,6 +207,31 @@ test.describe('estático', () => {
   });
 });
 
+// Nadie ve un mensaje técnico (Diego, 27/12/2026): a Paulina le apareció "violates foreign key constraint". El `.message` de
+// un error solo se usa para reconocerlo o anotarlo; lo que se muestra sale de motivoError() (comun.js).
+test('ningún mensaje técnico de error llega a la pantalla', () => {
+  const PERMITIDO = [
+    /\.test\([^)]*\.message\b/g,             // reconocerlo
+    /switch\(\w+\?\.message\)/g,
+    /\.message ?=== ?'/g,
+    /ERRORES_INVITACION\[error\.message\]/g,
+    /console\.\w+\(.*$/g,                    // anotarlo
+    /const (motivo|msg) = .*$/g,             // se reconoce en los renglones de abajo, nunca se muestra (control de más abajo)
+    /\/\/.*$/g,
+  ];
+  const fallas = [];
+  for (const archivo of TODOS_LOS_SCRIPTS.filter(a => !/comun\.js$/.test(a))) {
+    leer(archivo).split('\n').forEach((linea, i) => {
+      const resto = PERMITIDO.reduce((t, re) => t.replace(re, ''), linea);
+      const crudo = /\.message\b/.test(resto)
+        // El error entero pegado a un texto: 'No se pudo: '+error, ${err}
+        || /\+ ?\(?(error|err|e|e[0-9])\)?(?![\w.(?[]| \?)|\$\{(error|err|e[0-9]?)\}|String\((error|err|e[0-9]?)\)/.test(resto);
+      if (crudo) fallas.push(`${archivo}:${i + 1} ${linea.trim().slice(0, 140)}`);
+    });
+  }
+  expect(fallas, 'usá motivoError(error), nunca error.message').toEqual([]);
+});
+
 // Pantallas de inicio del iPhone (15/10/2026): cada <link> apunta a un PNG que existe y que
 // mide exactamente lo que dice su media query (si no coincide, iOS lo ignora y muestra blanco).
 test('pantallas de inicio del iPhone: archivos presentes y del tamaño justo', () => {

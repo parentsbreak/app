@@ -897,4 +897,11 @@ function verificarLimpio(estado, { ignorar = [] } = {}) {
   expect(errores, 'errores en consola o excepciones').toEqual([]);
 }
 
-module.exports = { abrirApp, abrirAppNinera, abrirAppFamilia, irAModulo, esperarQuieta, verificarLimpio, REF_PROD, USUARIO_NINERA, USUARIO_FAMILIA };
+// Lo que se toca mide 44 px o más de alto (27/12/2026): devuelve lo que quedó más bajo, para verlo en el error.
+// Las casillas van aparte: miden 24 y se tocan desde su renglón.
+async function bajosParaElDedo(page, selector = 'button, a[href], select, textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])') {
+  return page.locator(selector).evaluateAll(els => els.filter(x => x.checkVisibility() && x.getBoundingClientRect().height < 43.5)
+    .map(x => `${(x.id || x.textContent).trim().slice(0, 40)}: ${Math.round(x.getBoundingClientRect().height)} px`));
+}
+
+module.exports = { bajosParaElDedo, abrirApp, abrirAppNinera, abrirAppFamilia, irAModulo, esperarQuieta, verificarLimpio, REF_PROD, USUARIO_NINERA, USUARIO_FAMILIA };

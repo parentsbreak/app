@@ -117,11 +117,11 @@ test.describe('intermediaciones en el resumen del mes', () => {
     // Como con cualquier lectura de Finanzas que falla, el resto del mes no se pinta (el margen
     // queda en "Cargando…"): se espera el aviso, no la pantalla quieta.
     await page.evaluate(() => setModulo('finanzas'));
-    await expect(page.locator('#fin-movs')).toContainText('falla simulada');
-    await expect(page.locator('#fin-balance-totales')).toContainText('falla simulada');
+    await expect(page.locator('#fin-movs')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
+    await expect(page.locator('#fin-balance-totales')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#fin-facturado')).toHaveCount(0);
     for (const lista of [porCobrar(page), porPagar(page)]) { // desde el 26/12/2026, error y Reintentar en las dos listas (antes, un aviso y el total sin ellas)
-      await expect(lista).toContainText('falla simulada');
+      await expect(lista).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
       await expect(lista.locator('button', { hasText: 'Reintentar' })).toBeVisible();
     }
     verificarLimpio(e, { ignorar: IGNORAR_RED });
@@ -192,7 +192,7 @@ test.describe('intermediaciones en Por cobrar / Por pagar', () => {
     await irAModulo(page, 'finanzas');
     e.fallar = ({ tabla }) => tabla === 'intermediaciones_enrique' ? { message: 'falla simulada' } : undefined;
     await porCobrar(page).locator('.agendarow', { hasText: 'Agencia Enrique' }).locator('button').click();
-    await expect(toasts(page).last()).toContainText('No se pudo actualizar: falla simulada');
+    await expect(toasts(page).last()).toContainText('No se pudo actualizar: probá de nuevo y avisale a Diego si sigue pasando');
     await expect(porCobrar(page)).toContainText('Agencia Enrique');
     expect(e.db.intermediaciones_enrique[0].cobrado).toBe(false);
     verificarLimpio(e, { ignorar: IGNORAR_RED });
@@ -238,7 +238,7 @@ test.describe('intermediaciones en Por cobrar / Por pagar', () => {
     await expect(porCobrar(page)).not.toContainText('Agencia Enrique');
     e.fallar = ({ tabla }) => tabla === 'intermediaciones_enrique' ? { message: 'falla simulada' } : undefined;
     await deshacer();
-    await expect(toasts(page).filter({ hasText: 'No se pudo deshacer: falla simulada' })).toBeVisible();
+    await expect(toasts(page).filter({ hasText: 'No se pudo deshacer: probá de nuevo y avisale a Diego si sigue pasando' })).toBeVisible();
     expect(e.db.intermediaciones_enrique[0].cobrado).toBe(true);
     e.fallar = null;
     e.db.intermediaciones_enrique[0].cobrado = false;

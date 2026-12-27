@@ -145,7 +145,7 @@ test.describe('Cierre de los fijos en Hoy', () => {
     await elegirHora(page, 'autoconf-hi', '15:00');
     e.fallar = ({ tabla, metodo }) => (tabla === 'sittings_traslados' && metodo === 'PATCH' ? { message: 'falla simulada' } : undefined);
     await page.locator('#editmodal button', { hasText: 'Guardar' }).click();
-    await expect(page.locator('#autoconf-warn')).toContainText('falla simulada');
+    await expect(page.locator('#autoconf-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#editmodal')).toBeVisible();
     await page.locator('#editmodal button', { hasText: 'Cancelar' }).click();
     await expect(tarjeta(page).locator('.autoconf-fila')).toHaveCount(1);

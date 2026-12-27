@@ -62,9 +62,18 @@ export type Deps = {
   // Borra la cuenta de Auth recién creada si no se pudo vincular a la ficha (26/10/2026): si
   // quedara, el próximo intento con el mismo link chocaría con el mail ya usado (email_exists).
   borrarUsuario(userId: string): Promise<void>;
+  // Deja libre el mail para esta niñera (27/12/2026): si lo ocupa una cuenta que quedó suelta, sin ficha (un
+  // alta que se cortó, o una niñera eliminada), la borra. false si es de otra niñera. userId: su propia
+  // cuenta, si ya tiene, que no cuenta como ocupado.
+  liberarMail(email: string, userId: string | null): Promise<boolean>;
+  // Los avisos de los celulares donde estaba abierta la cuenta (27/12/2026). Las sesiones las cierra
+  // Auth al cambiar la contraseña; sin esto, un celular perdido seguía recibiendo los avisos.
+  quitarDispositivos(userId: string): Promise<void>;
   // Marca el link usado solo si nadie lo marcó antes; false si ya estaba usado (otro pedido con el
-  // mismo link llegó al mismo tiempo y ganó).
+  // mismo link llegó al mismo tiempo y ganó) o si salió un link más nuevo.
   marcarUsada(invitacionId: string): Promise<boolean>;
+  // Lo vuelve a dejar sin usar, para reintentar después de una falla (nunca revive un link viejo).
+  soltarInvitacion(invitacionId: string): Promise<void>;
   ahora(): Date;
 };
 
@@ -103,24 +112,35 @@ export async function procesarCuenta(deps: Deps, entrada: { token?: unknown; pas
     const email = `${celular}@${MAIL_DOMINIO_NINERA}`;
 
     const nombre = (inv.nombre || "").trim();
-    if (inv.user_id === null) {
-      const userId = await deps.crearUsuario(email, password, inv.ninera_id, nombre);
-      try {
-        await deps.vincular(inv.ninera_id, userId);
-      } catch (e) {
-        // Sin vincular, la cuenta no sirve y deja el mail ocupado: se borra para que el link
-        // (que sigue sin usar) sirva para reintentar. Si borrarla también falla, lo anota
-        // index.ts y se responde el 500 de siempre.
-        await deps.borrarUsuario(userId).catch(() => {});
-        throw e;
-      }
-    } else {
-      await deps.actualizarUsuario(inv.user_id, { password, email, nineraId: inv.ninera_id, nombre });
-    }
-    // Primero la cuenta y después la marca: si la marca falla, el link sigue sirviendo para
-    // reintentar. Si otro pedido con el mismo link lo marcó en el medio, ese ya hizo lo mismo
-    // (la misma alta o el mismo cambio de contraseña): este responde como link usado.
+    // Primero la marca y después la cuenta (27/12/2026): con dos pedidos a la vez, los dos cambiaban la
+    // contraseña y podía quedar la del que recibía "vencido". Ahora solo el que marca toca la cuenta.
     if (!(await deps.marcarUsada(inv.id))) return { status: 410, cuerpo: { error: "vencido" } };
+    try {
+      // Antes de tocar la cuenta y no después de la falla: al cambiar el mail, Auth no dice que está ocupado
+      // (da un 500 sin código). Si es de otra niñera, lo tiene que corregir la admin en la ficha.
+      if (!(await deps.liberarMail(email, inv.user_id))) {
+        await deps.soltarInvitacion(inv.id);
+        return { status: 409, cuerpo: { error: "celular_en_uso" } };
+      }
+      if (inv.user_id === null) {
+        const userId = await deps.crearUsuario(email, password, inv.ninera_id, nombre);
+        try {
+          await deps.vincular(inv.ninera_id, userId);
+        } catch (e) {
+          // Sin vincular, la cuenta no sirve y deja el mail ocupado: se borra. Si borrarla también
+          // falla, lo anota index.ts y el próximo intento la encuentra suelta (liberarMail).
+          await deps.borrarUsuario(userId).catch(() => {});
+          throw e;
+        }
+      } else {
+        await deps.actualizarUsuario(inv.user_id, { password, email, nineraId: inv.ninera_id, nombre });
+        await deps.quitarDispositivos(inv.user_id);
+      }
+    } catch (e) {
+      // El link vuelve a servir para reintentar. Si soltarlo también falla, lo anota index.ts.
+      await deps.soltarInvitacion(inv.id).catch(() => {});
+      throw e;
+    }
     return { status: 200, cuerpo: { celular } };
   } catch (e) {
     if (e instanceof Error && e.message === ERROR_PASSWORD_DEBIL) return { status: 400, cuerpo: { error: "password_corta" } };

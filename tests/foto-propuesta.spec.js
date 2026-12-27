@@ -216,7 +216,7 @@ test.describe('ficha de la niñera: foto propuesta', () => {
     const e = await abrirFicha(page, ID.nCarla);
     e.fallar = p => (p.tabla === 'ninieras' && p.metodo === 'PATCH' ? { status: 500, message: 'se cayó' } : undefined);
     await botonUsar(page).click();
-    await expect(toasts(page).last()).toContainText('No se pudo guardar la foto del CV: se cayó');
+    await expect(toasts(page).last()).toContainText('No se pudo guardar la foto del CV: probá de nuevo y avisale a Diego si sigue pasando');
     expect(subidasPublicas(e)).toHaveLength(1);
     expect(borradosPrivados(e)).toEqual([]);
     // La foto subida no quedó en ninguna ficha: se borra para no dejarla suelta en el bucket público.

@@ -29,10 +29,12 @@ async function afterRrhhRender(){
   }
   if(rrhhTab==='guardadas') return renderGuardadas(body);
 }
-// Sin internet, el navegador dice "TypeError: Failed to fetch" (en el iPhone, "Load failed"): no se muestra (26/12/2026).
+// Una frase completa para un cartel. Un texto nuestro ('El fijo ya no existe.') pasa tal cual; un error, con su
+// motivo en palabras simples (motivoError, comun.js), nunca con el mensaje técnico.
 function textoErrorBase(e){
-  const msg = String(e?.message||e);
-  return /failed to fetch|load failed|networkerror|network connection was lost|appears to be offline/i.test(msg) ? 'No pudimos conectarnos. Revisá tu conexión y volvé a intentar.' : `Error de conexión con la base: ${msg}`;
+  if(typeof e==='string') return e;
+  const motivo = motivoError(e);
+  return motivo===MOTIVO_SIN_CONEXION ? 'No pudimos conectarnos. Revisá tu conexión y volvé a intentar.' : `No se pudo completar: ${motivo}.`;
 }
 function errBox(e){ return `<div class="warnbox">${escaparHtml(textoErrorBase(e))}</div>`; }
 
@@ -97,7 +99,7 @@ async function addIntake(){
     edad:document.getElementById('in-edad').value, origen:document.getElementById('in-origen').value, experiencia:document.getElementById('in-exp').value,
     tipo:document.getElementById('in-tipo').value, estado:'intake' };
   const { error } = await sb.from('candidatas').insert(item);
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   cerrarModal();
   toast('Candidata agregada.');
   loadIntake();
@@ -147,7 +149,7 @@ function verFichaIntake(i){
 async function descartarIntake(id){
   if(!(await confirmarAccion('¿Descartar esta candidata? No se puede deshacer.', 'Descartar'))) return;
   const { error } = await sb.from('candidatas').delete().eq('id', id);
-  if(error){ toast('No se pudo descartar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo descartar: '+motivoError(error),'bad'); return; }
   loadIntake();
 }
 async function agendarDesdeIntake(i){
@@ -710,7 +712,7 @@ async function guardarEntrevistaAMedias(){
   if(res.error){
     const faltaMigracion = res.error.code==='PGRST204' || /estado|borrador|actualizado_at/.test(res.error.message||'');
     avisar(faltaMigracion
-      ? '<div class="warnbox">Para guardar a medias falta un cambio en la base (migración). Avisale a Diego. Lo escrito sigue en pantalla.</div>'
+      ? '<div class="warnbox">Para guardar a medias falta actualizar la base. Avisale a Diego. Lo escrito sigue en pantalla.</div>'
       : errBox(res.error));
     return;
   }
@@ -735,7 +737,7 @@ async function guardarEntrevistaAMedias(){
 async function seguirEntrevista(entrevistaId){
   await esperarGuardadoEntrevista();
   const { data: e, error } = await sb.from('entrevistas').select('*, candidatas(*)').eq('id', entrevistaId).single();
-  if(error || !e){ toast('No se pudo abrir la entrevista: '+(error?.message||'no existe'), 'bad'); return; }
+  if(error || !e){ toast('No se pudo abrir la entrevista: '+(error ? motivoError(error) : 'no existe'), 'bad'); return; }
   if(document.getElementById('editmodal')) cerrarModal();
   const cd = e.candidatas || {};
   dejarEntrevistaEnPantalla(); // lo que se estaba escribiendo queda en su borrador
@@ -908,9 +910,9 @@ async function contratar(candidataId){
     }
   }
   const { error: e1 } = await sb.from('ninieras').insert(ninera);
-  if(e1){ toast('No se pudo contratar: '+e1.message,'bad'); return; }
+  if(e1){ toast('No se pudo contratar: '+motivoError(e1),'bad'); return; }
   const { error: e2 } = await sb.from('candidatas').update({ estado:'contratada' }).eq('id', candidataId);
-  if(e2) toast('Niñera creada, pero no se pudo actualizar el estado: '+e2.message,'bad');
+  if(e2) toast('Niñera creada, pero no se pudo actualizar el estado: '+motivoError(e2),'bad');
   else toast('Pasó a Niñeras.');
   cerrarModal();
   cargarGuardadas();
@@ -918,7 +920,7 @@ async function contratar(candidataId){
 async function eliminarCandidata(candidataId){
   if(!(await confirmarAccion('¿Eliminar esta candidata? No se puede deshacer.'))) return;
   const { error } = await sb.from('candidatas').delete().eq('id', candidataId);
-  if(error){ toast('No se pudo eliminar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error),'bad'); return; }
   cerrarModal();
   cargarGuardadas();
 }

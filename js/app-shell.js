@@ -783,7 +783,7 @@ async function revisarCierreNinera(r, cambios, quien){
   const c = r._cierre, ahora = new Date().toISOString(), admin = registradoPorUsuario() || null;
   const { data: tomado, error: e1 } = await sb.from('sitting_cierres').update({ revisado_en: ahora, revisado_por: admin })
     .eq('sitting_id', r.id).is('revisado_en', null).select('sitting_id');
-  if(e1){ toast('No se pudo guardar la revisión: ' + (e1.message || 'probá de nuevo.'), 'bad'); return false; }
+  if(e1){ toast('No se pudo guardar la revisión: ' + motivoError(e1), 'bad'); return false; }
   if(!tomado || !tomado.length){
     toast('Otra admin ya revisó este cierre.', 'bad');
     await cargarConfirmadosAutomaticos();
@@ -794,7 +794,7 @@ async function revisarCierreNinera(r, cambios, quien){
     .eq('id', r.id).eq('cobrado', false).eq('pagado', false).select('id');
   if(e2 || !act || !act.length){
     await sb.from('sitting_cierres').update({ revisado_en: null, revisado_por: null }).eq('sitting_id', r.id);
-    toast(e2 ? 'No se pudo guardar el registro: ' + (e2.message || 'probá de nuevo.')
+    toast(e2 ? 'No se pudo guardar el registro: ' + motivoError(e2)
       : 'No se guardó: mientras tanto alguien lo marcó como cobrado o pagado. Corregilo desde Sittings & traslados.', 'bad');
     return false;
   }
@@ -1469,7 +1469,7 @@ async function activarPushNotificaciones(){
     if(error) throw error;
     toast('Notificaciones push activadas en este dispositivo.');
   }catch(e){
-    toast('No se pudo activar el push: '+(e.message||e), 'bad');
+    toast('No se pudo activar el push: '+motivoError(e), 'bad');
   }
   // Una vez activado ya no tiene sentido mostrar la tarjeta "Este dispositivo" (era solo para
   // llegar a este punto) — se vuelve a pintar toda la pantalla para que desaparezca sola.

@@ -287,7 +287,7 @@ test.describe('ficha de la familia: "+ Agregar"', () => {
     await page.fill('#pnf-nota', 'fuera de Montevideo');
     e.fallar = ({ tabla }) => tabla === 'precios_ninera_familia' ? { status: 500, message: 'falla simulada' } : undefined;
     await guardar(page);
-    await expect(page.locator('#pnf-warn')).toContainText('falla simulada');
+    await expect(page.locator('#pnf-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(modal(page)).toBeVisible();
     await expect(page.locator('#pnf-ninera')).toHaveValue('Carla Ejemplo');
     await expect(page.locator('#pnf-pago')).toHaveValue('330');

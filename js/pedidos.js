@@ -669,7 +669,7 @@ function pintarDudasPedido(error){
       ${pendientes.map(d=>`<div class="pedido-duda"><span>${escaparHtml('A confirmar: '+d.texto)}</span>
         <button type="button" class="smallbtn" onclick="conGuardado(this, ()=>guardarDudaConfirmada(${argJs(d.pid)}, ${d.i}))">Ya lo confirmé</button></div>`).join('')}
       <div style="margin-top:8px;"><button type="button" class="smallbtn" onclick="conGuardado(this, ()=>guardarDudasMandarIgual())">Mandar igual</button></div>
-      ${error ? `<div style="margin-top:6px;">${escaparHtml('No se guardó: '+(error.message||error))}</div>` : ''}
+      ${error ? `<div style="margin-top:6px;">${escaparHtml('No se guardó: '+motivoError(error))}</div>` : ''}
     </div>` : '';
   actualizarPiePedido();
 }
@@ -1002,10 +1002,12 @@ async function textoErrorPedidoWhatsApp(error){
   if(error?.name==='FunctionsHttpError' && error.context){
     let mensaje = '';
     try { mensaje = (await error.context.json())?.error || ''; } catch(_) { /* sin JSON: el texto genérico */ }
-    return mensaje ? String(mensaje) : `El asistente no respondió (error ${error.context.status}): probá de nuevo.`;
+    // 503: falta una clave o no es válida. Es para Diego, a ellas no les dice nada.
+    if(error.context.status===503) return 'El asistente no está disponible en este momento: avisale a Diego.';
+    return mensaje ? String(mensaje).replace(/ \(\d+\)$/, '. Probá de nuevo.') : `El asistente no respondió, probá de nuevo.`;
   }
   if(error?.name==='FunctionsFetchError') return 'No se pudo conectar con el asistente: revisá internet y probá de nuevo.';
-  return `No se pudo armar el pedido: ${error?.message || error}`;
+  return `No se pudo armar el pedido: ${motivoError(error)}`;
 }
 
 async function armarPedidoWhatsApp(){
@@ -1232,7 +1234,7 @@ function pintarChicosTicket(){
   const delMensaje = partes.length ? `<div class="helper" style="margin:4px 0 0;">${escaparHtml('En el mensaje: '+partes.join(', '))}</div>` : '';
   if(!st.confirmada){ box.innerHTML = `<div class="helper" style="margin:0;">Confirmá la familia para ver sus chicos.</div>${delMensaje}`; return; }
   if(st.hijosError){
-    box.innerHTML = `<div class="warnbox" style="margin-top:0;">${escaparHtml('No se pudieron leer los chicos de la familia: '+(st.hijosError.message || st.hijosError))}
+    box.innerHTML = `<div class="warnbox" style="margin-top:0;">${escaparHtml('No se pudieron leer los chicos de la familia: '+motivoError(st.hijosError))}
       <div style="margin-top:8px;"><button type="button" class="smallbtn" onclick="leerFichaFamiliaTicket(${argJs(st.familia.id)})">Reintentar</button></div></div>`;
     return;
   }
@@ -1322,7 +1324,7 @@ function pintarDudasTicket(error){
         <button type="button" class="smallbtn" onclick="conGuardado(this, ()=>guardarDudaTicket(${i}))">Ya lo confirmé</button></div>`).join('')}
       <div style="margin:2px 0 0;">Preguntale a la madre antes de mandar.</div>
       <div style="margin-top:8px;"><button type="button" class="smallbtn" onclick="conGuardado(this, ()=>guardarDudasTicket([]))">Mandar igual</button></div>
-      ${error ? `<div style="margin-top:6px;">${escaparHtml('No se guardó: '+(error.message || error))}</div>` : ''}
+      ${error ? `<div style="margin-top:6px;">${escaparHtml('No se guardó: '+motivoError(error))}</div>` : ''}
     </div>` : '';
 }
 async function guardarDudasTicket(lista){
@@ -1469,7 +1471,7 @@ async function crearSolicitudDesdeTicket({ mandar }){
   if(sinRuta) toast('Falta actualizar la base: la solicitud se guardó sin el origen, el destino ni los km (quedan en el mensaje). Avisale a Diego.', 'bad');
   if(sinColumnas) toast(`Falta actualizar la base: la solicitud se guardó sin ${[nineraId && 'la niñera que pidió la madre', notas && 'las notas para la niñera', h.aprox && 'la marca de horario aproximado'].filter(Boolean).join(' ni ')} (quedan en el mensaje). Avisale a Diego.`, 'bad');
   if(e3){
-    toast(`La solicitud quedó en la Agenda, pero no se pudo vincular con el mensaje de WhatsApp (${e3.message || e3}): revisá las dudas con la madre antes de mandarlo.`, 'bad');
+    toast(`La solicitud quedó en la Agenda, pero no se pudo vincular con el mensaje de WhatsApp (${motivoError(e3)}): revisá las dudas con la madre antes de mandarlo.`, 'bad');
     return;
   }
   if(mandar && agendaSolicitudes.some(x=>x.id===creada.id)) await abrirElegirNineras(creada.id);
@@ -1527,7 +1529,7 @@ async function verPedidoRepetido(id, fecha){
   const { error } = await sb.from('pedidos_whatsapp').update({ estado: 'descartado' }).eq('id', st.pedido.id).eq('estado', 'borrador').select('id');
   if(pedidoTicket !== st) return;
   await abrirSolicitudDesdeTicket(id, fecha);
-  if(error) toast(`No se pudo descartar el mensaje pegado (${error.message || error}): quedó como borrador.`, 'bad');
+  if(error) toast(`No se pudo descartar el mensaje pegado (${motivoError(error)}): quedó como borrador.`, 'bad');
 }
 // "Crear igual": vale para esa familia, ese día y esa hora; si la admin cambia alguno, se vuelve a mirar.
 function crearIgualTicket(mandar){
@@ -1811,7 +1813,7 @@ async function guardarPlantillaPedido(){
   if(!st || !st.modelo) return;
   const warn = document.getElementById('mensaje-madre-warn');
   const { error } = await sb.from('app_config').upsert({ id: 'plantilla_'+st.clave, valor: { texto: st.modelo }, actualizado_at: new Date().toISOString() }, { onConflict: 'id' });
-  if(error){ if(warn) warn.innerHTML = `<div class="warnbox">${escaparHtml('No se pudo guardar la plantilla: '+(error.message || 'error de conexión'))}</div>`; return; }
+  if(error){ if(warn) warn.innerHTML = `<div class="warnbox">${escaparHtml('No se pudo guardar la plantilla: '+motivoError(error))}</div>`; return; }
   st.plantilla = st.modelo;
   ocultarModeloPlantilla();
   toast('Plantilla guardada. La próxima vez el mensaje sale así.');
