@@ -649,6 +649,10 @@ reporte.
   `envio.ts`, sin red, con tests de Deno. Se publica con el OK de Diego después de la mudanza, junto con la
   migración `avisos_chat` o enseguida después (sin la tabla falla; sin la función los avisos quedan
   pendientes).
+- `respaldo-archivos` (27/12/2026): le da al respaldo diario (repo privado de backups) links de 10 minutos para
+  bajar los archivos de los buckets privados, así ese repo no guarda ninguna clave que pueda borrar Storage. Pide
+  `x-respaldo-secret` (app_secrets 'respaldo_secret'). Un bucket nuevo entra solo en el respaldo. La lógica en
+  `firmar.ts`, con tests de Deno.
 
 ## Convenciones
 - UI y comentarios en español rioplatense (voseo). Los comentarios explican el porqué y
