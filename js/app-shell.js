@@ -1155,6 +1155,7 @@ async function cargarNotificaciones(){
     // Sin la migración de la etapa 3 no se vuelve a pedir (sería un 404 en cada cambio).
     chatTablasSinMigrar ? { data: null, error: null }
       : sb.from('avisos').select('id,tipo,titulo,cuerpo,url,datos,creado_en').not('para_admin', 'is', null)
+        .neq('tipo', 'errores') // son para la cuenta de desarrollo, le llegan por push
         .gte('creado_en', new Date(Date.now() - 3*86400000).toISOString()).order('creado_en', { ascending:false }).limit(50),
   ]);
   // Los avisos de la cola para las admins van primero: son de personas (el chat) y no esperan.

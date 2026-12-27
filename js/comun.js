@@ -17,6 +17,67 @@ const SUPABASE_URL = 'https://wvewzamdohrpfhpccvcz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_NX4E4FfAkwFQSFo4Rgl0Jg_IcebuaaI';
 
 /* ============================================================
+   Registro de errores (27/12/2026). Hasta acá, si a una usuaria le fallaba algo no quedaba en ningún
+   lado: un fijo que la base rechazó tres veces se supo días después, mirando los registros de Supabase.
+   Ahora cada error distinto se anota en la base (registrar_error, tabla errores_app) y le llega un aviso
+   a la cuenta de desarrollo. Es una red de seguridad: si anotar falla, la app sigue como siempre.
+   - Cada puerta crea su cliente con global.fetch = fetchConRegistro y llama a iniciarRegistroErrores().
+   - Los datos personales los tacha la base, en un solo lugar (limpiar_error).
+   ============================================================ */
+let _registro = null;               // { cliente, puerta, pantalla }
+const _erroresAnotados = new Set(); // uno por error distinto y por carga: un loop no llena la base
+const MAX_ERRORES_POR_CARGA = 20;
+const RPC_REGISTRAR_ERROR = 'registrar_error';
+function iniciarRegistroErrores(cliente, puerta, pantalla){
+  if(!cliente) return;
+  _registro = { cliente, puerta, pantalla };
+  window.addEventListener('error', ev => {
+    // Sin archivo es de una extensión o de otro sitio ("Script error."): no dice nada.
+    if(!ev.filename || /ResizeObserver/.test(ev.message)) return;
+    registrarError('pantalla', `${ev.filename.replace(location.origin, '').split('?')[0]}:${ev.lineno}`, null, ev.message);
+  });
+  window.addEventListener('unhandledrejection', ev => {
+    const r = ev.reason, msg = String((r && r.message) || r || '');
+    if(esErrorDeConexion(msg)) return;
+    const linea = /\/(?:js|ninera)\/[\w./-]+:\d+/.exec((r && r.stack) || '');
+    registrarError('pantalla', linea ? linea[0] : 'promesa', (r && r.code) || null, msg);
+  });
+}
+function esErrorDeConexion(msg){ return !navigator.onLine || /fetch|network|load failed|conexi|timeout|abort/i.test(msg); }
+async function registrarError(tipo, donde, codigo, mensaje){
+  if(!_registro || !mensaje) return;
+  const clave = [tipo, donde, codigo, mensaje].join('|');
+  if(_erroresAnotados.has(clave) || _erroresAnotados.size >= MAX_ERRORES_POR_CARGA) return;
+  _erroresAnotados.add(clave);
+  try{
+    const { data } = await _registro.cliente.auth.getSession();
+    if(!data?.session) return; // la base solo acepta a admins y niñeras
+    await _registro.cliente.rpc(RPC_REGISTRAR_ERROR, {
+      p_puerta: _registro.puerta, p_tipo: tipo, p_donde: donde, p_codigo: codigo == null ? null : String(codigo),
+      p_mensaje: String(mensaje).slice(0, 1000), p_pantalla: String(_registro.pantalla() || '').slice(0, 100), p_dispositivo: navigator.userAgent.slice(0, 300),
+    });
+  }catch(e){ /* red de seguridad: nunca molesta */ }
+}
+// El fetch de supabase-js: responde lo mismo y, si la base o Storage rechazaron el pedido, lo anota.
+// No cuentan: el ingreso (una contraseña mal escrita), la sesión vencida ni las reglas que la propia
+// base explica (P0001: "ya lo tomó otra"), que la pantalla muestra con su texto.
+async function fetchConRegistro(url, opciones){
+  const r = await fetch(url, opciones);
+  try{
+    const ruta = new URL(typeof url === 'string' ? url : url.url || String(url)).pathname;
+    if(r.status >= 400 && r.status !== 401 && !ruta.startsWith('/auth/') && !ruta.endsWith('/' + RPC_REGISTRAR_ERROR)){
+      const copia = r.clone();
+      copia.json().catch(() => ({})).then(c => {
+        if(c && c.code === 'P0001') return;
+        const metodo = (opciones && opciones.method) || 'GET';
+        registrarError('base', `${metodo} ${ruta.replace(/^\/(rest|storage|functions)\/v1\//, '')}`, (c && c.code) || r.status, (c && (c.message || c.error)) || 'Respuesta ' + r.status);
+      });
+    }
+  }catch(e){ /* anotar nunca cambia la respuesta */ }
+  return r;
+}
+
+/* ============================================================
    Escape de datos (05/10/2026, paso 4). Nombres, notas y URLs llegan de la base, y las
    candidatas, desde un formulario público: un apóstrofo (D'Alessandro) rompía los
    onclick y un "<img onerror=...>" se ejecutaba. Todo dato que va a innerHTML o a un
