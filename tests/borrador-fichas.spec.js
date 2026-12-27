@@ -144,3 +144,64 @@ test('ficha de la familia: recuperar trae los hijos y las cuentas (390 px)', asy
   await expect(page.locator('.hijofamilia-row')).toHaveCount(2);
   verificarLimpio(e);
 });
+
+test('abrir otro modal encima apenas se escribió no vacía el borrador', async ({ page }) => {
+  const e = await abrirCarla(page);
+  // Sin esperar los 400 ms del borrador: el otro modal reemplaza la ficha enseguida.
+  await page.evaluate(() => {
+    const notas = document.getElementById('ed-notas');
+    notas.value = 'Nota a medio escribir';
+    notas.dispatchEvent(new Event('input', { bubbles: true }));
+    abrirModalGruposZona('ed');
+  });
+  await page.waitForFunction(() => new Promise(r => setTimeout(() => r(true), 600)));
+  await page.evaluate(id => editarNinera(id), ID.nCarla);
+  await recuperar(page);
+  await expect(page.locator('#ed-notas')).toHaveValue('Nota a medio escribir');
+  expect(await page.evaluate(() => leerCuentasBancarias('ed'))).toEqual(['BROU 0001111111', 'Itaú 0002222222']);
+  await expect(page.locator('#ed-extra-fields [data-campo]')).toHaveCount(await page.evaluate(() => FICHA_CAMPOS.filter(f => !['nombre', 'apellido', 'telefono', 'zona', 'fecha_nacimiento'].includes(f.key) && ninEditCandidataCache[f.key]).length));
+  await expect(page.locator('[data-campo="idiomas"]')).toHaveValue('Inglés');
+  verificarLimpio(e);
+});
+
+test('familia: una nota recuperada no pisa el hijo que cargó la otra admin; si las dos cambiaron los hijos, pregunta', async ({ page }) => {
+  const e = await abrir(page, 'familias', 'editarFamilia', ID.fUno);
+  await page.fill('#ed-fam-notas', 'Nota a medio escribir');
+  await page.reload();
+  await esperarQuieta(page);
+  await irAModulo(page, 'familias');
+  const conHijoNuevo = nombre => page.evaluate(([id, n]) => {
+    const f = familiasItems.find(x => x.id === id);
+    f.hijos = [...f.hijos, { nombre: n, fecha_nacimiento: '2022-02-02', colegio: null }];
+    editarFamilia(id);
+  }, [ID.fUno, nombre]);
+  await conHijoNuevo('Hijo Tres');
+  await recuperar(page);
+  await expect(page.locator('#ed-fam-notas')).toHaveValue('Nota a medio escribir');
+  await expect(page.locator('.hijofamilia-row')).toHaveCount(3);
+  await page.locator('.hf-colegio').first().evaluate(el => { el.value = 'Colegio Ficticio'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+  await conHijoNuevo('Hija Cuatro');
+  await recuperar(page);
+  await expect(page.locator('.confirmmsg', { hasText: 'Hijos (ahora: Lola Ficticia' })).toContainText('Hija Cuatro');
+  await page.locator('#confirm-no').click();
+  await expect(page.locator('.hijofamilia-row')).toHaveCount(4);
+  verificarLimpio(e);
+});
+
+test('"No va" sobre una temporada sin cargar también se recupera', async ({ page }) => {
+  const datosAna = async () => { await page.evaluate(id => { ninTempOmitidas.add(id); editarNinera(id); }, ID.nAna); await expect(page.locator('#ed-notas')).toBeVisible(); };
+  const e = await abrirApp(page, { datos: datos() });
+  page.on('dialog', d => d.accept());
+  await irAModulo(page, 'ninieras');
+  await datosAna();
+  await page.locator('#editmodal').getByRole('button', { name: 'No va' }).click();
+  await page.reload();
+  await esperarQuieta(page);
+  await irAModulo(page, 'ninieras');
+  await datosAna();
+  await recuperar(page);
+  await guardar(page);
+  await expect(toasts(page).filter({ hasText: 'Cambios guardados.' })).toBeVisible();
+  expect(e.db.ninieras.find(n => n.id === ID.nAna)).toMatchObject({ temporada: { [ID.zPunta]: [] }, temporada_fuente: 'sistema' });
+  verificarLimpio(e);
+});

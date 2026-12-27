@@ -1169,14 +1169,15 @@ const PROPIOS_FICHA_NINERA = {
     const extra = key => document.querySelector(`#ed-extra-fields [data-campo="${key}"]`);
     return {
       foto: ninFotoUrlPendiente,
-      temporada: hayEditorTemporada('ed-temp') ? leerEditorTemporada('ed-temp') : null,
+      // `tocada` aparte: "No va" sobre una temporada sin cargar no cambia ninguna quincena, y es una respuesta.
+      temporada: { tocada: document.querySelector('[data-temp-guardar="ed-temp"]')?.dataset.tocado==='1', quincenas: leerEditorTemporada('ed-temp') },
       ...Object.fromEntries(FICHA_CAMPOS.map(f=>['extra:'+f.key, extra(f.key)?.value ?? null])), // null: no está agregada
     };
   },
   poner(valores){
     Object.entries(valores).forEach(([id, valor])=>{
       if(id==='foto') ponerFotoNinera(valor);
-      else if(id==='temporada') ponerEditorTemporada('ed-temp', valor);
+      else if(id==='temporada') ponerEditorTemporada('ed-temp', valor.quincenas);
       else {
         const key = id.slice('extra:'.length);
         if(valor!==null) agregarCampoExtraNinera(key);
@@ -1188,7 +1189,7 @@ const PROPIOS_FICHA_NINERA = {
   },
   nombrar(id, valor){
     if(id==='foto') return ['Foto', valor ? 'otra foto' : 'sin foto'];
-    if(id==='temporada') return ['Temporada de verano', textoQuincenas([...new Set(Object.values(valor||{}).flat())].sort((a,b)=>a-b))];
+    if(id==='temporada') return ['Temporada de verano', textoQuincenas([...new Set(Object.values(valor.quincenas).flat())].sort((a,b)=>a-b))];
     return [FICHA_CAMPOS.find(f=>'extra:'+f.key===id)?.label || 'un dato', valor];
   },
 };

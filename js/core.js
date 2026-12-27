@@ -1708,6 +1708,7 @@ function crearOverlayModal(){
 // Al abrir un modal encima de otro: si el de antes se estaba guardando, su borrador se borra; si
 // no, queda (se ofrece la próxima vez que se abra ese formulario).
 function soltarModalAnterior(overlay){
+  guardarBorradoresPendientes(); // lo último escrito, antes de que el formulario desaparezca
   const clave = overlay.dataset.borrador;
   if(clave && guardandoActivo > 0) borrarBorrador(clave);
   delete overlay.dataset.borrador;
@@ -2165,7 +2166,8 @@ function protegerModal(clave, { conAlAbrir=false, propios=null }={}){
     const aviso = document.getElementById('modal-borrador-aviso');
     if(aviso && aviso.dataset.clave===clave) aviso.dataset.clave = apartarBorrador(clave) || clave;
     marcarConCambios('modal');
-    programarBorrador(clave, ()=>({ ...leerTodo(), alAbrir }));
+    // Si otro modal ya reemplazó a este, no hay nada que leer: guardaría la ficha vacía encima del borrador.
+    programarBorrador(clave, ()=>box.isConnected ? { ...leerTodo(), alAbrir } : null);
   };
   box.addEventListener('input', alCambiar);
   box.addEventListener('change', alCambiar);
@@ -2187,8 +2189,10 @@ function borradorSinPisar(b, ahora){
 }
 function textoChoqueBorrador(box, choques, propios){
   const lista = choques.map(({ grupo, id, actual })=>{
-    if(grupo==='propios' || grupo==='cuentas'){
-      const [nombre, texto] = grupo==='cuentas' ? ['Cuenta bancaria', actual.join(', ')] : propios.nombrar(id, actual);
+    if(grupo!=='campos' && grupo!=='zonas'){
+      const [nombre, texto] = grupo==='cuentas' ? ['Cuenta bancaria', actual.join(', ')]
+        : grupo==='hijos' ? ['Hijos', resumenHijosFamilia(actual)]
+        : propios.nombrar(id, actual);
       return `${nombre} (ahora: ${texto || 'vacío'})`;
     }
     const campo = grupo==='zonas' ? box.querySelector(`#${CSS.escape(id)}-zonas-field`) : box.querySelector('#'+CSS.escape(id))?.closest('.field');

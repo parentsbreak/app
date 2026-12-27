@@ -512,7 +512,7 @@ function editarFamilia(id){
       <button class="btn ghost" onclick="cerrarModal()">Cancelar</button>
       <button class="btn primary" onclick="conGuardado(this, ()=>guardarEdicionFamilia(${argJs(id)}))">Guardar</button>
     </div>`);
-  protegerModal('familia:'+id); // borrador y aviso antes de cerrar con cambios (21/10/2026)
+  protegerModal('familia:'+id, { conAlAbrir: true }); // borrador y aviso antes de cerrar con cambios (21/10/2026)
 }
 async function guardarEdicionFamilia(id){
   const cambios = {
