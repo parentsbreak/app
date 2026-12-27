@@ -34,6 +34,14 @@ function findFamilia(nombre){ const n = normaliza(nombre); return sitFamilias.fi
 // La niñera del registro que se está editando, si ya no está activa: sitNinieras trae solo las activas, y
 // sin esto cualquier edición (una nota) guardaba el registro sin su ninera_id (27/12/2026).
 let sitNineraDeBaja = null;
+// El registro que se edita, si salió de un pedido que todavía no pasó: cambiar la niñera va por "Cambiar de niñera"
+// (27/12/2026). Desde acá, la fila de la anterior en el pedido seguía confirmada y en su app le quedaba "¡Quedaste
+// seleccionada!".
+let sitDePedido = null;
+function cambiaNineraDelPedidoSit(nineraNombre){
+  if(!sitDePedido || sitEditId!==sitDePedido.id || document.getElementById('sit-cancelado')?.checked) return false;
+  return sitNineraSel && sitDePedido.ninera_id ? sitNineraSel.id!==sitDePedido.ninera_id : normaliza(nineraNombre)!==normaliza(sitDePedido.ninera_nombre||'');
+}
 function findNinera(nombre){
   const n = normaliza(nombre);
   if(sitNineraDeBaja && normaliza(sitNineraDeBaja.nombre)===n) return sitNineraDeBaja;
@@ -736,6 +744,7 @@ async function abrirModalSitForm(id=null){
     r = data;
   }
   sitEditId = id;
+  sitDePedido = r?.solicitud_id && !r.cancelado && !r.pagado && r.fecha >= todayISO() ? r : null;
   sitPrecioMotivo = r?.precio_motivo || '';
   sitTeniaVariantes = !!r?.precio_variantes;
   sitEsRegistroConocido = !!r || !!sitPrefill; // nuevo en blanco -> no corresponde "no hubo servicio"
@@ -1835,6 +1844,13 @@ async function guardarSitting(){
   const nineraNombre = document.getElementById('sit-ninera').value.trim();
   const fecha = document.getElementById('sit-fecha').value;
   if(!familiaNombre || !nineraNombre || !fecha){ toast('Faltan familia, niñera o fecha.', 'bad'); return; }
+  if(cambiaNineraDelPedidoSit(nineraNombre)){
+    const regId = sitEditId;
+    if(!(await confirmarAccion('Este registro salió de un pedido. Para que vaya otra niñera usá "Cambiar de niñera": así les llega el aviso a las dos. Lo demás que cambiaste acá no se guarda.', 'Cambiar de niñera'))) return;
+    if(!agendaNinierasBase.length) await cargarAgendaBase(); // la lista de niñeras es de la Agenda, que puede no haberse abierto
+    await abrirCambiarNinera(regId);
+    return;
+  }
   if(!sitEditId){
     if(!sitFamiliaSel && !(await confirmarNombreNuevo(familiaNombre, sitFamilias, 'familia'))) return;
     if(!sitNineraSel && !(await confirmarNombreNuevo(nineraNombre, sitNinieras, 'niñera'))) return;
