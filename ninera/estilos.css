@@ -467,8 +467,9 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .hoja-opciones .btn.ancho{border-radius:14px;color:var(--ink);}
 .hoja-olvidos{margin-top:18px;}
 .hoja .error-form{margin:12px 0 0;}
+.hoja .confirmbox{max-height:100%;overflow-y:auto;}
 @media (max-width:540px){
   .confirmoverlay.hoja{align-items:flex-end;padding:calc(16px + var(--sa-top)) 0 0;}
-  .hoja .confirmbox{max-width:none;max-height:100%;overflow-y:auto;border-radius:22px 22px 0 0;padding-bottom:calc(20px + var(--sa-bottom));transform:translateY(100%);}
+  .hoja .confirmbox{max-width:none;border-radius:22px 22px 0 0;padding-bottom:calc(20px + var(--sa-bottom));transform:translateY(100%);}
 }
 @media (prefers-reduced-motion: reduce){ .hoja .confirmbox{transition:none;} }

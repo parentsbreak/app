@@ -111,7 +111,10 @@ function refrescarTarjetasDia(){
   if(!cont || htmlTarjetasDia === null || cont.querySelector('[data-guardando]')) return;
   if(htmlDeTarjetasDia() === htmlTarjetasDia) return;
   const errores = [...cont.querySelectorAll('.dia-error')].filter(x => x.textContent).map(x => [x.id, x.textContent]);
+  const abiertos = [...cont.querySelectorAll('.como-llegar:not([hidden])')].map(x => x.id);
   pintarTarjetasDia();
+  avisarCambioBajoElDedo();
+  abiertos.forEach(id => { const el = document.getElementById(id); if(el) el.hidden = false; });
   errores.forEach(([id, texto]) => { const el = document.getElementById(id); if(el) el.textContent = texto; });
 }
 setInterval(refrescarTarjetasDia, 30000);
@@ -180,11 +183,13 @@ function htmlRecorridoDia(pasos){
 function htmlDondeDia(s){
   const negrita = t => `<b>${escaparHtml(t)}</b>`;
   const traslado = s.tipo === 'traslado';
-  const que = `${traslado ? 'Traslado' : 'Sitting'}${s.fecha < todayISO() ? ' de ayer' : ''}`;
+  const que = traslado ? 'Traslado' : 'Sitting';
+  // La inicial no queda sola en otro renglón.
+  const familia = s.madre ? textoFamiliaNinera(s.madre).replace(/ (?=\S+$)/, '\u00a0') : '';
   const donde = !s.zona ? '' : !traslado ? ` en ${negrita(s.zona)}`
     : s.destino_zona ? ` de ${negrita(s.zona)} a ${negrita(s.destino_zona)}` : ` desde ${negrita(s.zona)}`;
   const chicos = sittingsNineraCargados.find(x => x.id === s.id)?.chicos;
-  return `${que}${donde}${chicos ? `, con ${escaparHtml(chicos)}` : ''}.${s.madre ? ` ${escaparHtml(textoFamiliaNinera(s.madre))}.` : ''}`.replace(/\.\.$/, '.');
+  return `${que}${donde}${chicos ? `, con ${escaparHtml(chicos)}` : ''}.${familia ? ` ${escaparHtml(familia)}.` : ''}`.replace(/\.\.$/, '.');
 }
 
 function htmlTarjetaDia(s, ahora = Date.now()){
@@ -192,6 +197,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const { principal, problemas, olvidos, pasos } = pasosDiaNinera(s, ahora);
   const cuando = !s.hora_inicio ? 'Sin horario' : traslado ? `A las ${horaCortaNinera(s.hora_inicio)}`
     : s.hora_fin ? `${horaCortaNinera(s.hora_inicio)} a ${horaCortaNinera(s.hora_fin)}` : `Desde las ${horaCortaNinera(s.hora_inicio)}`;
+  const ayer = s.fecha < todayISO();
   // Lo que ya avisó, mientras no haya llegado.
   const llego = ['entre', 'busque', 'deje'].some(t => eventoDiaNinera(s, t));
   const tarde = eventoDiaNinera(s, 'tarde');
@@ -204,7 +210,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const atajos = traslado ? '' : htmlBotonFichaDia(s) + htmlBotonParaSittingDia(s);
   return `<section class="dia-hoy" data-sitting="${escaparHtml(s.id)}">
     <div class="dia-caja">
-      <h2 class="dia-cuando">${escaparHtml(cuando)}</h2>
+      <h2 class="dia-cuando">${escaparHtml(ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando)}</h2>
       <p class="dia-donde">${s.hora_fin && s.termina_dia_siguiente && !traslado ? 'Termina al día siguiente. ' : ''}${htmlDondeDia(s)}</p>
       ${htmlRecorridoDia(pasos)}
       ${avisado.map(l => `<p class="dia-estado">${escaparHtml(l)} Le avisamos al equipo.</p>`).join('')}
@@ -272,19 +278,24 @@ function queDiaNinera(s){ return s && s.tipo === 'traslado' ? 'traslado' : 'sitt
 // hoja, que queda abierta para reintentar. "Ya los dejé" (traslados) abre el cierre enseguida: un paso menos.
 async function marcarEventoDia(id, tipo, minutos){
   const hoja = document.getElementById('dia-error-hoja');
-  const aviso = hoja || document.getElementById(`dia-error-${id}`);
   try{
     const { error } = await sbn.rpc('ninera_marcar_evento', tipo === 'tarde'
       ? { p_sitting_id: id, p_tipo: tipo, p_minutos: minutos } : { p_sitting_id: id, p_tipo: tipo });
     if(error) throw error;
   }catch(err){
     console.error('[el día] al marcar', err);
-    if(aviso) aviso.textContent = mensajeErrorDia(err, queDiaNinera(diaNinera.find(x => x.id === id)));
+    // Se busca recién ahora: pudo cerrar la hoja mientras guardaba, o la tarjeta se volvió a pintar, y tiene que
+    // enterarse igual de que el equipo no está avisado.
+    const texto = mensajeErrorDia(err, queDiaNinera(diaNinera.find(x => x.id === id)));
+    const aviso = hoja && hoja.isConnected ? hoja : document.getElementById(`dia-error-${id}`);
+    if(aviso) aviso.textContent = texto; else toast(texto, 'bad');
     return;
   }
+  avisarCambioBajoElDedo();
   if(hoja && hoja.isConnected) cerrarModalNinera();
   if(tipo === 'deje') return pantallaCierreSitting(id);
   await cargarTarjetaDia();
+  avisarCambioBajoElDedo();
 }
 
 /* ---- El cierre (#sitting/<id>/cierre) ---- */

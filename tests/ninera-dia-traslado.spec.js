@@ -43,9 +43,13 @@ const rpcs = (e, nombre) => e.escrituras.filter(w => w.tabla === `rpc/${nombre}`
 const avisosAdmin = e => (e.db.avisos || []).filter(a => a.para_admin && a.clave.startsWith('admin:sitting:')).map(a => [a.titulo, a.cuerpo]);
 // "Algo pasó" abre la hoja con los problemas y lo que se olvidó de marcar.
 const hoja = page => page.locator('#modal-ninera');
+// La pausa del doble toque en el mismo punto (base.js): quien mira la pantalla antes de volver a tocar ya la dejó pasar.
+const pasoLaPausa = page => page.waitForFunction(() => !cambioBajoElDedo);
 async function algoPaso(page, opcion) {
+  await pasoLaPausa(page);
   await tarjeta(page).getByRole('button', { name: 'Algo pasó' }).click();
   await expect(hoja(page).locator('h2')).toHaveText('Algo pasó');
+  if (opcion) await pasoLaPausa(page);
   if (opcion) await hoja(page).getByRole('button', { name: opcion }).click();
 }
 const opcionesHoja = page => hoja(page).locator('.hoja-opciones button');
@@ -54,6 +58,7 @@ const cerrarHoja = page => hoja(page).getByRole('button', { name: 'Cerrar' }).cl
 const recorrido = page => tarjeta(page).locator('.recorrido .paso').evaluateAll(ps => ps.map(p =>
   [...p.children].map(x => x.textContent).join(' ') + (p.getAttribute('aria-current') === 'step' ? ' (ahora)' : '')));
 async function abrirCierre(page) {
+  await pasoLaPausa(page);
   // Sin "Ya los busqué", está en "Algo pasó".
   if (await botones(page).filter({ hasText: 'Ya los dejé' }).count()) await botones(page).click();
   else await algoPaso(page, 'Ya los dejé');
@@ -146,7 +151,9 @@ test.describe('la tarjeta del traslado', () => {
 
   test('el de ayer sin cerrar: "Traslado de ayer" con "Ya los dejé"', async ({ page }) => {
     const e = await abrir(page, { hora: '2026-10-05T09:00' });
-    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Traslado de ayer de Punta Carretas a Centro. Familia U.');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Traslado de Punta Carretas a Centro. Familia U.');
+    await expect(tarjeta(page).locator('h2')).toHaveText('Ayer, a las 18:00');
+    await expect(botones(page)).toHaveText(['Ya los busqué']);
     await algoPaso(page);
     await expect(opcionesHoja(page)).toContainText(['Ya los dejé']);
     verificarLimpio(e);
@@ -369,6 +376,15 @@ test.describe('"Cómo llegar" en la tarjeta del traslado', () => {
     // Sin un pedido de más: las dos lecturas de siempre.
     expect([...e.lecturasRpc, ...e.escrituras].map(w => w.tabla).filter(t => /ninera_mi_dia|ninera_mis_sittings/.test(t)).sort())
       .toEqual(['rpc/ninera_mi_dia', 'rpc/ninera_mis_sittings']);
+    verificarLimpio(e);
+  });
+
+  test('abierto cuando llega la hora: la tarjeta se rearma y sigue abierto', async ({ page }) => {
+    const e = await abrir(page, { hora: '17:50' });
+    await tarjeta(page).getByRole('button', { name: 'Cómo llegar al origen' }).click();
+    await page.evaluate(() => { const d = Date.parse('2026-10-04T18:01:00-03:00'); Date.now = () => d; refrescarTarjetasDia(); });
+    await expect(botones(page)).toHaveText(['Ya los busqué']);
+    await expect(links(page).first()).toBeVisible();
     verificarLimpio(e);
   });
 

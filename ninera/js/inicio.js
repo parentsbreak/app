@@ -144,7 +144,7 @@ function textoDiaNinera(fechaISO, hoyISO){
 // "Familia de Carolina A."; si la familia está cargada como "Familia Pérez", la base manda "Familia P." y se deja así
 // (antes decía "Familia: Familia P."). madre viene de madre_nombre_inicial(): nunca el apellido completo.
 function textoFamiliaNinera(madre){
-  return /^(la )?familia\b/i.test(madre) ? madre.charAt(0).toUpperCase() + madre.slice(1) : `Familia de ${madre}`;
+  return /^(la )?(familia\b|flia\b|fam\.)/i.test(madre) ? madre.charAt(0).toUpperCase() + madre.slice(1) : `Familia de ${madre}`;
 }
 
 function horaCortaNinera(h){ return String(h).slice(0, 5); }

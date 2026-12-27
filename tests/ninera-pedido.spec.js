@@ -50,7 +50,7 @@ test.describe('pedidos por responder', () => {
     await expect(t.locator('.pedido-limite')).toHaveText('Responde antes de las 12:30');
     await expect(t.locator('.pedido-dia')).toHaveText('Martes 06/10');
     const lineas = await t.locator('.pedido-datos p').allTextContents();
-    expect(lineas).toEqual([`${HORARIO} en Pocitos`, '1 chico (4 años)', 'Precio por hora: $1.250']);
+    expect(lineas).toEqual(['20:00 a 23:00 en Pocitos (aproximada, se puede extender)', '1 chico (4 años)', 'Precio por hora: $1.250']);
     await expect(boton(page, 'Puedo')).toBeVisible();
     await expect(boton(page, 'No puedo')).toBeVisible();
     // No hay sección de "Esperando confirmación" sin pedidos aceptados.
@@ -90,7 +90,7 @@ test.describe('pedidos por responder', () => {
     await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 a 23:00 en Pocitos');
     Object.assign(e.db.solicitudes.find(s => s.id === SOL), { horario_aproximado: true });
     await page.reload();
-    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 a 23:00 (aproximada, se puede extender) en Pocitos');
+    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 a 23:00 en Pocitos (aproximada, se puede extender)');
     verificarLimpio(e);
   });
 
@@ -102,9 +102,9 @@ test.describe('pedidos por responder', () => {
     e.db.hijos_familia = e.db.hijos_familia.filter(h => h.familia_id !== ID.fPractica);
     await page.reload();
     const lineas = tarjeta(page).locator('.pedido-datos p');
-    await expect(lineas.first()).toHaveText('20:00 a 00:30 del día siguiente (aproximada, se puede extender) en Pocitos');
+    await expect(lineas.first()).toHaveText('20:00 a 00:30 del día siguiente en Pocitos (aproximada, se puede extender)');
     // La familia no tiene chicos cargados uno por uno: sin esa línea. La zona sale de la ficha.
-    expect(await lineas.allTextContents()).toEqual(['20:00 a 00:30 del día siguiente (aproximada, se puede extender) en Pocitos', 'Precio por hora: $1.250']);
+    expect(await lineas.allTextContents()).toEqual(['20:00 a 00:30 del día siguiente en Pocitos (aproximada, se puede extender)', 'Precio por hora: $1.250']);
     verificarLimpio(e);
   });
 

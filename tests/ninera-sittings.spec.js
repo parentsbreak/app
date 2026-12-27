@@ -49,6 +49,7 @@ test.describe('próximos sittings en el inicio', () => {
     await expect(hoy).toContainText('Sitting');
     await expect(hoy).toContainText('Pocitos');
     await expect(hoy).toContainText('Familia U.');
+    await expect(hoy).not.toContainText('Familia: ');
     // "Familia:", no "Madre:" (Paulina y Delfina, 06/11/2026: en algunas familias el nombre cargado es el del padre).
     await expect(hoy).not.toContainText('Madre');
     await expect(hoy).toContainText('Chicos: 2 chicos (3 y 5 años)');

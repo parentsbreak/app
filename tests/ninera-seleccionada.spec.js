@@ -61,7 +61,7 @@ test.describe('¡Quedaste seleccionada!', () => {
 
   test('con la marca de aproximado, el horario lo dice', async ({ page }) => {
     const e = await abrir(page, { datos: datos({ solicitud: { horario_aproximado: true } }) });
-    await expect(tarjeta(page).locator('p').first()).toHaveText(`18:00 a 22:00 ${MARCA} en Pocitos`);
+    await expect(tarjeta(page).locator('p').first()).toHaveText(`18:00 a 22:00 en Pocitos ${MARCA}`);
     verificarLimpio(e, { ignorar: RUIDO });
   });
 
@@ -74,6 +74,7 @@ test.describe('¡Quedaste seleccionada!', () => {
     await expect(modal(page)).toContainText(`18:00 a 22:00 ${MARCA}`);
     await expect(modal(page)).toContainText('Zona: Pocitos');
     await expect(modal(page)).toContainText('Familia U.');
+    await expect(modal(page)).not.toContainText('Familia: ');
     await expect(modal(page)).toContainText('Chicos: 2 chicos (3 y 5 años)');
     await expect(modal(page)).toContainText('Dirección: Calle Falsa 123');
     await expect(modal(page)).toContainText('Indicaciones: Hay un perro. Tocar el timbre 5.');

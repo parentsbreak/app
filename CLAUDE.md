@@ -916,7 +916,8 @@ reporte.
 - Tarjeta de hoy en la app de niñeras (27/12/2026, rediseño PR 2): qué se ofrece lo decide `pasosDiaNinera(s, ahora)` (dia.js, pura): el
   recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede
   marcar, así nadie queda trabada por saltearse uno). Un botón nuevo del día va ahí, nunca suelto en la tarjeta. La tarjeta se rearma
-  sola con la hora (`refrescarTarjetasDia`, sin ir a la base). Las hojas desde abajo son `abrirModalNinera(html, { hoja: true })`. La
+  sola con la hora (`refrescarTarjetasDia`, sin ir a la base). Lo que cambia un botón por otro en el mismo lugar llama a
+  `avisarCambioBajoElDedo()` (base.js): un segundo toque en el mismo punto marcaba también "Ya entré", que no se deshace. Las hojas desde abajo son `abrirModalNinera(html, { hoja: true })`. La
   familia se escribe siempre con `textoFamiliaNinera(madre)` ("Familia de Carolina A.", "Familia P."), nunca "Familia: ".
 - Esqueleto de la app de niñeras (23/11/2026, rediseño PR 1, maqueta `docs/maquetas/app-ninera.html`): una sola barra
   abajo (`#barra-ninera`, base.js) fuera de `#app`, que `marcarRuta` muestra solo después de las puertas del arranque y en

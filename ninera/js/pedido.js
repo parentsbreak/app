@@ -88,11 +88,12 @@ function limitePedidoNinera(p, ahora){
 // "20:00 a 23:00 en Pocitos", con la hora en negrita; un traslado, la hora de salida y las zonas (las direcciones,
 // recién cuando la eligen).
 function htmlCuandoDondePedido(p){
-  const horario = horarioPedidoNinera(p);
+  const horario = horarioPedidoNinera({ ...p, horario_aproximado: false });
+  const aproximada = p.horario_aproximado && p.hora_inicio && p.hora_fin && p.tipo !== 'traslado' ? ` ${MARCA_APROXIMADA_NINERA}` : '';
   const hora = `<b>${escaparHtml(horario.charAt(0).toUpperCase() + horario.slice(1))}</b>`;
-  if(!p.zona) return hora;
+  if(!p.zona) return hora + aproximada;
   if(p.tipo === 'traslado') return `${hora}, ${escaparHtml(p.destino_zona ? `de ${p.zona} a ${p.destino_zona}` : `desde ${p.zona}`)}`;
-  return `${hora}${p.hora_inicio && !p.hora_fin ? ',' : ''} en ${escaparHtml(p.zona)}`;
+  return `${hora}${p.hora_inicio && !p.hora_fin ? ',' : ''} en ${escaparHtml(p.zona)}${aproximada}`;
 }
 // Lo que se le ofrece: por hora en un sitting, por viaje en un traslado (etapa 11). Nunca un total ni el cobro.
 function precioPedidoNinera(p){
