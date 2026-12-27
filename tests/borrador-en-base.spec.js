@@ -4,7 +4,7 @@
 // dispositivo y sin avisos. Datos inventados.
 const { test, expect } = require('@playwright/test');
 const { abrirApp, irAModulo, esperarQuieta, verificarLimpio } = require('./support/app');
-const { ID } = require('./support/datos');
+const { ID, datosBase } = require('./support/datos');
 
 const USUARIA = '00000000-0000-4000-8000-000000000001'; // la de la sesión de los tests
 const CLAVE = 'entrevista:' + ID.cIntake;
@@ -125,4 +125,61 @@ test('si la base falla al copiar, no avisa nada y el borrador del dispositivo si
   await aviso(page).getByRole('button', { name: 'Seguir' }).click();
   await expect(page.locator('#f-notas')).toHaveValue('Con la base caída');
   verificarLimpio(e, { ignorar: [/status of 500/] });
+});
+
+// 26/12/2026: la copia en la base se arma cuando le toca subir (hasta 5 segundos después). Si en el
+// medio se abría otra candidata, se guardaba el formulario de una con la clave de la otra.
+test.describe('cambiar de candidata mientras se escribe', () => {
+  const OTRA = '00000000-0000-4000-8000-0000000c0a02';
+  const abrirCandidata = (page, id) => page.evaluate(async x => { await agendarDesdeIntake(intakeItems.findIndex(c => c.id === x)); }, id);
+  async function dosCandidatas(page) {
+    const d = datosBase();
+    d.candidatas.push({ ...d.candidatas[0], id: OTRA, nombre: 'Paula', apellido: 'Otra', telefono: '097000002' });
+    const e = await abrirApp(page, { datos: d });
+    await irAModulo(page, 'rrhh');
+    await esperarQuieta(page);
+    await abrirCandidata(page, ID.cIntake);
+    await esperarQuieta(page);
+    return e;
+  }
+
+  test('lo último escrito sube con su candidata y la otra no recibe nada', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Notas de Lucía');
+    await expect.poll(() => subidas(e).length).toBe(1);
+    await page.locator('#f-notas').pressSequentially(' y algo más'); // esta copia queda esperando los 5 segundos
+    await abrirCandidata(page, OTRA);
+    await expect(page.locator('#f-nombre')).toHaveValue('Paula Otra');
+    await page.waitForTimeout(6000);
+    expect(subidas(e).map(w => w.cuerpo.clave)).toEqual(subidas(e).map(() => CLAVE));
+    expect(subidas(e).map(w => w.cuerpo.datos.nombre)).toEqual(subidas(e).map(() => 'Lucía Muestra'));
+    expect(subidas(e).at(-1).cuerpo.datos.campos['f-notas']).toBe('Notas de Lucía y algo más');
+    await expect(aviso(page)).toHaveCount(0);
+    // Y al volver, lo de Lucía está entero.
+    await abrirCandidata(page, ID.cIntake);
+    await aviso(page).getByRole('button', { name: 'Seguir' }).click();
+    await expect(page.locator('#f-notas')).toHaveValue('Notas de Lucía y algo más');
+    await expect(page.locator('#f-nombre')).toHaveValue('Lucía Muestra');
+    verificarLimpio(e);
+  });
+
+  test('un evento del formulario viejo mientras se dibuja el nuevo no crea un borrador de la otra', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Notas de Lucía');
+    await page.evaluate(async x => {
+      const viejo = document.getElementById('f-notas');
+      const dibujar = renderEntrevista;
+      renderEntrevista = async body => { // lo que hace el navegador al sacar el campo que tenía el foco
+        viejo.dispatchEvent(new Event('change', { bubbles: true }));
+        viejo.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+        return dibujar(body);
+      };
+      await agendarDesdeIntake(intakeItems.findIndex(c => c.id === x));
+    }, OTRA);
+    await page.waitForTimeout(1000);
+    await expect(aviso(page)).toHaveCount(0);
+    expect(subidas(e).filter(w => w.cuerpo.clave !== CLAVE)).toHaveLength(0);
+    expect(await page.evaluate(x => leerBorrador('entrevista:' + x), OTRA)).toBeNull();
+    verificarLimpio(e);
+  });
 });

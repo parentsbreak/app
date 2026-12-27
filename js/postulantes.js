@@ -142,7 +142,7 @@ async function agendarDesdeIntake(i){
   const c = intakeItems[i];
   // Lo que se estaba escribiendo de otra entrevista queda en su borrador; esta arranca limpia
   // (antes quedaban los puntajes de la anterior, escondidos, y se guardaban con esta).
-  guardarBorradoresPendientes();
+  dejarEntrevistaEnPantalla();
   entrevistaState = { ...estadoEntrevistaVacio(), tipo: c.tipo || 'Niñera', fichaOrigen: c, candidataId: c.id };
   rrhhTab = 'entrevista';
   await renderModulo(); // espera a que el form de entrevista ya esté armado (preguntas + zonas cargadas)
@@ -215,6 +215,7 @@ async function renderEntrevista(body){
   marcarSinCambios('entrevista'); // formulario recién dibujado
   if(!entrevistaPreguntasCache) await cargarEntrevistaPreguntas();
   if(!zonaGruposCache) await cargarZonaGrupos(); // para los selectores de zona de la entrevista
+  estadoDelFormulario = null; // sacar el formulario anterior dispara eventos de sus campos
   body.innerHTML = `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
@@ -282,6 +283,7 @@ async function renderEntrevista(body){
     </div>
     <div id="warnArea"></div>
   `;
+  estadoDelFormulario = entrevistaState;
   renderFichaOrigen();
   renderCompetencias();
   renderCompetenciasFinales();
@@ -328,7 +330,20 @@ async function cargarEntrevistadores(){
    por candidata ('entrevista:<id>' o 'entrevista:nueva'). Al volver a abrir la entrevista, si
    hay un borrador, se pregunta antes de ponerlo: nunca se pisa nada sin preguntar. */
 function claveBorradorEntrevista(){ return 'entrevista:' + (entrevistaState.candidataId || 'nueva'); }
+// El estado con el que se dibujó el formulario en pantalla (26/12/2026). Al abrir otra candidata el estado
+// cambia antes que el formulario, y la copia en la base se arma hasta 5 segundos después: sin mirar
+// esto, lo escrito de una quedaba guardado con la clave de la otra.
+let estadoDelFormulario = null;
+const formularioEsDelEstado = () => estadoDelFormulario === entrevistaState;
+// Antes de abrir otra entrevista: lo escrito en la que está en pantalla queda en su borrador, también en la base.
+function dejarEntrevistaEnPantalla(){
+  guardarBorradoresPendientes();
+  if(!formulariosConCambios.has('entrevista')) return;
+  const datos = armarBorradorEntrevista();
+  if(datos) programarBorradorEnBase(claveBorradorEntrevista(), ()=>datos, true);
+}
 function armarBorradorEntrevista(){
+  if(!formularioEsDelEstado()) return null;
   // Se mira el formulario en pantalla, no la pestaña: al cambiar de pestaña rrhhTab ya es la
   // nueva cuando se fuerza el último borrador, y el formulario todavía está.
   const body = document.getElementById('rrhh-body');
@@ -338,23 +353,25 @@ function armarBorradorEntrevista(){
   body.querySelectorAll('[data-notes]').forEach(el=>{ notas[el.dataset.notes] = el.value; });
   return { nombre: document.getElementById('f-nombre').value.trim(), estado: entrevistaState, psico, notas, ...leerCamposFormulario(body) };
 }
+// Para una copia que se arma más tarde: si ya se abrió otra candidata, nada.
+const armarSiSigueAbierta = clave => () => clave===claveBorradorEntrevista() ? armarBorradorEntrevista() : null;
 function escucharCambiosEntrevista(body){
   if(body.dataset.escuchaBorrador) return; // limpiarForm vuelve a dibujar en el mismo lugar
   body.dataset.escuchaBorrador = '1';
   const alCambiar = (e)=>{
-    if(rrhhTab!=='entrevista' || e.target.closest('#entrevista-borrador-aviso')) return;
+    if(rrhhTab!=='entrevista' || !formularioEsDelEstado() || e.target.closest('#entrevista-borrador-aviso')) return;
     const aviso = document.getElementById('entrevista-borrador-aviso');
     if(aviso && aviso.dataset.clave===claveBorradorEntrevista()) aviso.dataset.clave = apartarBorrador(aviso.dataset.clave) || aviso.dataset.clave;
     marcarConCambios('entrevista');
     programarBorrador(claveBorradorEntrevista(), armarBorradorEntrevista);
-    programarBorradorEnBase(claveBorradorEntrevista(), armarBorradorEntrevista); // cada 5 s como mucho
+    programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(claveBorradorEntrevista())); // cada 5 s como mucho
   };
   body.addEventListener('input', alCambiar);
   body.addEventListener('change', alCambiar);
   // Al salir de un campo con cambios, la copia en la base va enseguida.
   body.addEventListener('focusout', (e)=>{
-    if(rrhhTab!=='entrevista' || !formulariosConCambios.has('entrevista') || e.target.closest('#entrevista-borrador-aviso')) return;
-    if(e.target.matches('input, textarea, select')) programarBorradorEnBase(claveBorradorEntrevista(), armarBorradorEntrevista, true);
+    if(rrhhTab!=='entrevista' || !formularioEsDelEstado() || !formulariosConCambios.has('entrevista') || e.target.closest('#entrevista-borrador-aviso')) return;
+    if(e.target.matches('input, textarea, select')) programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(claveBorradorEntrevista()), true);
   });
   // Puntajes, "¿le explicaste los juegos?" y agregar / quitar referencias son toques, no texto.
   body.addEventListener('click', (e)=>{
@@ -675,11 +692,11 @@ async function guardarEntrevistaEnCurso(){
   toast('Entrevista guardada a medias. La seguís desde "Candidatas guardadas".');
 }
 async function seguirEntrevista(entrevistaId){
-  guardarBorradoresPendientes(); // lo que se estaba escribiendo queda en su borrador
   const { data: e, error } = await sb.from('entrevistas').select('*, candidatas(*)').eq('id', entrevistaId).single();
   if(error || !e){ toast('No se pudo abrir la entrevista: '+(error?.message||'no existe'), 'bad'); return; }
   if(document.getElementById('editmodal')) cerrarModal();
   const cd = e.candidatas || {};
+  dejarEntrevistaEnPantalla(); // lo que se estaba escribiendo queda en su borrador
   entrevistaState = { competencias: e.puntajes||{}, redflags: e.redflags||{}, refs: e.referencias||[], candidataId: e.candidata_id,
     fichaOrigen: cd, tipo: cd.tipo || 'Niñera', explicacionJuegos: e.explicacion_juegos || null, entrevistaId: e.id,
     actualizadoAt: e.actualizado_at || null };
