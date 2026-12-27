@@ -8,8 +8,9 @@ let agendaResizeListenerAttached = false;
 let agendaReemplazoNineraSel = null;
 let agendaPausas = []; // pausas de los fijos (vacaciones), solo con los fijos automáticos activados
 
-function agendaDiasVisibles(){ return 7; } // la página siempre es de una semana — lo que cambia con el ancho es CÓMO se dibuja (ver agendaEsMobile)
-function agendaEsMobile(){ return window.innerWidth <= 760; }
+function agendaDiasVisibles(){ return 7; } // la página siempre es de una semana — lo que cambia con el ancho es CÓMO se dibuja (ver agendaEnLista)
+// En lista también en la tablet vertical (26/12/2026): con el menú al costado las 7 columnas quedaban de 65 px y los montos se cortaban.
+function agendaEnLista(){ return window.innerWidth <= 1000; }
 function attachAgendaResizeListener(){
   if(agendaResizeListenerAttached) return;
   agendaResizeListenerAttached = true;
@@ -267,8 +268,8 @@ function renderAgendaGrid(){
     return { fecha, esHoy, items, numero: d.getDate(), diaLabel };
   });
 
-  if(agendaEsMobile()){
-    // Celular: lista vertical, un día abajo del otro — entran los 7 sin apretar
+  if(agendaEnLista()){
+    // Celular y tablet vertical: lista vertical, un día abajo del otro — entran los 7 sin apretar
     // columnas ni scrollear al costado, solo hace falta scrollear para abajo.
     // Cada día tiene su propio fondo en el encabezado (no solo una línea fina)
     // para que se distinga bien uno de otro, y cada sitting es una sola línea
