@@ -65,8 +65,15 @@ test.describe('estático', () => {
     expect(scriptsDeIndexNinera()).toEqual(ORDEN_SCRIPTS_NINERA);
     const html = leer('ninera/index.html');
     expect(html).toContain('<script src="../vendor/supabase-js-2.117.2.umd.js"></script>');
-    expect(html.indexOf('<script src="../vendor/supabase-js-2.117.2.umd.js"')).toBeLessThan(html.indexOf('<script src="../js/comun.js"'));
+    expect(html.indexOf('<script src="../vendor/supabase-js-2.117.2.umd.js"')).toBeLessThan(html.indexOf('<script src="../js/comun.js'));
     expect(html).not.toMatch(/type=["']module["']/);
+  });
+
+  test('cada archivo se pide con la versión de su contenido (npm run versionar)', () => {
+    const { PAGINAS, conVersiones } = require('../scripts/versionar');
+    for (const p of PAGINAS) expect(leer(p), `${p}: falta correr "npm run versionar"`).toBe(conVersiones(p));
+    expect(leer('index.html')).toMatch(/src="js\/core\.js\?v=[0-9a-f]{8}"/);
+    expect(leer('ninera/index.html')).toMatch(/href="estilos\.css\?v=[0-9a-f]{8}"/);
   });
 
   test('ninguna función o variable global está definida dos veces', () => {

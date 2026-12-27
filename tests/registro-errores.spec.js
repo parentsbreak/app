@@ -24,10 +24,13 @@ test('un error de JavaScript y una promesa sin atrapar se anotan con el archivo'
     const s = document.createElement('script'); s.src = 'js/comun.js?falla'; // vuelve a declarar constantes: error real de un archivo
     document.head.appendChild(s);
     Promise.reject(new TypeError('no es una función'));
+    const propio = new TypeError('de un archivo'); propio.stack = 'TypeError\n    at f (http://localhost/js/agenda.js?v=1a2b3c4d:77:5)';
+    Promise.reject(propio);
   });
-  await expect.poll(() => e.erroresRegistrados.map(x => x.p_mensaje).sort().join(' | ')).toMatch(/already been declared.*no es una función/);
+  await expect.poll(() => e.erroresRegistrados.map(x => x.p_mensaje).sort().join(' | ')).toMatch(/already been declared.*de un archivo.*no es una función/);
   expect(e.erroresRegistrados.every(x => x.p_tipo === 'pantalla')).toBe(true);
   expect(e.erroresRegistrados.some(x => /^\/js\/comun\.js:\d+$/.test(x.p_donde))).toBe(true);
+  await expect.poll(() => e.erroresRegistrados.map(x => x.p_donde)).toContain('/js/agenda.js:77');
 });
 
 test('no se anota lo esperado: sin conexión, lo que la pantalla ya explica, sesión vencida, topes, extensiones', async ({ page }) => {
@@ -92,7 +95,7 @@ test('no salen nombres: ni el del archivo que se sube ni el dato citado en el me
 // Recién publicada: comun.js viejo en la caché del celular (10 minutos en GitHub Pages) con el resto nuevo.
 for (const [puerta, abrir] of [['panel', abrirApp], ['app de niñeras', abrirAppNinera]]) {
   test(`${puerta}: con el comun.js anterior en caché abre igual`, async ({ page }) => {
-    await page.route('**/js/comun.js', async r => {
+    await page.route('**/js/comun.js*', async r => {
       const resp = await r.fetch();
       const viejo = (await resp.text()).replace('async function fetchConRegistro(', 'async function yaNoEsta1(').replace('function iniciarRegistroErrores(', 'function yaNoEsta2(');
       await r.fulfill({ response: resp, body: viejo });
