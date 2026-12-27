@@ -322,6 +322,8 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   nueva) scrollean y el botón principal se alcanza a 375×560 y 390×664.
 - `tests/redireccion-vieja.spec.js`: las páginas de `docs/mudanza-redireccion/` (publicadas en el repo aparte de la
   dirección vieja) pasan solas a la nueva con lo que traiga el link, y desde el ícono viejo muestran los pasos.
+- `tests/panel-celular-tablet.spec.js` (26/12/2026): el panel a 375 y 768 px: la Agenda en lista hasta 1000 px (`agendaEnLista`), nombres en
+  un renglón, campos de 16 px, sin sombra del menú cerrado, y nada que se salga del margen.
 - `tests/modo-claro.spec.js`: con el aparato en modo oscuro, Hoy, Postulantes y Finanzas se ven claros.
 - `tests/cierre-fijos.spec.js`: "Cierre de los fijos" en Hoy (Sí, terminó / Otra hora con entrada y fin que
   recalcula con la tarifa y los términos, medianoche, ya cobrado, otra admin, base que falla, traslado, 390 px).
