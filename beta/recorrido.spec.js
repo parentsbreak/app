@@ -1,7 +1,7 @@
 // El recorrido de un pedido con la base de verdad: la admin lo manda, la niñera lo recibe en su app y contesta, la admin
 // la asigna y ella ve los datos. El simulador de tests/ copia las reglas de la base a mano; acá corren las reales.
 const { test, expect } = require('@playwright/test');
-const { exigir, entrar, dia, CUENTAS, CLAVE_CUENTAS } = require('./datos');
+const { exigir, entrar, CUENTAS, CLAVE_CUENTAS } = require('./datos');
 const { ID } = require('../tests/support/datos');
 const beta = require('../.beta/beta.json');
 
@@ -56,9 +56,10 @@ test('un pedido de punta a punta: mandar, "Puedo", asignar y ver los datos', asy
   await hoy.locator(`#dash-pedidos .pedido-curso[data-solicitud="${ID.sPractica}"]`).getByRole('button', { name: /^Asignar/ }).click();
   await hoy.locator('#editmodal').getByRole('button', { name: /^Asignar/ }).click();
   await expect.poll(async () => (await leer(`solicitudes?id=eq.${ID.sPractica}&select=estado`))[0].estado).toBe('confirmada');
+  const [{ fecha }] = await leer(`solicitudes?id=eq.${ID.sPractica}&select=fecha`);
   // Tres horas: la familia paga su tarifa y la niñera, lo que se le ofreció.
   await expect.poll(() => leer(`sittings_traslados?solicitud_id=eq.${ID.sPractica}&select=fecha,ninera_id,cobro_familia,pago_ninera`))
-    .toEqual([{ fecha: dia(5), ninera_id: ID.nPractica, cobro_familia: 1140, pago_ninera: 780 }]);
+    .toEqual([{ fecha, ninera_id: ID.nPractica, cobro_familia: 1140, pago_ninera: 780 }]);
 
   await ninera.reload();
   await ninera.getByRole('button', { name: 'Ver los datos' }).click();

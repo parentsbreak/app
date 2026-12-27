@@ -107,6 +107,45 @@ begin
     hay @> lista_anon and hay <@ lista_anon);
 end $$;
 
+-- Lo mismo con las políticas (27/12/2026): cada tabla lee y escribe solo la admin, y lo que alcanza a otra cuenta está acá.
+-- Una política nueva de niñera se suma A PROPÓSITO, después de mirar que solo llegue a lo suyo.
+do $$
+declare
+  lista text[] := array[
+    -- La niñera lee lo suyo y no escribe: las escrituras van por función.
+    'public.avisos.avisos_ninera_leer SELECT (para_ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.cambios_horario.cambios_horario_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.chat_mensajes.chat_ninera_leer SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.guia_firmas.guia_firmas_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.guia_progreso.guia_progreso_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.guia_repasos.guia_repasos_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.ninera_no_disponible.ninera_no_disponible_propios SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.sitting_cierres.sitting_cierres_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    'public.sitting_eventos.sitting_eventos_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    -- Cada cuenta, sus propios dispositivos.
+    'public.push_subscriptions.push_propias ALL (user_id = ( SELECT auth.uid() AS uid))',
+    -- Archivos: solo la ruta de la niñera (cada una tiene su prueba en fase1_*.sql).
+    'storage.objects.comprobantes_ninera_gasto ALL', 'storage.objects.ninieras_privado_carsitting ALL', 'storage.objects.ninieras_privado_firma ALL',
+    'storage.objects.ninieras_privado_propio ALL', 'storage.objects.ninieras_privado_rcp ALL'];
+  hay text[];
+begin
+  -- De admin: cada condición que tiene pide es_usuaria_autorizada(), sin un "o" que la afloje.
+  select coalesce(array_agg(schemaname || '.' || tablename || '.' || policyname || ' ' || cmd
+           || case when schemaname = 'public' then ' ' || coalesce(qual, with_check, 'true') else '' end
+           || case when qual <> with_check then ' / ' || with_check else '' end), '{}') into hay
+    from pg_policies
+   where schemaname in ('public', 'storage')
+     and exists (select 1 from unnest(array[coalesce(qual, with_check, 'true'), coalesce(with_check, qual, 'true')]) c
+                  where c !~ 'SELECT es_usuaria_autorizada\(\)' or c ~ ' OR |NOT \(');
+  perform pg_temp.verificar('políticas que alcanzan a otra cuenta que no es admin: la lista permitida ('
+    || pg_temp.diferencia(hay, lista) || ')', hay @> lista and hay <@ lista);
+end $$;
+select pg_temp.verificar('toda tabla de public tiene RLS', not exists (
+  select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity));
+-- Una vista corre con los permisos de su dueña y se saltea la RLS.
+select pg_temp.verificar('no hay vistas en public', not exists (
+  select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')));
+
 -- Una security definer sin search_path fijo se puede engañar con una tabla o función del mismo
 -- nombre en otro schema.
 select pg_temp.verificar('toda security definer de public tiene search_path fijo',

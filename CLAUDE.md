@@ -124,7 +124,7 @@ Forma de trabajo desde el 20/10/2026:
 - Diego trabaja en el worktree principal (`main`), una tarea por vez, un chat por tarea. No
   crea worktrees aparte salvo que lo pida.
 - Al empezar: actualizá main (`git pull`), creá la rama de la tarea y explicale a Diego en 3 a
-  5 líneas simples qué vas a hacer, qué archivos tocás y si hay algo en producción. Esperá su OK.
+  5 líneas simples qué vas a hacer, qué archivos tocás y si hay algo en producción. Arrancá sin esperar su OK, salvo en lo que lo necesita ("Cómo trabajamos").
 - Al terminar: después del merge, volvé a main, actualizalo y cerrá con "Listo, mergeado" más
   el reporte de 10 líneas.
 
@@ -587,7 +587,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   `set local request.jwt.claims` (de ahí salen `auth.uid()`, `auth.jwt()` y `auth.email()`).
 - supabase-js 2.117.2 está en el repo (`vendor/`, desde el 05/10/2026): la app y los tests lo
   cargan de ahí, sin CDN. `tests/estatico.spec.js` controla la versión y el sha256.
-- El CI corre todo en cada PR (`.github/workflows/tests.yml`), en tandas a la vez: Chromium, la app de niñeras y lo básico del
+- El CI corre todo en cada PR (`.github/workflows/tests.yml`), en tandas a la vez: las pruebas de la base (`supabase/pruebas/*.sql`, PGlite), Chromium, la app de niñeras y lo básico del
   panel en el motor de Safari (`--project=iphone`, `EN_SAFARI` en `playwright.config.js`) y la beta. En local, `npm test` corre
   los dos navegadores: para uno solo, `--project=escritorio`.
 - Beta (`beta/`, 27/12/2026): `npm run test:beta` levanta en Docker un Supabase completo (cuentas, permisos, archivos y Realtime
