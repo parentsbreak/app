@@ -136,12 +136,18 @@ test.describe('dar de baja', () => {
       { ...d.asignaciones[0], id: '51000000-0000-4000-8000-000000000001', ninera_id: ID.nAna, ninera_nombre: 'Ana Ficticia', vigente_desde: '2026-09-01', vigente_hasta: null },
       { ...d.asignaciones[0], id: '51000000-0000-4000-8000-000000000002', ninera_id: ID.nAna, ninera_nombre: 'Ana Ficticia', vigente_desde: '2026-08-01', vigente_hasta: '2026-08-31' },
     ];
+    d.sittings_traslados = [ // el día de su fijo se cuenta con el fijo; el reemplazo en el fijo de otra y el suelto, aparte
+      sitting('72000000-0000-4000-8000-000000000001', '2026-10-12', { asignacion_id: d.asignaciones[0].id }),
+      sitting('72000000-0000-4000-8000-000000000002', '2026-10-13', { asignacion_id: '51000000-0000-4000-8000-0000000000ff' }),
+      sitting('72000000-0000-4000-8000-000000000003', '2026-10-14'),
+      sitting('72000000-0000-4000-8000-000000000004', '2026-10-15', { cancelado: true }),
+    ];
     const e = await abrirApp(page, { datos: d });
     await irAModulo(page, 'ninieras');
     await expect(page.locator('#nin-inactivas')).toHaveCount(0);
     await baja(page, 'Ana Ficticia');
     await expect(cartel(page)).toContainText('¿Dar de baja a Ana Ficticia?');
-    await expect(cartel(page)).toContainText('tiene 1 fijo');
+    await expect(cartel(page)).toContainText('tiene 1 fijo y 2 sittings o traslados por delante');
     await expect(page.locator('.confirmoverlay')).toHaveCSS('opacity', '1');
     await page.screenshot({ path: 'test-results/dar-de-baja-390.png' });
     await page.getByRole('button', { name: 'Cancelar' }).click();

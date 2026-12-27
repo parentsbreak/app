@@ -117,15 +117,17 @@ function htmlNinierasInactivas(textoNormalizado){
         </div>`).join('')}</div>
     </details>`;
 }
-// Lo que tiene por delante, para el cartel. Los días de un fijo ya están cargados como sittings: se cuentan con el fijo.
+// Lo que tiene por delante, para el cartel. Los días de sus fijos ya están cargados como sittings: se cuentan con el fijo.
+// Un reemplazo en el fijo de otra sí se cuenta aparte.
 async function trabajosPorDelante(id){
   const hoy = todayISO();
-  const [fijos, sueltos] = await Promise.all([
+  const [fijos, sittings] = await Promise.all([
     sb.from('asignaciones').select('id').eq('ninera_id', id).or(`vigente_hasta.is.null,vigente_hasta.gte.${hoy}`),
-    sb.from('sittings_traslados').select('id').eq('ninera_id', id).eq('cancelado', false).is('asignacion_id', null).gte('fecha', hoy),
+    sb.from('sittings_traslados').select('id,asignacion_id').eq('ninera_id', id).eq('cancelado', false).gte('fecha', hoy),
   ]);
-  if(fijos.error || sueltos.error) return null;
-  return { fijos: fijos.data.length, sueltos: sueltos.data.length };
+  if(fijos.error || sittings.error) return null;
+  const suyos = new Set(fijos.data.map(a=>a.id));
+  return { fijos: fijos.data.length, sueltos: sittings.data.filter(r=>!suyos.has(r.asignacion_id)).length };
 }
 function textoPorDelante(t){
   if(!t) return 'No se pudo revisar si tiene fijos o sittings por delante: miralo en la Agenda.';

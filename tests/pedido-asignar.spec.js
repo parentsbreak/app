@@ -208,6 +208,17 @@ test.describe('"Asignar" desde "Pedidos en curso" (pantalla 4)', () => {
     verificarLimpio(e);
   });
 
+  test('dijo "Puedo" y después se la dio de baja: lo dice y no la deja asignar', async ({ page }) => {
+    const d = datosEleccion();
+    d.ninieras.find(n => n.nombre === 'Lola (práctica)').activa = false;
+    const e = await abrirApp(page, { datos: d });
+    await abrirAsignar(page);
+    await expect(pantallaAsignar(page).locator('.warnbox')).toContainText('Lola (práctica) está inactiva.');
+    await expect(botonAsignar(page)).toHaveCount(0);
+    expect(escrituras(e, 'solicitudes')).toEqual([]);
+    verificarLimpio(e);
+  });
+
   test('un pedido que ya no está abierto: lo dice y no ofrece asignar', async ({ page }) => {
     const d = datosEleccion();
     d.solicitudes.find(s => s.id === ID.sPendiente).estado = 'cancelada';

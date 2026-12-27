@@ -728,6 +728,19 @@ test.describe('cargar un día de un fijo desde "Sin registrar"', () => {
     verificarLimpio(e);
   });
 
+  test('la niñera del fijo está de baja: queda con su ninera_id y no ofrece crearla de nuevo', async ({ page }) => {
+    const d = datosActivos();
+    d.ninieras = d.ninieras.map(n => n.id === ID.nAna ? { ...n, activa: false } : n);
+    const e = await abrirApp(page, { datos: d });
+    await cargarDesdePendiente(page, 'Ana Ficticia');
+    await page.locator('#editmodal button', { hasText: 'Guardar registro' }).click();
+    await expect(page.locator('#editmodal')).toHaveCount(0);
+    await expect(page.locator('.confirmoverlay')).toHaveCount(0);
+    const [alta] = escrituras(e, 'sittings_traslados', 'POST');
+    expect(alta.cuerpo).toMatchObject({ ninera_id: ID.nAna, ninera_nombre: 'Ana Ficticia', asignacion_id: ID.aFijo, pago_ninera: 750 });
+    verificarLimpio(e);
+  });
+
   test('traslado fijo: abre como traslado, con el precio del fijo, y queda vinculado', async ({ page }) => {
     const e = await abrirApp(page, { datos: datosConTrasladoFijo() });
     await cargarDesdePendiente(page, 'Bruno Inventado');

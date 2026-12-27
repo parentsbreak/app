@@ -369,7 +369,7 @@ async function loadDashboardData(){
       (snRango||[]).forEach(r=>{ (porSol[r.solicitud_id] ||= []).push(r); });
       solicitudesConfirmadas.forEach(s=>{
         (porSol[s.id]||[]).forEach(n=>{
-          previstos.push({ fecha: s.fecha, ninera_nombre: n.ninera_nombre, familia_nombre: s.familia_nombre, hora_inicio: s.hora_inicio, hora_fin: s.hora_fin, tipo: s.tipo==='traslado' ? 'traslado' : 'sitting' });
+          previstos.push({ fecha: s.fecha, ninera_nombre: n.ninera_nombre, ninera_id: n.ninera_id ?? null, familia_nombre: s.familia_nombre, hora_inicio: s.hora_inicio, hora_fin: s.hora_fin, tipo: s.tipo==='traslado' ? 'traslado' : 'sitting' });
         });
       });
     }
@@ -1091,6 +1091,7 @@ async function cargarSittingDesdePendiente(item){
   sitPrefill = {
     familiaNombre: item.familia_nombre,
     nineraNombre: item.ninera_nombre,
+    nineraId: item.ninera_id ?? null,
     fecha: item.fecha,
     horaInicio: item.hora_inicio,
     horaFin: item.hora_fin,
