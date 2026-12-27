@@ -10,10 +10,19 @@ const { abrirApp, verificarLimpio } = require('./support/app');
 
 const PANTALLAS = [{ width: 375, height: 560 }, { width: 390, height: 664 }];
 
-// Scrollea hacia abajo con la rueda en el medio de la pantalla hasta que no se mueve más.
+// Scrollea hacia abajo en el medio de la pantalla hasta que no se mueve más.
 async function scrollearHastaAbajo(page, vp) {
-  await page.mouse.move(vp.width / 2, vp.height / 2);
-  for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 400);
+  if (page.context().browser().browserType().name() === 'webkit') {
+    // Sin rueda en Safari de celular: se mueve lo mismo que movería el dedo, lo que hay en el medio de la pantalla.
+    await page.evaluate(([x, y]) => {
+      let el = document.elementFromPoint(x, y);
+      while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+      (el || document.scrollingElement).scrollTop = 1e6;
+    }, [vp.width / 2, vp.height / 2]);
+  } else {
+    await page.mouse.move(vp.width / 2, vp.height / 2);
+    for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 400);
+  }
   await page.waitForTimeout(150);
 }
 async function aLaVista(page, selector, vp) {

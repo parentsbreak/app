@@ -36,6 +36,8 @@ async function celularConAvisosApagados(page) {
       pushManager: { getSubscription: async () => null, subscribe: async () => { throw new Error('sin push en el test'); } } };
     navigator.serviceWorker.register = async () => registro;
     navigator.serviceWorker.getRegistration = async () => registro;
+    if (!window.Notification) window.Notification = {}; // el motor de Safari de los tests no trae avisos
+    if (!window.PushManager) window.PushManager = {};
     Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true });
   });
 }
@@ -144,9 +146,9 @@ test.describe('tarjeta de la temporada en el inicio', () => {
     await page.addInitScript(() => { delete window.PushManager; });
     const datos = datosBase();
     datos.ninieras.filter(n => n.id === ID.nAna).forEach(n => Object.assign(n, { zona: n.zona || 'Pocitos', perfil_app_en: '2026-10-02T15:00:00+00:00' }));
-    // fallar se pone antes de que corra la lectura: abrirAppNinera deja correr la app, así que se
-    // enciende apenas existe el estado y el simulador lo consulta en cada pedido.
     const e = await abrirAppNinera(page, { datos, ninera: ID.nAna, funciones: {} });
+    // La primera lectura, que sale bien, tiene que haber terminado: si llega después, pinta la tarjeta en el inicio nuevo.
+    await expect(page.locator('#inicio-temporada[data-cargada]')).toBeAttached();
     e.fallar = p => (p.tabla === 'rpc/ninera_mi_temporada' ? 'red' : undefined);
     await page.evaluate(() => renderInicio());
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
