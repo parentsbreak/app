@@ -1095,6 +1095,21 @@ async function guardarAsignacionDirecta(solicitudId){
     pago: redondearPago(document.getElementById('agenda-asignar-pago').value), snIdApp: sel.dataset.snApp || null,
   });
 }
+/* La dirección de una familia que no la tenía (27/12/2026): si mientras se escribía otra admin cargó una distinta,
+   no se pisa. Devuelve { error } o { otra: la que ya está }; sin ninguna de las dos, quedó la escrita. */
+async function guardarDireccionSiFalta(familiaId, direccion){
+  const leer = ()=> sb.from('familias').select('direccion').eq('id', familiaId).single();
+  const { data, error } = await leer();
+  if(error) return { error };
+  const distinta = d => { const t = String(d || '').trim(); return t && t !== direccion ? t : null; };
+  if(String(data.direccion || '').trim()) return { otra: distinta(data.direccion) };
+  const cambio = sb.from('familias').update({ direccion }).eq('id', familiaId);
+  const { data: filas, error: e2 } = await (data.direccion == null ? cambio.is('direccion', null) : cambio.eq('direccion', data.direccion)).select('id');
+  if(e2) return { error: e2 };
+  if(filas?.length) return {};
+  const ahora = await leer(); // la cargaron justo entre la lectura y el guardado
+  return ahora.error ? { error: ahora.error } : { otra: distinta(ahora.data.direccion) };
+}
 /* La asignación de una niñera a un pedido (etapa 6, 01/11/2026): la comparten "Guardar asignación" de "Elegir
    niñeras" y "Asignar" de "Pedidos en curso" (abrirAsignarPedido, pedidos.js), así la regla de dos admins a la
    vez vive en un solo lugar. Las dos pantallas usan los mismos campos: #agenda-asignar-direccion (solo si a
@@ -1124,8 +1139,13 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   // (la niñera elegida la necesita para llegar).
   if(campoDireccion){
     const familiaId = familia?.id || s.familia_id;
-    const { error: eDir } = await sb.from('familias').update({ direccion }).eq('id', familiaId);
+    const { error: eDir, otra } = await guardarDireccionSiFalta(familiaId, direccion);
     if(eDir){ aviso(errBox(eDir) + '<div class="warnbox">No se pudo guardar la dirección. No se asignó.</div>'); return false; }
+    if(otra){
+      if(campoDireccion.isConnected) campoDireccion.value = otra;
+      aviso(`<div class="warnbox">Alguien más ya cargó la dirección de la familia: "${escaparHtml(otra)}". No se asignó todavía.${yaChequeado ? '' : ' Si está bien, tocá de nuevo; si no, corregila en la ficha de la familia.'}</div>`);
+      return false;
+    }
   }
   // Primero se toma el pedido, con la condición de que siga sin asignar: si otra admin lo asignó
   // (o lo canceló) mientras se elegía, no se carga una segunda niñera ni un segundo registro
@@ -2520,6 +2540,7 @@ const RT_RECARGA_LIVIANA = {
   // conciliación con el extracto, y reconstruir RR.HH. borraba una entrevista a medio llenar
   // cada vez que entraba una candidata nueva por el formulario público.
   finanzas: 'refrescarFinanzasCompleto',
+  sittings: 'refrescarSittings', // 27/12/2026: el propio guardado borraba los filtros del historial
   rrhh: 'refrescarRrhhSinPisarEntrevista',
 };
 // Eco del propio guardado (27/10/2026, parpadeo en Niñeras): guardar ya recarga la lista

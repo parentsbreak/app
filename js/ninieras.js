@@ -788,9 +788,11 @@ function pintarChatFicha(n){
     cont.innerHTML = n.activa === false ? `${titulo}${hilo}<div class="helper">Está inactiva: no se le puede escribir por el chat.</div>` : `${titulo}
       ${hilo}
       <div class="chatf-escribir">
-        <textarea id="vn-chat-texto" rows="2" maxlength="2000" placeholder="Escribile a ${escaparHtml(nombre)}" aria-label="Escribile a ${escaparHtml(nombre)}"></textarea>
+        <textarea id="vn-chat-texto" rows="2" maxlength="2000" oninput="guardarBorradorChatFicha(${argJs(n.id)}, this)" placeholder="Escribile a ${escaparHtml(nombre)}" aria-label="Escribile a ${escaparHtml(nombre)}"></textarea>
         <button class="btn primary" onclick="conGuardado(this, ()=>enviarMensajeChatFicha(${argJs(n.id)}))">Enviar</button>
       </div>`;
+    const campo = document.getElementById('vn-chat-texto');
+    if(campo) campo.value = leerBorrador('chat:'+n.id)?.texto || ''; // lo que quedó sin mandar
     // El canal antes que la lectura: lo que llegue mientras carga no se pierde (el id evita repetirlo).
     abrirCanalChatFicha(n.id, apertura);
     cargarHiloChatFicha(n.id, apertura);
@@ -896,7 +898,17 @@ document.addEventListener('visibilitychange', ()=>{
   chatFichaPorMarcar = null;
   if(document.getElementById('vn-chat-hilo')) marcarChatFichaLeido(id);
 });
-// "Enviar": el texto sin los blancos de alrededor. Si falla, el aviso y el texto queda para reintentar;
+// Lo escrito y sin mandar queda en el dispositivo (27/12/2026): cerrar la ficha lo perdía.
+function guardarBorradorChatFicha(id, campo){
+  const clave = 'chat:'+id;
+  if(!campo.value.trim()){ borrarBorrador(clave); return; }
+  programarBorrador(clave, ()=>({ texto: campo.value }));
+}
+function campoChatFichaDe(id){
+  const campo = document.getElementById('vn-chat-texto');
+  return campo && document.getElementById('vn-chat')?.dataset.ninera === String(id) ? campo : null;
+}
+// "Enviar": el texto sin los blancos de alrededor. Si falla, el aviso y el texto vuelve al cuadro para reintentar;
 // nunca un mensaje en el hilo que la base no devolvió.
 async function enviarMensajeChatFicha(id){
   const campo = document.getElementById('vn-chat-texto');
@@ -905,6 +917,10 @@ async function enviarMensajeChatFicha(id){
   const texto = escrito.trim();
   if(!texto){ campo.focus(); return; }
   const apertura = aperturaChatFicha; // la ficha desde la que se manda
+  // El cuadro se vacía al mandar (27/12/2026): lo que se escriba mientras tanto, acá o con la ficha reabierta, es otro
+  // mensaje. Si falla, vuelve adelante de eso.
+  campo.value = '';
+  borrarBorrador('chat:'+id);
   const { data, error, status } = await sb.from('chat_mensajes')
     .insert({ ninera_id: id, de: 'admin', autor: nombreUsuario(), texto })
     .select('id,de,autor,texto,creado_en').single();
@@ -916,6 +932,12 @@ async function enviarMensajeChatFicha(id){
       : error.code === '23514' ? 'es muy largo o está vacío.'
       : error.message;
     toast('No se pudo enviar el mensaje: ' + motivo, 'bad');
+    guardarBorradoresPendientes();
+    const abierto = campoChatFichaDe(id);
+    const despues = (abierto ? abierto.value : leerBorrador('chat:'+id)?.texto) || '';
+    const junto = despues.trim() ? `${escrito}\n${despues}` : escrito;
+    if(abierto) abierto.value = junto;
+    escribirBorrador('chat:'+id, { texto: junto });
     return;
   }
   // Se cerró la ficha (o se abrió la de otra niñera) mientras se mandaba: el mensaje se guardó, pero no
@@ -925,9 +947,6 @@ async function enviarMensajeChatFicha(id){
     return;
   }
   agregarMensajesChatFicha([data], { bajar:true });
-  // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió.
-  const ahora = document.getElementById('vn-chat-texto');
-  if(ahora && ahora.value.startsWith(escrito)) ahora.value = ahora.value.slice(escrito.length).replace(/^\s+/, '');
 }
 const ERRORES_INVITACION = {
   ninera_inactiva: 'la niñera está inactiva',

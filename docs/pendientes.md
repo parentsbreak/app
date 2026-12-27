@@ -41,8 +41,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   carsitting, RCP y cierre. La lista de bancos (`BANCOS_NINERA`, perfil.js) la confirma Diego. La ficha del panel tiene su propia lista,
   más corta (`BANCOS_CUENTA`, core.js): los demás salen ahí como "Otro".
 - Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
-  Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Sin borrador del cuadro del
-  chat en la ficha del panel (si se cierra, se pierde lo escrito). Probar en un iPhone real: el textarea
+  Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Probar en un iPhone real: el textarea
   del chat con el teclado abierto (`100dvh`) y un push con la app ya abierta.
 - Etapa 9 (31/10/2026): apagar `temporada.html`, `temporada-ninera`, `TEMPORADA_URL` y el mensaje de difusión
   cuando todas las activas tengan la app (PR aparte, con OK; `decisiones.md` 10).
@@ -94,8 +93,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Etapa 6 (01/11/2026): quedan líneas viejas con "·" (la cabecera del modal de la solicitud, entre otras); un PR de limpieza de textos.
   El botón del modal de la Agenda sigue diciendo "Cancelar solicitud" (la tarjeta de Hoy dice "Cancelar el pedido").
 - Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) lee toda `asignaciones` en cada asignación. `actualizarAgendaBadge` no se refresca al asignar desde fuera de la Agenda.
-- Etapa 6 (01/11/2026): tildar "Revisé su perfil" en "Perfiles para la madre" rearma el mensaje y pisa lo tipeado a mano. Guardar la
-  dirección pisa sin condición la que otra admin acaba de cargar; la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
+- Etapa 6 (01/11/2026): la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
   en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo. "Cómo llegar" no cambia `aria-expanded`.
 - Etapa 5 (02/11/2026): un ticket que se cierra sin pasar a la Agenda queda `borrador` y no se puede retomar. Propuesta: "Pedidos sin
   terminar" en "Pegar WhatsApp".
@@ -127,8 +125,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   por `estado.fallar`; separarlas en `estado.auth` cuando moleste.
 - `resolverCambioTelefono` (celular aceptado desde la página de temporada) no avisa que una niñera
   con app necesita un link nuevo ni refresca la fila "App" de la ficha.
-- `copiarAlPortapapeles` en el panel: si el portapapeles falla, el modal de copia a mano reemplaza
-  la ficha abierta.
 - Los textos provisorios de `textos-provisorios.md` esperan la confirmación de las dueñas.
 - Celular obligatorio (27/10/2026): si Diego lo pide, exigirlo también con `problemaCelularNinera` en
   `contratar` (postulantes.js), `crearNineraRapida` (sittings.js) y `resolverCambioTelefono`
@@ -217,8 +213,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   condición `.eq('pagado', false)`.
 - `registrarSittingFijoDeHoy` con un previsto ya creado y "Otra hora" pisan cobro y pago sin variantes pero
   dejan `precio_variantes` como estaba (31/10/2026).
-- Sittings no está en `RT_RECARGA_LIVIANA` (agenda.js): el propio guardado reconstruye el módulo y
-  pierde los filtros del historial.
 - `reescribirZonasConTexto` / `refrescarTrasCambioDeZonas` (core.js, 27/10/2026): al corregir una zona
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,

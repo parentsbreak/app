@@ -1303,10 +1303,11 @@ async function guardarDireccionTicket(){
   const valor = (document.getElementById('pedido-direccion')?.value || '').trim();
   if(!valor){ warn.innerHTML = '<div class="warnbox">Escribí la dirección (o tocá "Después").</div>'; return; }
   const familiaId = st.familia.id;
-  const { error } = await sb.from('familias').update({ direccion: valor }).eq('id', familiaId);
+  const { error, otra } = await guardarDireccionSiFalta(familiaId, valor);
   if(error){ warn.innerHTML = errBox(error); return; }
+  if(otra) toast(`No se cambió: alguien más ya cargó la dirección ("${otra}"). Si no es esa, corregila en la ficha de la familia.`, 'bad');
   if(pedidoTicket!==st || st.familia?.id!==familiaId) return;
-  st.direccion = valor;
+  st.direccion = otra || valor;
   st.direccionGuardada = true;
   pintarDireccionTicket();
 }
@@ -2240,7 +2241,7 @@ async function abrirPerfilesMadre(solicitudId){
   if(perfilesMadre === estado && mensajeMadre?.clave === 'perfiles') pintarAvisosCvPerfiles();
 }
 function filaPerfilMadre(it){
-  const casilla = etiqueta => `<label class="perfiles-check"><input type="checkbox"${perfilesMadre.tildadas.has(it.snId) ? ' checked' : ''} onchange="tildarPerfilMadre(${argJs(it.snId)}, this.checked)"> ${etiqueta}</label>`;
+  const casilla = etiqueta => `<label class="perfiles-check"><input type="checkbox"${perfilesMadre.tildadas.has(it.snId) ? ' checked' : ''} onchange="tildarPerfilMadre(${argJs(it.snId)}, this.checked, this)"> ${etiqueta}</label>`;
   if(it.conocida) return `<div class="perfiles-fila">${casilla(`<b>${escaparHtml(it.nombre)}</b>`)}
     <div class="helper">Ya fue a esa casa: va solo el nombre.</div></div>`;
   return `<div class="perfiles-fila">
@@ -2253,15 +2254,32 @@ function textoNinerasPerfiles(){
   const st = perfilesMadre;
   return st.items.filter(it => st.tildadas.has(it.snId)).map(it => `- ${it.nombre}${it.conocida ? '' : ' (te paso su CV)'}`).join('\n');
 }
-// Al tildar o destildar se vuelve a armar el mensaje con la plantilla (lo escrito a mano en el cuadro se reemplaza).
-function tildarPerfilMadre(snId, marcar){
+// Al tildar o destildar cambia solo la lista de niñeras: lo que la admin escribió a mano en el cuadro queda
+// (27/12/2026). Si tocó la lista misma, se pregunta antes de armar todo de nuevo; si no quiere, la casilla vuelve.
+async function tildarPerfilMadre(snId, marcar, casilla){
   const st = perfilesMadre, area = document.getElementById('mensaje-madre-texto');
   if(!st || !area || mensajeMadre?.clave !== 'perfiles') return;
   if(marcar) st.tildadas.add(snId); else st.tildadas.delete(snId);
-  mensajeMadre.datos['niñeras'] = textoNinerasPerfiles();
-  area.value = completarPlantilla(mensajeMadre.plantilla, mensajeMadre.datos).texto;
-  revisarMensajeMadre();
+  const datos = mensajeMadre.datos, plantilla = mensajeMadre.plantilla;
+  const sinTocar = area.value === completarPlantilla(plantilla, datos).texto;
+  const listaAntes = datos['niñeras'], antes = listaAntes || '[niñeras]';
+  datos['niñeras'] = textoNinerasPerfiles();
   pintarAvisosCvPerfiles();
+  const entero = `\n${area.value}\n`, donde = entero.indexOf(antes === '[niñeras]' ? antes : `\n${antes}\n`);
+  if(!sinTocar && donde !== -1){
+    const i = antes === '[niñeras]' ? donde - 1 : donde; // el lugar en area.value (entero lleva un renglón de más adelante)
+    area.value = area.value.slice(0, i) + (datos['niñeras'] || '[niñeras]') + area.value.slice(i + antes.length);
+  } else if(sinTocar || await confirmarAccion('Cambiaste la lista de niñeras a mano. ¿Armar el mensaje de nuevo? Se pierde lo que escribiste.', 'Armar de nuevo')){
+    if(!area.isConnected) return;
+    area.value = completarPlantilla(plantilla, datos).texto;
+  } else {
+    if(marcar) st.tildadas.delete(snId); else st.tildadas.add(snId);
+    if(casilla) casilla.checked = !marcar;
+    datos['niñeras'] = listaAntes;
+    if(perfilesMadre===st) pintarAvisosCvPerfiles();
+    return;
+  }
+  revisarMensajeMadre();
 }
 // Las nuevas con CV de la app: "Compartir los CV" los manda todos de un toque (los archivos se bajan
 // antes, al pintar: el iPhone no deja esperar entre el toque y el menú de compartir). Las de Canva:
