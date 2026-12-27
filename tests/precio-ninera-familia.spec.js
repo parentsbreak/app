@@ -550,6 +550,8 @@ test('Sittings: el aviso se va cuando una lectura de los precios sale bien', asy
   await expect(page.locator('#sit-precios-aviso .warnbox')).toHaveText(avisoNoLeido('Carla Ejemplo'));
   await page.fill('#sit-ninera', 'Ana Ficticia'); // con otra niñera el aviso es de ella (la lectura sigue fallando)
   await expect(page.locator('#sit-precios-aviso .warnbox')).toHaveText(avisoNoLeido('Ana Ficticia'));
+  // El aviso sale antes de que termine el reintento: con esa lectura en vuelo, la próxima niñera no pide otra (27/12/2026).
+  await page.waitForFunction(() => sitPrecios.leida);
   await page.unroute(/precios_ninera_familia/);
   await page.fill('#sit-ninera', 'Carla Ejemplo'); // elegir la niñera vuelve a probar la lectura, ahora sale bien
   await expect(page.locator('#sit-pago')).toHaveValue('900');
