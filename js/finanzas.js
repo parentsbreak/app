@@ -57,7 +57,7 @@ async function renderFinanzas(cont){
     </div>
     <div class="card" id="fin-margen-wrap">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div><h2 style="margin:0;">Margen por familia / zona / tipo</h2><div class="helper" style="margin:2px 0 0;">De ${monthLabel(finMes)} — para ver dónde rinde más el negocio y dónde el precio no está acompañando.</div></div>
+        <div><h2 style="margin:0;">Margen por familia / zona / tipo</h2><div class="helper" style="margin:2px 0 0;">De <span id="fin-margen-mes">${monthLabel(finMes)}</span> — para ver dónde rinde más el negocio y dónde el precio no está acompañando.</div></div>
         <div style="display:flex;gap:6px;">
           <button class="smallbtn" id="fin-margen-tab-familia" onclick="renderMargen('familia')">Por familia</button>
           <button class="smallbtn" id="fin-margen-tab-zona" onclick="renderMargen('zona')">Por zona</button>
@@ -149,7 +149,7 @@ function renderMargen(criterio){
 }
 function cambiarFinMesRel(delta){
   finMes = shiftMes(finMes, delta);
-  const lbl = document.getElementById('fin-mes-label'); if(lbl) lbl.textContent = monthLabel(finMes);
+  ['fin-mes-label', 'fin-margen-mes'].forEach(id=>{ const el = document.getElementById(id); if(el) el.textContent = monthLabel(finMes); });
   cargarFinanzas();
 }
 function abrirModalNuevoGasto(){
@@ -428,8 +428,16 @@ async function marcarIntermediacionResuelta(inter){
   const { data, error } = await sb.from(inter.tabla).update({[campo]:true}).eq('id', inter.id).eq(campo, false).select('id');
   if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); return; }
   if(!(data||[]).length) toast(`Ya estaba marcado como ${campo}: lo marcó alguien más hace un momento. No se cambió nada.`, 'bad');
-  else toast(campo==='cobrado' ? 'Marcado como cobrado.' : 'Marcado como pagado.');
+  else toast(campo==='cobrado' ? 'Marcado como cobrado.' : 'Marcado como pagado.', 'good', { deshacer: ()=>deshacerIntermediacion(inter, campo) });
   refrescarFinanzasCompleto();
+}
+// "Deshacer" del aviso (27/12/2026), como en los sittings: si la otra admin ya la desmarcó, no se toca.
+async function deshacerIntermediacion(inter, campo){
+  const { data, error } = await sb.from(inter.tabla).update({[campo]:false}).eq('id', inter.id).eq(campo, true).select('id');
+  refrescarFinanzasCompleto();
+  if(error) toast(`No se pudo deshacer: ${error.message}`, 'bad');
+  else if(!(data||[]).length) toast(`Ya no estaba marcado como ${campo}: lo cambió alguien más. No se cambió nada.`, 'bad');
+  else toast(campo==='cobrado' ? 'Se deshizo: volvió a Por cobrar.' : 'Se deshizo: volvió a Por pagar.');
 }
 // El resumen es del mes y la lista de Por pagar junta todos los meses: en el mes actual se
 // avisa cuánto de la lista es de meses anteriores, para que se entienda por qué no coinciden.

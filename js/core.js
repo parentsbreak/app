@@ -629,7 +629,12 @@ function toggleHijoFamiliaRow(summaryEl){
 function confirmarQuitarHijoFamilia(btn){
   const row = btn.closest('.hijofamilia-row');
   const nombre = row.querySelector('.hf-summary-text').textContent;
-  confirmarAccion(`¿Quitar a ${nombre}? Se va a borrar al guardar.`, 'Quitar').then(ok=>{ if(ok) row.remove(); });
+  confirmarAccion(`¿Quitar a ${nombre}? Se va a borrar al guardar.`, 'Quitar').then(ok=>{
+    if(!ok) return;
+    const lista = row.parentElement;
+    row.remove();
+    avisarCambioFormulario(lista);
+  });
 }
 function htmlHijosFamilia(prefix, hijos){
   const lista = hijos && hijos.length ? hijos : [];
@@ -884,6 +889,7 @@ function quitarFilaCuentaBancaria(btn){
     // Si era la única fila, se deja una vacía en su lugar (así siempre hay dónde tipear).
     if(cont.querySelectorAll('.cb-fila').length>1) fila.remove();
     else fila.outerHTML = htmlFilaCuentaBancaria('');
+    if(numero) avisarCambioFormulario(cont);
   };
   if(!numero){ quitar(); return; }
   confirmarAccion(`¿Quitar la cuenta ${numero}? Se borra al guardar.`, 'Quitar').then(ok=>{ if(ok) quitar(); });
@@ -1081,20 +1087,28 @@ async function chequearDobleReservaDB(nineraNombre, fecha, horaInicio, horaFin, 
   const fechas = DIAS_VECINOS.map(n=>sumarDiasISO(fecha, n));
   const sePisa = (x, dia)=>rangosSolapan(horaInicio, horaFin, x.hora_inicio, x.hora_fin, DIAS_VECINOS[fechas.indexOf(dia)]);
   const choque = (x, familia, dia)=>({familia_nombre:familia, hora_inicio:x.hora_inicio, hora_fin:x.hora_fin, ...(dia===fecha ? {} : {fecha:dia})});
-  const [{data:regs}, {data:asigs}, {data:sols}] = await Promise.all([
-    sb.from('sittings_traslados').select('fecha,familia_id,familia_nombre,hora_inicio,hora_fin,ninera_nombre,asignacion_id').in('fecha', fechas),
+  const [pausas, ...lecturas] = await Promise.all([
+    cargarPausasFijos(), // sin leerlas se avisa igual (de más); sin lo demás no se sabe (27/12/2026)
+    sb.from('sittings_traslados').select('fecha,familia_id,familia_nombre,hora_inicio,hora_fin,ninera_nombre,asignacion_id,cancelado').in('fecha', fechas),
     sb.from('asignaciones').select('*, familias(nombre)'),
     sb.from('solicitudes').select('fecha,familia_nombre,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').in('fecha', fechas),
   ]);
+  const [{data:regs}, {data:asigs}, {data:sols}] = lecturas;
+  const sinLeer = lecturas.some(l=>l.error);
   const key = normaliza(nineraNombre);
+  // Un día de un fijo que ya tiene su registro (hecho, cancelado o con una reemplazante) lo cuenta el registro,
+  // salvo que sea de ella y haya quedado sin horario: ahí vale el del fijo.
+  const fijoCorre = (a, f)=> a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f)
+    && !(regs||[]).some(r=>r.asignacion_id===a.id && r.fecha===f && (r.hora_inicio || r.cancelado || normaliza(r.ninera_nombre)!==key))
+    && !fijoPausadoEn(pausas, a.id, f);
   for(const r of (regs||[])){
-    if(normaliza(r.ninera_nombre)!==key || mismaFamilia(r) || (asignacionId && r.asignacion_id===asignacionId)) continue;
+    if(r.cancelado || normaliza(r.ninera_nombre)!==key || mismaFamilia(r) || (asignacionId && r.asignacion_id===asignacionId)) continue;
     if(sePisa(r, r.fecha)) return choque(r, r.familia_nombre, r.fecha);
   }
   for(const a of (asigs||[])){
     if(a.id===asignacionId || mismaFamilia(a)) continue;
     if(normaliza(a.ninera_nombre)!==key || !Array.isArray(a.dias)) continue;
-    const dia = fechas.find(f=>a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f) && sePisa(a, f));
+    const dia = fechas.find(f=>fijoCorre(a, f) && sePisa(a, f));
     if(dia) return choque(a, a.familias?.nombre||'(familia)', dia);
   }
   for(const s of (sols||[])){
@@ -1103,21 +1117,23 @@ async function chequearDobleReservaDB(nineraNombre, fecha, horaInicio, horaFin, 
     if(!comprometida) continue;
     if(sePisa(s, s.fecha)) return choque(s, s.familia_nombre, s.fecha);
   }
-  return null;
+  return sinLeer ? { sinLeer: true } : null;
 }
 /* Al crear/editar una asignación fija: chequea contra otros fijos de esa niñera (cualquier fecha, no vencen),
    y contra sittings ya registrados o solicitudes puntuales confirmadas DE HOY EN ADELANTE cuyo día de
    semana caiga en los días elegidos para el fijo. excluirAsigId es para cuando se está EDITANDO un fijo
-   existente -- si no, se autodetecta como conflicto contra sí mismo. */
-async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaFin, excluirAsigId=null){
+   existente -- si no, se autodetecta como conflicto contra sí mismo. excluirRegId, para el registro recién
+   guardado del que sale el fijo ("es fijo" en Sittings, 27/12/2026). */
+async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaFin, excluirAsigId=null, excluirRegId=null){
   if(!horaInicio) return null;
   const hoy = todayISO();
   const key = normaliza(nineraNombre);
-  const [{data:fijos}, {data:regs}, {data:sols}] = await Promise.all([
+  const lecturas = await Promise.all([
     sb.from('asignaciones').select('*, familias(nombre)'),
-    sb.from('sittings_traslados').select('familia_nombre,fecha,hora_inicio,hora_fin,ninera_nombre,asignacion_id').gte('fecha', hoy),
+    sb.from('sittings_traslados').select('id,familia_nombre,fecha,hora_inicio,hora_fin,ninera_nombre,asignacion_id,cancelado').gte('fecha', hoy),
     sb.from('solicitudes').select('familia_nombre,fecha,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').gte('fecha', hoy),
   ]);
+  const [{data:fijos}, {data:regs}, {data:sols}] = lecturas;
   const semana = ['L','M','X','J','V','S','D'];
   const correDia = (d, n)=>semana[(semana.indexOf(d)+n+7)%7];
   // Lo de una fecha contra el fijo: el mismo día o el de al lado, si uno de los dos pasa la medianoche.
@@ -1132,6 +1148,7 @@ async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaF
     if(sePisan) return {familia_nombre:ex.familias?.nombre||'(familia)', hora_inicio:ex.hora_inicio, hora_fin:ex.hora_fin};
   }
   for(const r of (regs||[])){
+    if(r.cancelado || (excluirRegId && r.id===excluirRegId)) continue;
     // Los días de este mismo fijo (por ejemplo sus previstos automáticos) no chocan con él.
     if(excluirAsigId && r.asignacion_id===excluirAsigId) continue;
     if(normaliza(r.ninera_nombre)!==key) continue;
@@ -1143,7 +1160,7 @@ async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaF
     if(!comprometida) continue;
     if(sePisaConElFijo(s)) return {familia_nombre:s.familia_nombre, hora_inicio:s.hora_inicio, hora_fin:s.hora_fin, fecha:s.fecha};
   }
-  return null;
+  return lecturas.some(l=>l.error) ? { sinLeer: true } : null;
 }
 function horaTxt(h){ return h ? h.slice(0,5) : '?'; }
 
@@ -1282,6 +1299,17 @@ async function leerPreciosNinera(familiaId, nineraId=null){
 // puede seguir con la tarifa en silencio (le pagaría de menos a una niñera con precio): avisa y no
 // guarda. Sin la tabla (base sin migrar), la tarifa como siempre.
 const AVISO_PRECIOS_NO_LEIDOS = 'No se pudo leer el precio de la niñera con esta familia. Probá de nuevo.';
+// Guardar esperó la lectura de los precios (27/12/2026): si recién ahí aparece algo que la admin no vio (el
+// aviso de que falló, o "Guardar como precio de..." ya tildada, que deja un precio para siempre), se dice y
+// no se guarda esa vez. Devuelve true si se puede seguir.
+function nadaNuevoTrasEsperarPrecios(avisoId, casillaId, nineraNombre){
+  if(document.getElementById(avisoId)?.innerHTML){ toast(avisoPreciosNoLeidosTarifa(nineraNombre), 'bad'); return false; }
+  const wrap = document.getElementById(casillaId);
+  if(!wrap || wrap.style.display==='none') return true;
+  toast(`Fijate si querés guardar ese pago como precio de ${nineraNombre} con esta familia y tocá Guardar de nuevo.`, 'bad');
+  wrap.scrollIntoView({ block: 'center' });
+  return false;
+}
 function preciosNoLeidos(precios){ return precios===null && preciosNineraDisponible; }
 // Donde el pago queda a la vista y se puede corregir antes de guardar (Sittings, "+ Nueva solicitud" y
 // "Asignar niñera"), se sigue con la tarifa pero con este aviso al lado (revisión final, 31/10/2026).
@@ -1545,19 +1573,24 @@ function fijoPausadoEn(pausas, asigId, fechaISO){
    ============================================================ */
 async function chequearFamiliaYaCubierta(familiaId, fecha, horaInicio, horaFin, nineraNombre, excluirRegId){
   if(!familiaId || !fecha || !horaInicio) return null;
-  const { data } = await sb.from('sittings_traslados')
-    .select('id,ninera_nombre,hora_inicio,hora_fin')
-    .eq('familia_id', familiaId).eq('fecha', fecha);
+  const { data, error } = await sb.from('sittings_traslados')
+    .select('id,fecha,ninera_nombre,hora_inicio,hora_fin,cancelado')
+    .eq('familia_id', familiaId).in('fecha', DIAS_VECINOS.map(n=>sumarDiasISO(fecha, n)));
+  if(error) return { sinLeer: true };
   const key = normaliza(nineraNombre);
-  for(const r of (data||[])){
-    if(r.id===excluirRegId || normaliza(r.ninera_nombre||'')===key) continue;
-    if(rangosSolapan(horaInicio, horaFin, r.hora_inicio, r.hora_fin)) return r;
+  // El mismo día primero; los de al lado, por si uno de los dos pasa la medianoche (27/12/2026).
+  for(const n of DIAS_VECINOS){
+    const dia = sumarDiasISO(fecha, n);
+    const r = data.find(x=>x.fecha===dia && !x.cancelado && x.id!==excluirRegId && normaliza(x.ninera_nombre||'')!==key
+      && rangosSolapan(horaInicio, horaFin, x.hora_inicio, x.hora_fin, n));
+    if(r) return n ? r : { ...r, fecha: undefined }; // la fecha solo si es la de otro día
   }
   return null;
 }
 async function avisarSiFamiliaYaCubierta(match, familiaNombre, textoBoton){
   if(!match) return true;
-  return confirmarAccion(`${familiaNombre} ya tiene un sitting registrado ese horario con ${match.ninera_nombre} (${horaTxt(match.hora_inicio)}–${horaTxt(match.hora_fin)}). ¿Van dos niñeras a la vez, o es un error?`, textoBoton);
+  if(match.sinLeer) return confirmarAccion(`No se pudo revisar si ${familiaNombre} ya tiene otra niñera en ese horario. ¿Seguir igual?`, 'Seguir igual');
+  return confirmarAccion(`${familiaNombre} ya tiene un sitting registrado ese horario${match.fecha ? ` (el del ${fechaLargaAviso(match.fecha)})` : ''} con ${match.ninera_nombre} (${horaTxt(match.hora_inicio)}–${horaTxt(match.hora_fin)}). ¿Van dos niñeras a la vez, o es un error?`, textoBoton);
 }
 
 /* ============================================================
@@ -1603,9 +1636,11 @@ function confirmarAccionTresVias(mensaje, textoVer, textoContinuar){
     overlay.querySelector('#confirm3-continuar').addEventListener('click', ()=>cerrar('continuar'));
   });
 }
+function fechaLargaAviso(iso){ return new Date(iso+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'}); }
 async function avisarSiDobleReserva(choque, nineraNombre, textoBoton){
   if(!choque) return true;
-  const fechaTxt = choque.fecha ? ` el ${new Date(choque.fecha+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'})}` : '';
+  if(choque.sinLeer) return confirmarAccion(`No se pudo revisar si ${nineraNombre} ya está comprometida en ese horario. ¿Seguir igual?`, textoBoton);
+  const fechaTxt = choque.fecha ? ` el ${fechaLargaAviso(choque.fecha)}` : '';
   return confirmarAccion(`${nineraNombre} ya está comprometida con ${choque.familia_nombre}${fechaTxt} de ${horaTxt(choque.hora_inicio)} a ${horaTxt(choque.hora_fin)}, que se pisa con este horario. ¿Seguir igual?`, textoBoton);
 }
 
@@ -1691,6 +1726,7 @@ function crearOverlayModal(){
 // Al abrir un modal encima de otro: si el de antes se estaba guardando, su borrador se borra; si
 // no, queda (se ofrece la próxima vez que se abra ese formulario).
 function soltarModalAnterior(overlay){
+  guardarBorradoresPendientes(); // lo último escrito, antes de que el formulario desaparezca
   const clave = overlay.dataset.borrador;
   if(clave && guardandoActivo > 0) borrarBorrador(clave);
   delete overlay.dataset.borrador;
@@ -1721,6 +1757,11 @@ function abrirModal(html){
   soltarModalAnterior(overlay);
   overlay.innerHTML = `<div class="confirmbox wide"><button class="modal-close" onclick="cerrarModal()" aria-label="Cerrar">×</button>${html}</div>`;
   requestAnimationFrame(()=>overlay.classList.add('show'));
+}
+// Si el modal que se abrió con ese token sigue a la vista: cerrarlo no cambia modalToken y el nodo tarda un
+// instante en irse, así que se mira la clase (27/12/2026).
+function modalSigueAbierto(token){
+  return token===modalToken && !!document.getElementById('editmodal')?.classList.contains('show');
 }
 let modalNodoOrigen = null;
 function abrirModalConNodo(node, headerHtml=''){
@@ -2068,10 +2109,10 @@ function textoHaceCuanto(iso){
   return `hace ${d} día${d===1?'':'s'}`;
 }
 // Lo cargado en un formulario: cada campo con id (sin archivos, contraseñas ni campos
-// deshabilitados) y las zonas de cada checklist de zonas. Alcanza para las fichas, el registro
+// deshabilitados), las zonas de cada checklist de zonas, las cuentas bancarias y los hijos. Alcanza para las fichas, el registro
 // de sittings y la entrevista (que suma lo suyo sin id: psicotécnico, notas y puntajes).
 function leerCamposFormulario(cont){
-  const campos = {}, zonas = {};
+  const campos = {}, zonas = {}, cuentas = {}, hijos = {};
   cont.querySelectorAll('input[id], textarea[id], select[id]').forEach(el=>{
     if(el.disabled || ['file','password','hidden','button','submit'].includes(el.type)) return;
     campos[el.id] = (el.type==='checkbox' || el.type==='radio') ? el.checked : el.value;
@@ -2080,12 +2121,23 @@ function leerCamposFormulario(cont){
     const prefijo = c.id.slice(0, -'-zonas-checklist'.length);
     zonas[prefijo] = leerZonasChecklist(prefijo);
   });
-  return { campos, zonas };
+  // Filas que se agregan y se quitan, sin id propio (27/12/2026: el borrador las perdía sin aviso).
+  cont.querySelectorAll('[id$="-cb-filas"]').forEach(c=>{ const p = c.id.slice(0, -'-cb-filas'.length); cuentas[p] = leerCuentasBancarias(p); });
+  cont.querySelectorAll('[id$="-hijos-list"]').forEach(c=>{ const p = c.id.slice(0, -'-hijos-list'.length); hijos[p] = leerHijosFamilia(p); });
+  return { campos, zonas, cuentas, hijos };
 }
 // Vuelve a poner lo leído. Avisa a cada campo como si se hubiera escrito (input y change), así
 // lo que depende de él se recalcula (la familia del registro, la edad, el precio); con
 // avisar=false solo pone los valores (redibujar una parte sin que cuente como un cambio).
-function ponerCamposFormulario(cont, { campos={}, zonas={} }={}, avisar=true){
+function ponerCamposFormulario(cont, { campos={}, zonas={}, cuentas={}, hijos={} }={}, avisar=true){
+  const ponerFilas = (id, filas)=>{
+    const el = cont.querySelector('#'+CSS.escape(id));
+    if(!el) return;
+    el.innerHTML = filas.join('');
+    if(avisar) avisarCambioFormulario(el);
+  };
+  Object.entries(cuentas).forEach(([prefijo, lista])=>ponerFilas(prefijo+'-cb-filas', (lista.length ? lista : ['']).map(htmlFilaCuentaBancaria)));
+  Object.entries(hijos).forEach(([prefijo, lista])=>ponerFilas(prefijo+'-hijos-list', lista.map(h=>filaHijoFamilia(h, false))));
   Object.entries(zonas).forEach(([prefijo, valor])=>{
     if(cont.querySelector(`#${CSS.escape(prefijo)}-zonas-field`)) setZonasChecklist(prefijo, valor);
   });
@@ -2098,14 +2150,25 @@ function ponerCamposFormulario(cont, { campos={}, zonas={} }={}, avisar=true){
     el.dispatchEvent(new Event('change', { bubbles:true }));
   });
 }
+// Lo que se cambia con un botón (quitar una fila, marcar una quincena) no dispara 'change' solo: sin esto
+// no entraba al borrador ni se preguntaba al cerrar.
+function avisarCambioFormulario(el){ el.dispatchEvent(new Event('change', { bubbles:true })); }
 // Un modal largo (ficha de niñera o de familia, registro de sitting) con borrador propio. Se
 // llama después de abrirlo y precargarlo. Si quedó un borrador de ese mismo formulario (se
 // recargó la página o se cayó la sesión con cambios sin guardar), se ofrece recuperarlo.
-function protegerModal(clave){
+// alAbrir: guardar en el borrador cómo estaba el formulario al abrirlo, para recuperar solo lo que se
+// tocó (borradorSinPisar). Para fichas que alguien más puede cambiar mientras tanto.
+// propios: lo que tiene solo ese formulario y no es un campo común: { leer() -> {id: valor}, poner({id: valor}),
+// nombrar(id, valor) -> [nombre, texto] para preguntar }.
+function protegerModal(clave, { conAlAbrir=false, propios=null }={}){
   const overlay = document.getElementById('editmodal');
   const box = overlay?.querySelector('.confirmbox');
   if(!box) return;
   overlay.dataset.borrador = clave;
+  const leerTodo = ()=>({ ...leerCamposFormulario(box), ...(propios ? { propios: propios.leer() } : {}) });
+  const alAbrir = conAlAbrir ? leerTodo() : undefined;
+  overlay._alAbrir = alAbrir;
+  overlay._propios = propios;
   const previo = leerBorrador(clave);
   if(previo){
     const aviso = document.createElement('div');
@@ -2121,21 +2184,57 @@ function protegerModal(clave){
     const aviso = document.getElementById('modal-borrador-aviso');
     if(aviso && aviso.dataset.clave===clave) aviso.dataset.clave = apartarBorrador(clave) || clave;
     marcarConCambios('modal');
-    programarBorrador(clave, ()=>leerCamposFormulario(box));
+    // Si otro modal ya reemplazó a este, no hay nada que leer: guardaría la ficha vacía encima del borrador.
+    programarBorrador(clave, ()=>box.isConnected ? { ...leerTodo(), alAbrir } : null);
   };
   box.addEventListener('input', alCambiar);
   box.addEventListener('change', alCambiar);
 }
-function recuperarBorradorModal(){
+/* Lo que hay que poner de un borrador para no pisar lo que cambió en la ficha después de escribirlo
+   (27/12/2026: la niñera cambia su tipo o su zona desde la app). Un campo que en el borrador quedó como
+   al abrir no se toca. Si se tocó y además cambió después, va a `choques` y se pregunta. */
+// `ahora`: la ficha al abrirla esta vez, no lo que la admin ya haya escrito encima.
+function borradorSinPisar(b, ahora){
+  const poner = { campos: {}, zonas: {}, cuentas: {}, hijos: {}, propios: {} }, choques = [];
+  const igual = (a, c) => JSON.stringify(a)===JSON.stringify(c);
+  Object.keys(poner).forEach(grupo=>Object.entries(b[grupo]||{}).forEach(([id, valor])=>{
+    const antes = b.alAbrir?.[grupo]?.[id], actual = ahora?.[grupo]?.[id];
+    if(antes!==undefined && igual(valor, antes)) return;
+    if(antes!==undefined && actual!==undefined && !igual(actual, antes) && !igual(actual, valor)) choques.push({ grupo, id, actual });
+    poner[grupo][id] = valor;
+  }));
+  return { poner, choques };
+}
+function textoChoqueBorrador(box, choques, propios){
+  const lista = choques.map(({ grupo, id, actual })=>{
+    if(grupo!=='campos' && grupo!=='zonas'){
+      const [nombre, texto] = grupo==='cuentas' ? ['Cuenta bancaria', actual.join(', ')]
+        : grupo==='hijos' ? ['Hijos', resumenHijosFamilia(actual)]
+        : propios.nombrar(id, actual);
+      return `${nombre} (ahora: ${texto || 'vacío'})`;
+    }
+    const campo = grupo==='zonas' ? box.querySelector(`#${CSS.escape(id)}-zonas-field`) : box.querySelector('#'+CSS.escape(id))?.closest('.field');
+    const nombre = campo?.querySelector('label')?.childNodes[0]?.textContent.trim() || 'un dato';
+    return `${nombre} (ahora: ${actual || 'vacío'})`;
+  }).join(' y ');
+  return `Después de que escribiste eso, en la ficha cambió ${lista}. ¿Poner igual lo que habías escrito? Con "Cancelar" queda lo de ahora y se recupera el resto.`;
+}
+async function recuperarBorradorModal(){
   const overlay = document.getElementById('editmodal');
   const aviso = document.getElementById('modal-borrador-aviso');
   const clave = aviso?.dataset.clave;
   const b = clave ? leerBorrador(clave) : null;
   aviso?.remove();
   if(!b){ toast('Ese borrador ya no está.', 'bad'); return; }
-  ponerCamposFormulario(overlay.querySelector('.confirmbox'), b);
+  const box = overlay.querySelector('.confirmbox');
+  const { poner, choques } = borradorSinPisar(b, overlay._alAbrir);
+  if(choques.length && !(await confirmarAccion(textoChoqueBorrador(box, choques, overlay._propios), 'Poner lo mío'))) choques.forEach(c=>delete poner[c.grupo][c.id]);
+  ponerCamposFormulario(box, poner);
+  const hayPropios = Object.keys(poner.propios).length > 0;
+  if(hayPropios && overlay._propios){ overlay._propios.poner(poner.propios); avisarCambioFormulario(box); }
   if(clave !== overlay.dataset.borrador) borrarBorrador(clave); // lo recuperado ya se guarda con la clave del formulario
-  toast('Listo: recuperaste lo que no se había guardado. Revisalo y tocá Guardar.');
+  const hayAlgo = Object.values(poner).some(g=>Object.keys(g).length);
+  toast(hayAlgo ? 'Listo: recuperaste lo que no se había guardado. Revisalo y tocá Guardar.' : 'Quedó lo que dice la ficha ahora. No había nada más para recuperar.');
 }
 async function descartarBorradorModal(){
   const aviso = document.getElementById('modal-borrador-aviso');

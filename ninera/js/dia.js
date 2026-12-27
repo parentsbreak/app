@@ -114,7 +114,7 @@ function refrescarTarjetasDia(){
   const abiertos = [...cont.querySelectorAll('.como-llegar:not([hidden])')].map(x => x.id);
   pintarTarjetasDia();
   avisarCambioBajoElDedo();
-  abiertos.forEach(id => { const el = document.getElementById(id); if(el) el.hidden = false; });
+  abiertos.forEach(id => alternarComoLlegarNinera(id)); // recién pintados, están cerrados
   errores.forEach(([id, texto]) => { const el = document.getElementById(id); if(el) el.textContent = texto; });
 }
 setInterval(refrescarTarjetasDia, 30000);
@@ -339,7 +339,7 @@ async function pantallaCierreSitting(id){
     return renderInicio();
   }
   marcarRuta(`#sitting/${id}/cierre`);
-  if(s.cerrado_en) return pantallaGraciasCierre();
+  if(s.cerrado_en){ borrarBorradorNinera(`cierre:${id}`); return pantallaGraciasCierre(); }
   comprobanteCierreElegido = null;
   if(s.tipo === 'traslado') return pantallaCierreTraslado(s);
   const radios = (nombre, opciones, onchange = '') => opciones.map(([valor, texto]) =>
@@ -355,7 +355,7 @@ async function pantallaCierreSitting(id){
       <input type="time" id="cierre-hora" value="${escaparHtml(horaInicialCierre(s))}" oninput="pintarDiferenciaCierre(${argJs(id)})">
       <p class="aviso-info" id="cierre-diferencia" aria-live="polite"></p>
     </div>
-    <button type="button" class="btn ghost ancho" onclick="horaAhoraCierre(${argJs(id)})">Se extendió el sitting</button>
+    <button type="button" class="btn ghost ancho" onclick="horaAhoraCierre()">Se extendió el sitting</button>
     ${htmlGastoCierre('¿Hubo algún gasto extra?')}
     <div class="field">
       <label for="cierre-comentarios">Comentarios extras</label>
@@ -384,6 +384,7 @@ async function pantallaCierreSitting(id){
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCierreSitting(${argJs(id)}))">Enviar</button>
     <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
+  cuidarLoEscritoNinera(`cierre:${id}`, mostrarGastoCierre);
   pintarDiferenciaCierre(id);
 }
 
@@ -430,6 +431,7 @@ function pantallaCierreTraslado(s){
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCierreTraslado(${id}))">Enviar</button>
     <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
+  cuidarLoEscritoNinera(`cierre:${s.id}`, mostrarGastoCierre);
 }
 
 // La hora elegida y si pasó la medianoche: antes (o igual) que el inicio es del día siguiente.
@@ -461,10 +463,11 @@ function pintarDiferenciaCierre(id){
   if(s && caja) caja.textContent = textoDiferenciaCierre(s, horaElegidaCierre(s));
 }
 // "Se extendió el sitting": la hora de ahora.
-function horaAhoraCierre(id){
+function horaAhoraCierre(){
   const input = document.getElementById('cierre-hora');
-  if(input) input.value = horaMvdNinera(Date.now());
-  pintarDiferenciaCierre(id);
+  if(!input) return;
+  input.value = horaMvdNinera(Date.now());
+  input.dispatchEvent(new Event('input', { bubbles: true })); // como si la hubiera escrito: la diferencia y lo guardado
 }
 function mostrarGastoCierre(){
   const marcado = document.querySelector('input[name="cierre-gasto"]:checked');
@@ -540,6 +543,7 @@ async function enviarCierreSitting(id){
     avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorCierre(err, s));
     return;
   }
+  borrarBorradorNinera(`cierre:${id}`);
   await terminarGuardadoNinera(vigente, '¡Gracias! El cierre ya quedó registrado.', '#inicio', () => {
     comprobanteCierreElegido = null;
     pantallaGraciasCierre();
@@ -565,6 +569,7 @@ async function enviarCierreTraslado(id){
     avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorCierre(err, s));
     return;
   }
+  borrarBorradorNinera(`cierre:${id}`);
   await terminarGuardadoNinera(vigente, '¡Gracias! El cierre ya quedó registrado.', '#inicio', () => {
     comprobanteCierreElegido = null;
     pantallaGraciasCierre();

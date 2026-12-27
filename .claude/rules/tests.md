@@ -145,7 +145,7 @@ paths:
 - `tests/precio-ninera-familia.spec.js` (31/10/2026): el precio de cada niñera con cada familia al registrar
   (Sittings, "+ Nueva solicitud", "Asignar niñera", el día de un fijo, el reemplazo, alinear el de hoy, "Otra
   hora" y "Fue otra" del Cierre de los fijos), la casilla "Guardar como precio de...", lectura que falla, base
-  sin la tabla, doble toque y escape. `tests/precio-ninera-ficha.spec.js`: "Precio por niñera" en la ficha de la
+  sin la tabla, doble toque, escape y guardar con la lectura en camino. `tests/precio-ninera-ficha.spec.js`: "Precio por niñera" en la ficha de la
   familia (agregar con precarga, par repetido, editar y borrar con otra admin, previstos, Realtime) y "Precio
   por familia" en la de la niñera. En la base: `supabase/pruebas/precios_ninera_familia.sql`, y los fijos con
   precio de niñera en `fijos_automaticos.sql` y `paridad_plata.sql`.
@@ -244,6 +244,21 @@ paths:
   `tests/ninera-cuenta.spec.js`.
 - `tests/ninera-sittings.spec.js`: "Próximos sittings" en el inicio de la niñera (sin montos, dirección solo
   confirmado, "Cómo llegar", `.ics`, sitting que cruza la medianoche, familia sin hijos cargados, base sin migrar).
+- `tests/historial-cargar-mas.spec.js` (27/12/2026): "Cargar registros más antiguos" en Sittings no repite ni saltea los del mismo
+  día, y avisa si la tanda falla.
+- `tests/avisos-doble-reserva.spec.js` (27/12/2026): cuándo avisa y cuándo no la doble reserva y la familia ya cubierta (cancelados,
+  pausas, reemplazantes, madrugada, la base que no contesta).
+- `tests/panel-lo-escrito.spec.js` (27/12/2026): que el panel no pierda ni pise lo escrito (mensaje de perfiles, dirección de otra admin,
+  copia a mano, chat de la ficha, filtros de Sittings, entrevista de cero que falla a la mitad).
+- `tests/ninera-borradores.spec.js` (27/12/2026): lo escrito sin enviar en el cierre, la ficha de la familia y carsitting (salir, recargar,
+  enviar, fallar, otra cuenta, 3 días).
+- `tests/fallas-chicas.spec.js` (27/12/2026): celular aceptado con app, "Ya fue N veces" con más de 1.000 registros, el puntito de la
+  Agenda, el mes del margen, la candidata suelta.
+- `tests/sitting-ninera-inactiva.spec.js` (27/12/2026): editar un registro de una niñera de baja conserva su `ninera_id`.
+- `tests/borrador-fichas.spec.js` (27/12/2026): el borrador de las fichas de niñera y familia trae también cuentas, hijos, temporada,
+  foto y categorías extra; lo que se cambia con un botón también pregunta al cerrar.
+- `tests/ninera-sin-pisar.spec.js` (27/12/2026): la niñera cambia su perfil o su temporada mientras una admin tiene la ficha o el
+  panel de temporadas abierto: se guarda solo lo que tocó la admin y, si las dos tocaron lo mismo, pregunta antes de pisar. También al recuperar un borrador viejo.
 - `tests/foto-propuesta.spec.js`: ficha de la niñera en el panel: "Perfil completado en la app", foto
   propuesta con "Usar como foto del CV" / "Descartar" (condicionados a `foto_propuesta_en`, fallas, 390 px).
 - `tests/simulador-pedidos.spec.js` (02/11/2026): el simulador del pedido por la app (`enviar_pedido_app`, `sugeridas_datos`, las RPC

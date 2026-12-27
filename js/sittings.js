@@ -31,7 +31,22 @@ function monthLabel(mesStr){
   return f.charAt(0).toUpperCase() + f.slice(1);
 }
 function findFamilia(nombre){ const n = normaliza(nombre); return sitFamilias.find(f=>normaliza(f.nombre)===n) || null; }
-function findNinera(nombre){ const n = normaliza(nombre); return sitNinieras.find(x=>normaliza(x.nombre)===n) || null; }
+// La niñera del registro que se está editando, si ya no está activa: sitNinieras trae solo las activas, y
+// sin esto cualquier edición (una nota) guardaba el registro sin su ninera_id (27/12/2026).
+let sitNineraDeBaja = null;
+// El registro que se edita, si salió de un pedido que todavía no pasó: cambiar la niñera va por "Cambiar de niñera"
+// (27/12/2026). Desde acá, la fila de la anterior en el pedido seguía confirmada y en su app le quedaba "¡Quedaste
+// seleccionada!".
+let sitDePedido = null;
+function cambiaNineraDelPedidoSit(nineraNombre){
+  if(!sitDePedido || sitEditId!==sitDePedido.id || document.getElementById('sit-cancelado')?.checked) return false;
+  return sitNineraSel && sitDePedido.ninera_id ? sitNineraSel.id!==sitDePedido.ninera_id : normaliza(nineraNombre)!==normaliza(sitDePedido.ninera_nombre||'');
+}
+function findNinera(nombre){
+  const n = normaliza(nombre);
+  if(sitNineraDeBaja && normaliza(sitNineraDeBaja.nombre)===n) return sitNineraDeBaja;
+  return sitNinieras.find(x=>normaliza(x.nombre)===n) || null;
+}
 
 async function renderSittings(body){
   sitMes = sitMes || currentMonthStr();
@@ -76,6 +91,12 @@ async function renderSittings(body){
   // Hoy) se encontraba con sitItems todavía vacío. Ahora se esperan las tres.
   await Promise.all([cargarSitLista(), cargarSitHistorial(), cargarIncidentes()]);
 }
+// Un cambio de otro lado (o el eco del propio guardado) trae los datos de nuevo sin rearmar la pantalla: los
+// filtros del historial, lo que ya se había cargado y "Mostrar más" quedan (27/12/2026).
+async function refrescarSittings(){
+  await cargarSitBase();
+  await Promise.all([cargarSitLista({ liviana: true }), cargarSitHistorial({ liviana: true }), cargarIncidentes()]);
+}
 let sitHistItems = [];
 let sitHistOffset = 0;
 let sitHistTotal = 0;
@@ -83,13 +104,14 @@ let sitHistLoadingMore = false;
 let sitHistMostrar = 10; // cuántas filas se ven de una — separado de cuántas se traen del servidor
 let sitListaMostrar = 15; // igual criterio para "Registros de [mes]", arriba del historial
 const SIT_HIST_PAGE = 200;
-async function cargarSitHistorial(){
+async function cargarSitHistorial({ liviana = false } = {}){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
-  const [{data:pagina, count}, {data:resenas}, {data:soloFamilias}] = await Promise.all([
-    sinPrevistos(sb.from('sittings_traslados').select('*', {count:'exact'})).order('fecha', {ascending:false}).range(0, SIT_HIST_PAGE-1),
+  const [{data:pagina, count, error}, {data:resenas}, {data:soloFamilias}] = await Promise.all([
+    sinPrevistos(sb.from('sittings_traslados').select('*', {count:'exact'})).order('fecha', {ascending:false}).order('id').range(0, Math.max(SIT_HIST_PAGE, liviana ? sitHistItems.length : 0)-1),
     sb.from('resenas_ninieras').select('ninera_nombre,puntuacion'),
     leerTodasLasFilas(()=>sinPrevistos(sb.from('sittings_traslados').select('familia_nombre')).order('id')), // solo esta columna: liviano aunque la tabla crezca, así el filtro de familia siempre tiene todas las opciones
   ]);
+  if(error){ const cont = document.getElementById('sithist-lista'); if(cont && !liviana) cont.innerHTML = errBox(error); return; }
   sitHistItems = pagina || [];
   sitHistOffset = sitHistItems.length;
   sitHistTotal = count!=null ? count : sitHistItems.length;
@@ -102,8 +124,9 @@ async function cargarSitHistorial(){
     sitHistResenas[k].suma += Number(r.puntuacion);
     sitHistResenas[k].cant += 1;
   });
-  llenarSelectFamiliasHistorial(soloFamilias||[]);
-  renderSitHistorial();
+  if(soloFamilias || !liviana) llenarSelectFamiliasHistorial(soloFamilias||[]);
+  if(document.getElementById('sithist-periodo')?.value==='custom') await renderSitHistorialCustom({ liviana });
+  else renderSitHistorial();
 }
 function llenarSelectFamiliasHistorial(filas){
   // llenar desplegable de familias agrupando variantes de mayúsculas/tildes/espacios como la misma familia
@@ -126,10 +149,20 @@ async function cargarSitHistorialMas(){
   if(sitHistLoadingMore || sitHistItems.length>=sitHistTotal) return;
   sitHistLoadingMore = true;
   renderSitHistorial();
-  const { data } = await sinPrevistos(sb.from('sittings_traslados').select('*')).order('fecha', {ascending:false}).range(sitHistOffset, sitHistOffset+SIT_HIST_PAGE-1);
-  sitHistItems = sitHistItems.concat(data||[]);
-  sitHistOffset = sitHistItems.length;
+  // Con el id como desempate (27/12/2026): ordenado solo por fecha, los registros del mismo día podían
+  // venir en otro orden en cada tanda, y en el corte uno salía dos veces y otro no salía.
+  const { data, error } = await sinPrevistos(sb.from('sittings_traslados').select('*')).order('fecha', {ascending:false}).order('id').range(sitHistOffset, sitHistOffset+SIT_HIST_PAGE-1);
   sitHistLoadingMore = false;
+  if(error){
+    toast('No se pudieron cargar los registros más antiguos. Probá de nuevo.', 'bad');
+    renderSitHistorial();
+    return;
+  }
+  // Si mientras tanto se cargó un registro nuevo, las tandas se corren un lugar: lo que ya está no se repite.
+  const yaEstan = new Set(sitHistItems.map(r=>r.id));
+  sitHistItems = sitHistItems.concat(data.filter(r=>!yaEstan.has(r.id)));
+  sitHistOffset += data.length;
+  if(!data.length) sitHistTotal = sitHistItems.length; // no queda nada más por traer
   renderSitHistorial();
 }
 function resenaBadge(nineraNombre){
@@ -193,7 +226,7 @@ function onSitHistFiltroChange(){
 /* Rango de fechas libre (ej. setiembre a noviembre 2025): consulta directa a la base,
    no depende de los 200 registros más recientes que se cachean para el resto de los filtros
    — así funciona bien incluso muy atrás en el histórico. */
-async function renderSitHistorialCustom(){
+async function renderSitHistorialCustom({ liviana = false } = {}){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
   const cont = document.getElementById('sithist-lista');
   if(!cont) return;
@@ -203,11 +236,12 @@ async function renderSitHistorialCustom(){
   if(hasta < desde){ cont.innerHTML = '<div class="empty">La fecha "hasta" tiene que ser posterior a la de "desde".</div>'; return; }
   const famF = document.getElementById('sithist-familia')?.value||'';
   const tipoF = document.getElementById('sithist-tipo')?.value||'';
-  cont.innerHTML = '<div class="empty"><span class="spinner dark"></span> Buscando…</div>';
+  if(!liviana) cont.innerHTML = '<div class="empty"><span class="spinner dark"></span> Buscando…</div>';
   const data = await sbLeer(
     sinPrevistos(sb.from('sittings_traslados').select('*')).gte('fecha', desde).lte('fecha', hasta).order('fecha', {ascending:false}),
-    'los registros de ese período', []
+    'los registros de ese período'
   );
+  if(!data && liviana) return; // queda lo que se veía
   let items = data || [];
   if(famF) items = items.filter(s=>normaliza(s.familia_nombre)===famF);
   if(tipoF) items = items.filter(s=>s.tipo===tipoF);
@@ -539,8 +573,8 @@ async function cargarSitBase(){
     leerFamiliasConTerminos('id,nombre,direccion,cobro_hora,pago_hora', q=>q.order('nombre')),
     sb.from('ninieras').select('id,nombre').eq('activa', true).order('nombre'),
   ]);
-  sitFamilias = fams || [];
-  sitNinieras = nins || [];
+  sitFamilias = fams || sitFamilias;
+  sitNinieras = nins || sitNinieras;
   await cargarTarifaTrasladoConfig();
 }
 
@@ -710,6 +744,7 @@ async function abrirModalSitForm(id=null){
     r = data;
   }
   sitEditId = id;
+  sitDePedido = r?.solicitud_id && !r.cancelado && !r.pagado && r.fecha >= todayISO() ? r : null;
   sitPrecioMotivo = r?.precio_motivo || '';
   sitTeniaVariantes = !!r?.precio_variantes;
   sitEsRegistroConocido = !!r || !!sitPrefill; // nuevo en blanco -> no corresponde "no hubo servicio"
@@ -718,7 +753,9 @@ async function abrirModalSitForm(id=null){
   sitAsignacionVariantes = r?.asignacion_id || sitAsignacionId;
   sitTipo = r ? r.tipo : (sitPrefill?.tipo==='traslado' ? 'traslado' : 'sitting');
   sitFamiliaSel = r ? (sitFamilias.find(f=>f.id===r.familia_id) || findFamilia(r.familia_nombre)) : (sitPrefill ? findFamilia(sitPrefill.familiaNombre||'') : null);
-  sitNineraSel = r ? (sitNinieras.find(n=>n.id===r.ninera_id) || findNinera(r.ninera_nombre)) : null;
+  const activa = r && sitNinieras.find(n=>n.id===r.ninera_id);
+  sitNineraDeBaja = r?.ninera_id && !activa ? { id: r.ninera_id, nombre: r.ninera_nombre } : null;
+  sitNineraSel = r ? (activa || findNinera(r.ninera_nombre)) : null;
   // Precio por niñera (01/11/2026): antes de abrir, los precios de esa familia y el precio propio del
   // fijo, así el pago sale con el de esa niñera y un registro hecho con ese precio no se toma como
   // puesto a mano. Un registro nuevo en blanco no espera nada (todavía no tiene familia).
@@ -860,7 +897,19 @@ function cargarPreciosSit({ reintentar=false }={}){
   const carga = { familiaId: fid, filas: null, leida: false };
   sitPrecios = carga;
   if(!fid) return null;
-  return leerPreciosNinera(fid).then(filas=>{ carga.filas = filas; carga.leida = true; });
+  carga.promesa = leerPreciosNinera(fid).then(filas=>{ carga.filas = filas; carga.leida = true; });
+  return carga.promesa;
+}
+// Guardar con la lectura en camino (27/12/2026): con internet lento el pago quedaba con la tarifa, sin
+// aviso. Se espera y el pago se recalcula. false: no guardar (apareció algo
+// que hay que revisar, o se cerró el formulario mientras tanto).
+async function esperarPreciosSit(){
+  if(sitTipo!=='sitting' || !sitPrecios.promesa || sitPrecios.leida) return true;
+  const token = modalToken;
+  while(sitPrecios.promesa && !sitPrecios.leida) await sitPrecios.promesa; // puede cambiar la familia en la espera
+  if(!modalSigueAbierto(token)) return false;
+  recalcularPorNineraSit();
+  return nadaNuevoTrasEsperarPrecios('sit-precios-aviso', 'sit-guardar-precio-wrap', sitNineraSel?.nombre);
 }
 function leerPreciosYRecalcularSit(opciones){
   const fid = sitFamiliaSel?.id || null;
@@ -1790,10 +1839,18 @@ function toggleSitEsFijo(){
   box.style.display = document.getElementById('sit-esfijo').checked ? 'block' : 'none';
 }
 async function guardarSitting(){
+  if(!(await esperarPreciosSit())) return;
   const familiaNombre = document.getElementById('sit-familia').value.trim();
   const nineraNombre = document.getElementById('sit-ninera').value.trim();
   const fecha = document.getElementById('sit-fecha').value;
   if(!familiaNombre || !nineraNombre || !fecha){ toast('Faltan familia, niñera o fecha.', 'bad'); return; }
+  if(cambiaNineraDelPedidoSit(nineraNombre)){
+    const regId = sitEditId;
+    if(!(await confirmarAccion('Este registro salió de un pedido. Para que vaya otra niñera usá "Cambiar de niñera": así les llega el aviso a las dos. Lo demás que cambiaste acá no se guarda.', 'Cambiar de niñera'))) return;
+    await cargarAgendaBase(); // niñeras y tarifas al día: la Agenda pudo no abrirse, o haberse leído hace rato
+    await abrirCambiarNinera(regId);
+    return;
+  }
   if(!sitEditId){
     if(!sitFamiliaSel && !(await confirmarNombreNuevo(familiaNombre, sitFamilias, 'familia'))) return;
     if(!sitNineraSel && !(await confirmarNombreNuevo(nineraNombre, sitNinieras, 'niñera'))) return;
@@ -1935,7 +1992,7 @@ async function guardarSitting(){
       };
       // Sin la familia cargada la base rechaza el fijo (26/12/2026): se dice antes, en vez de mostrar su error.
       const problema = nuevoFijo.familia_id ? problemaFijoNuevo(nuevoFijo) : `"${familiaNombre}" no está cargada en Familias. Cargala y creá el fijo desde la Agenda.`;
-      const choqueFijo = problema ? null : await chequearFijoNuevoContraTodo(nineraNombre, dias, registro.hora_inicio, registro.hora_fin);
+      const choqueFijo = problema ? null : await chequearFijoNuevoContraTodo(nineraNombre, dias, registro.hora_inicio, registro.hora_fin, null, sitGuardadoId);
       const seguirFijo = !problema && (await avisarSiFijoDuplicado(nuevoFijo)) && (await avisarSiDobleReserva(choqueFijo, nineraNombre, 'Crear igual'));
       if(problema) toast('Registro guardado, pero la asignación fija no se creó: '+problema, 'bad');
       else if(!seguirFijo){
@@ -2249,19 +2306,19 @@ function cambiarSitMesRel(delta){
   const lbl = document.getElementById('sit-mes-label'); if(lbl) lbl.textContent = monthLabel(sitMes);
   cargarSitLista();
 }
-async function cargarSitLista(){
+async function cargarSitLista({ liviana = false } = {}){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
   const wrap = document.getElementById('sit-list-wrap');
   const summary = document.getElementById('sit-summary');
   if(!wrap) return;
-  wrap.innerHTML = '<div class="empty"><span class="spinner dark"></span> Cargando…</div>';
+  if(!liviana) wrap.innerHTML = '<div class="empty"><span class="spinner dark"></span> Cargando…</div>';
   const desde = `${sitMes}-01`;
   const hasta = shiftMes(sitMes, 1)+'-01';
   const { data, error } = await sinPrevistos(sb.from('sittings_traslados').select('*')).gte('fecha', desde).lt('fecha', hasta).order('fecha', {ascending:false});
-  if(error){ wrap.innerHTML = errBox(error); return; }
+  if(error){ if(!liviana) wrap.innerHTML = errBox(error); return; }
   sitItems = data || [];
   sitGastosFamiliaPorRegistro = await cargarGastosFamiliaPorRegistro(sitItems.map(r=>r.id));
-  sitListaMostrar = 15; // se resetea cada vez que se recarga el mes, para no arrastrar un "mostrar todo" al cambiar de mes
+  if(!liviana) sitListaMostrar = 15; // se resetea cada vez que se recarga el mes, para no arrastrar un "mostrar todo" al cambiar de mes
   const cobrado = sitItems.reduce((s,r)=>s+(Number(r.cobro_familia)||0), 0);
   const pagado = sitItems.reduce((s,r)=>s+(Number(r.pago_ninera)||0), 0);
   summary.innerHTML = `

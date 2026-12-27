@@ -123,6 +123,7 @@ async function pantallaCarsitting(volver = '#inicio'){
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCarsitting())">Enviar</button>
     <button type="button" class="link-boton" onclick="irA(volverDeCarsitting)">Volver</button>
   </main>`);
+  cuidarLoEscritoNinera('carsitting');
 }
 
 function elegirFotoCarsitting(input){
@@ -194,6 +195,7 @@ async function enviarCarsitting(){
   }
   fotosCarsittingElegidas = {};
   fotosCarsittingSubidas = {};
+  borrarBorradorNinera('carsitting');
   await terminarGuardadoNinera(vigente, '¡Listo! El equipo va a revisar los datos del auto.', volverDeCarsitting, () => pintarMensajeNinera('¡Listo! Gracias.', `<p class="helper">El equipo lo va a revisar.</p>
     <button type="button" class="btn primary ancho" onclick="irA(volverDeCarsitting)">${textoVolverCarsitting()}</button>`));
 }

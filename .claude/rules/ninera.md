@@ -28,6 +28,10 @@ paths:
   "Completa esto una sola vez" sale a todas la primera vez que entran (`perfil_app_en` vacío, Diego
   29/10/2026), aunque ya tengan zona. Al aprobar, la foto anterior del CV se borra de `ninieras-fotos`
   si es de ese bucket y ninguna otra ficha la usa (`borrarFotoAnteriorCv`).
+- Lo que ella cambia desde la app no se pisa (27/12/2026): todo guardado del panel sobre tipo, zona, cuenta o temporada pasa por
+  `guardarNineraSinPisar` (ninieras.js): manda solo lo que tocó la admin, con la condición de `perfil_actualizado_en` y
+  `temporada_actualizada_en` como estaban al abrir; si las dos tocaron lo mismo, pregunta. Recuperar un borrador
+  de esa ficha sigue la misma regla (`borradorSinPisar`, core.js).
 - Guía obligatoria y firma anual (02/11/2026, etapa 4, decisiones 8): el contenido es `ninera/guia/contenido.json`, armado desde
   `docs/fase1/guia-original.html` con `node scripts/guia-desde-html.mjs` (si cambia la fuente o la versión, también
   `app_config 'guia'` por migración: la base tiene la lista de las 20 lecciones obligatorias). El texto de la guía queda en voseo,
@@ -147,3 +151,5 @@ paths:
 - Push y niñeras (26/10/2026): `push_subscriptions.user_id` identifica los dispositivos de niñeras
   (política `push_propias`); `enviar-push-urgentes` V11 manda solo a las filas con `user_id` nulo
   (admins). Los avisos a niñeras van por la cola de la etapa 3.
+- Lo escrito sin enviar (27/12/2026): un formulario largo llama a `cuidarLoEscritoNinera(que)` (base.js) después de `pintar`, y a
+  `borrarBorradorNinera(que)` cuando la base lo guardó. Un valor que pone el código avisa con un evento `input`. Las fotos no se guardan.

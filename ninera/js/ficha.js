@@ -100,6 +100,7 @@ async function pantallaFichaFamilia(id){
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>guardarFichaFamilia(${argJs(id)}))">Guardar la ficha</button>
     <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
+  cuidarLoEscritoNinera(`ficha:${id}`);
 }
 
 function mensajeErrorFicha(err){
@@ -125,6 +126,7 @@ async function guardarFichaFamilia(id){
     avisarFallaGuardadoNinera(vigente, aviso, mensajeErrorFicha(err));
     return;
   }
+  borrarBorradorNinera(`ficha:${id}`);
   const texto = '¡Gracias! La ficha quedó guardada.';
   await terminarGuardadoNinera(vigente, texto, '#inicio', () => pintarMensajeNinera(texto, '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>'));
 }

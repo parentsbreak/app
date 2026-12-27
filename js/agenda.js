@@ -522,8 +522,8 @@ async function precargarPagoHoraAgenda(){
     // Mientras se lee, la tarifa: guardar en ese momento no puede dar un pago de $0 (revisión final,
     // 31/10/2026). Cuando llega la lectura se corrige con el precio de la niñera (si no se tipeó a mano).
     aplicarPagoHoraAgenda(f);
-    carga.filas = await leerPreciosNinera(f.id);
-    carga.leida = true;
+    carga.promesa = leerPreciosNinera(f.id).then(filas=>{ carga.filas = filas; carga.leida = true; });
+    await carga.promesa;
     if(agendaPreciosFam!==carga || familiaNuevaSolicitud()?.id!==f.id) return; // mientras tanto cambió la familia
   }
   aplicarPagoHoraAgenda(f);
@@ -536,6 +536,17 @@ function aplicarPagoHoraAgenda(f){
     actualizarAgendaPagoPreview();
   }
   pintarGuardarPrecioAgenda();
+}
+// Guardar con la lectura en camino (27/12/2026): como esperarPreciosSit (sittings.js). Sin niñera no hay
+// pago que calcular: no se espera nada.
+async function esperarPreciosAgenda(){
+  if(document.getElementById('agenda-tipo')?.value!=='sitting' || !nineraNuevaSolicitud()) return true;
+  if(!agendaPreciosFam.promesa || agendaPreciosFam.leida) return true;
+  const token = modalToken;
+  while(agendaPreciosFam.promesa && !agendaPreciosFam.leida) await agendaPreciosFam.promesa;
+  if(!modalSigueAbierto(token)) return false;
+  aplicarPagoHoraAgenda(familiaNuevaSolicitud());
+  return nadaNuevoTrasEsperarPrecios('agenda-precios-aviso', 'agenda-guardar-precio-wrap', nineraNuevaSolicitud()?.nombre);
 }
 // La lectura de los precios falló (la tabla existe): el precio por hora va con la tarifa, con el aviso a
 // la vista (avisoPreciosNoLeidosTarifa, core.js). Solo con niñera elegida: sin niñera no se guarda pago.
@@ -790,6 +801,7 @@ async function guardarSolicitud(){
   return await guardarSolicitudPuntual();
 }
 async function guardarSolicitudPuntual(){
+  if(!(await esperarPreciosAgenda())) return;
   const familiaTxt = document.getElementById('agenda-familia').value.trim();
   const tipo = document.getElementById('agenda-tipo').value;
   const zona = leerZonasChecklist('agenda');
@@ -1026,8 +1038,8 @@ async function guardarAsignacionFijaNueva(){
   if(!(await avisarSiFijoDuplicado({ familia_id: base.familia_id, ninera_nombre: nineraNombre, dias, vigente_desde: desde }))) return;
   let choque = null;
   for(const fila of filas){
-    choque = await chequearFijoNuevoContraTodo(nineraNombre, fila.dias, fila.hora_inicio, fila.hora_fin);
-    if(choque) break;
+    choque = await chequearFijoNuevoContraTodo(nineraNombre, fila.dias, fila.hora_inicio, fila.hora_fin) || choque;
+    if(choque && !choque.sinLeer) break;
   }
   if(!(await avisarSiDobleReserva(choque, nineraNombre, 'Crear igual'))) return;
   const { error } = await escribirAsignacion(p=>sb.from('asignaciones').insert(p), filas);
@@ -1083,6 +1095,21 @@ async function guardarAsignacionDirecta(solicitudId){
     pago: redondearPago(document.getElementById('agenda-asignar-pago').value), snIdApp: sel.dataset.snApp || null,
   });
 }
+/* La dirección de una familia que no la tenía (27/12/2026): si mientras se escribía otra admin cargó una distinta,
+   no se pisa. Devuelve { error } o { otra: la que ya está }; sin ninguna de las dos, quedó la escrita. */
+async function guardarDireccionSiFalta(familiaId, direccion){
+  const leer = ()=> sb.from('familias').select('direccion').eq('id', familiaId).single();
+  const { data, error } = await leer();
+  if(error) return { error };
+  const distinta = d => { const t = String(d || '').trim(); return t && t !== direccion ? t : null; };
+  if(String(data.direccion || '').trim()) return { otra: distinta(data.direccion) };
+  const cambio = sb.from('familias').update({ direccion }).eq('id', familiaId);
+  const { data: filas, error: e2 } = await (data.direccion == null ? cambio.is('direccion', null) : cambio.eq('direccion', data.direccion)).select('id');
+  if(e2) return { error: e2 };
+  if(filas?.length) return {};
+  const ahora = await leer(); // la cargaron justo entre la lectura y el guardado
+  return ahora.error ? { error: ahora.error } : { otra: distinta(ahora.data.direccion) };
+}
 /* La asignación de una niñera a un pedido (etapa 6, 01/11/2026): la comparten "Guardar asignación" de "Elegir
    niñeras" y "Asignar" de "Pedidos en curso" (abrirAsignarPedido, pedidos.js), así la regla de dos admins a la
    vez vive en un solo lugar. Las dos pantallas usan los mismos campos: #agenda-asignar-direccion (solo si a
@@ -1112,8 +1139,13 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   // (la niñera elegida la necesita para llegar).
   if(campoDireccion){
     const familiaId = familia?.id || s.familia_id;
-    const { error: eDir } = await sb.from('familias').update({ direccion }).eq('id', familiaId);
+    const { error: eDir, otra } = await guardarDireccionSiFalta(familiaId, direccion);
     if(eDir){ aviso(errBox(eDir) + '<div class="warnbox">No se pudo guardar la dirección. No se asignó.</div>'); return false; }
+    if(otra){
+      if(campoDireccion.isConnected) campoDireccion.value = otra;
+      aviso(`<div class="warnbox">Alguien más ya cargó la dirección de la familia: "${escaparHtml(otra)}". No se asignó todavía.${yaChequeado ? '' : ' Si está bien, tocá de nuevo; si no, corregila en la ficha de la familia.'}</div>`);
+      return false;
+    }
   }
   // Primero se toma el pedido, con la condición de que siga sin asignar: si otra admin lo asignó
   // (o lo canceló) mientras se elegía, no se carga una segunda niñera ni un segundo registro
@@ -1139,7 +1171,8 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   avisarResultadoAsignacion(resultado);
   // Después, el mensaje para la madre (pantalla 5), con la Agenda al día atrás si está a la vista.
   // Lo mismo con "Pedidos en curso" de Hoy, si se asignó desde ahí: el pedido sale de la tarjeta de atrás.
-  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge) : null;
+  // El puntito de "Agenda" en el menú se ve desde cualquier pantalla: se actualiza siempre (27/12/2026).
+  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge) : actualizarAgendaBadge();
   const recargaHoy = document.getElementById('dash-pedidos') ? cargarPedidosEnCurso() : null;
   await Promise.all([abrirConfirmacionMadre(s.id, ninera.nombre), recarga, recargaHoy]);
   return true;
@@ -2296,7 +2329,10 @@ async function abrirCambiarNinera(regId){
   cambioNinera = { r, token: modalToken }; // el modal de este cambio: lo que llega tarde de otro no pinta
   attachAutocomplete('cambio-ninera', 'cambio-ninera-dropdown',
     ()=>agendaNinierasBase.filter(n=>nineraHaceTipo(n, r.tipo) && n.id!==r.ninera_id), ()=>{
-      precargarPagoCambioNinera();
+      // Guardar espera esta lectura (27/12/2026): si no, la nueva quedaba con el pago de la anterior.
+      const st = cambioNinera, lectura = precargarPagoCambioNinera();
+      st.lectura = lectura;
+      lectura.then(()=>{ if(st.lectura===lectura) st.lectura = null; });
       // Un traslado a una niñera sin el carsitting aprobado (etapa 10): aviso sin frenar.
       const n = nineraCambioElegida();
       if(r.tipo==='traslado') pintarAvisoCarsitting('cambio-ninera-carsitting-aviso', n ? n.id : null, n ? n.nombre : '');
@@ -2331,6 +2367,12 @@ async function guardarCambioDeNinera(){
   const warn = document.getElementById('cambio-ninera-warn');
   const aviso = html => { if(warn) warn.innerHTML = html; };
   aviso('');
+  if(st.lectura){
+    while(st.lectura) await st.lectura;
+    if(!modalSigueAbierto(st.token)) return; // se cerró mientras tanto
+    const falla = document.getElementById('cambio-ninera-precios-aviso')?.textContent;
+    if(falla){ toast(falla, 'bad'); return; } // recién ahora se ve: que lo revise antes de guardar
+  }
   const n = nineraCambioElegida();
   if(!n){ aviso('<div class="warnbox">Elegí una niñera de la lista.</div>'); return; }
   const pago = redondearPago(Number(document.getElementById('cambio-ninera-pago')?.value)||0);
@@ -2385,7 +2427,9 @@ async function guardarCambioDeNinera(){
   }
   cambioNinera = null;
   toast(`Listo, ahora va ${n.nombre}.`);
-  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge) : null;
+  // Desde Sittings ("Editar este registro", 27/12/2026) la que se ve atrás es su lista.
+  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge)
+    : document.getElementById('sit-list-wrap') ? cargarSitLista({ liviana: true }) : null;
   await Promise.all([abrirConfirmacionMadre(r.solicitud_id, n.nombre), recarga]);
 }
 // Deja las filas del pedido como estaban: las que se pasaron a 'rechazada' vuelven a 'confirmada' y la nueva vuelve
@@ -2499,6 +2543,7 @@ const RT_RECARGA_LIVIANA = {
   // conciliación con el extracto, y reconstruir RR.HH. borraba una entrevista a medio llenar
   // cada vez que entraba una candidata nueva por el formulario público.
   finanzas: 'refrescarFinanzasCompleto',
+  sittings: 'refrescarSittings', // 27/12/2026: el propio guardado borraba los filtros del historial
   rrhh: 'refrescarRrhhSinPisarEntrevista',
 };
 // Eco del propio guardado (27/10/2026, parpadeo en Niñeras): guardar ya recarga la lista

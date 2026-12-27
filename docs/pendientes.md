@@ -40,14 +40,10 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Perfil por dentro (27/12/2026, rediseño PR 4), para probar en el iPhone real: el botón "Elegir foto" (cámara y galería) en el Perfil,
   carsitting, RCP y cierre. La lista de bancos (`BANCOS_NINERA`, perfil.js) la confirma Diego. La ficha del panel tiene su propia lista,
   más corta (`BANCOS_CUENTA`, core.js): los demás salen ahí como "Otro".
-- Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
-  Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Sin borrador del cuadro del
-  chat en la ficha del panel (si se cierra, se pierde lo escrito). Probar en un iPhone real: el textarea
+- Etapa 3 (30/10/2026): pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Probar en un iPhone real: el textarea
   del chat con el teclado abierto (`100dvh`) y un push con la app ya abierta.
 - Etapa 9 (31/10/2026): apagar `temporada.html`, `temporada-ninera`, `TEMPORADA_URL` y el mensaje de difusión
   cuando todas las activas tengan la app (PR aparte, con OK; `decisiones.md` 10).
-- Etapa 9 (31/10/2026): la corrección de la temporada desde el panel no se condiciona a `temporada_actualizada_en`:
-  puede pisar un guardado que la niñera acaba de hacer en la app (igual que "Editar").
 - Etapa 9 (31/10/2026): probar en un iPhone real el teclado del campo "¿Dónde?" de la temporada y los pasos para
   activar los avisos en Ajustes.
 - Etapa 5 (01/11/2026): `app_config 'pedidos_app'.solo_practica` está prendido (por la app solo salen pedidos de práctica, a
@@ -63,13 +59,9 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   pedirlo (`window.open` tras un `await`, como los tickets): probar en el iPhone que Safari no lo bloquee. La fila "Guía" de la ficha no
   se actualiza sola si la niñera firma con la ficha abierta (sin Realtime).
 - Etapa 7 (02/11/2026): "Sitting en curso" y los cierres de "Cierre de los fijos" se leen al abrir Hoy (sin Realtime: sitting_eventos y
-  sitting_cierres no están en la publicación; los avisos abren Hoy de nuevo). El cierre de la niñera no guarda borrador (si sale de la
-  pantalla, se pierde lo escrito). Si cargar el gasto falla al revisar, queda revisado y hay que cargarlo a mano (lo dice el aviso).
+  sitting_cierres no están en la publicación; los avisos abren Hoy de nuevo). Si cargar el gasto falla al revisar, queda revisado y hay que cargarlo a mano (lo dice el aviso).
   "Lo que dijeron las niñeras" mira los últimos 60 sittings de la familia. Los advisors marcan sin índice `sitting_cierres.gasto_id` y
   `sitting_eventos.ninera_id` (tablas chicas, INFO). Probar en el iPhone real el campo de la hora y la foto del comprobante.
-- Etapa 8 (02/11/2026): cambiar la niñera desde "Editar este registro" (Sittings) en vez de "Cambiar de niñera" avisa igual a las
-  dos (trigger), pero la fila de la anterior sigue `confirmada`: si no había visto sus datos, le queda "¡Quedaste seleccionada!" en el
-  inicio. OK del orquestador (02/11/2026): que "Editar este registro" use "Cambiar de niñera" cuando el registro sale de un pedido.
 - Etapa 10 (02/11/2026): "Carsitting para revisar" se lee al abrir Hoy (sin Realtime). Las fotos que se reemplazan o que se
   subieron en un envío que falló quedan en el bucket sin usar (no se borran). Probar en el iPhone real los 7 campos de foto (cámara o
   galería) y el envío con datos móviles. Plan de apagado del carsitting viejo, cuando todas las activas que hacen traslados tengan la
@@ -88,18 +80,15 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Etapa 8 (02/11/2026, orquestador): si falla el paso 3 de "Cambiar de niñera" (el registro) y se vuelve atrás, la anterior vuelve a
   `confirmada` y el trigger `solicitud_ninieras_al_confirmar` le manda a la nueva "Gracias por responder, ya quedó cubierto" (es
   cierto, pero sobra). El "No puede" de un cambio de un fijo abre la Agenda sin el fijo a la vista (`?ir=agenda`); solo se ve en el modal del
-  registro de un día. La ficha de la niñera no guarda borrador (si sale de la pantalla, se pierde lo escrito). Probar en el iPhone
+  registro de un día. Probar en el iPhone
   real el formulario de la ficha con el teclado y la tarjeta del cambio desde un push.
-- Etapa 6 (01/11/2026): el historial de "Ya fue N veces" (`historialPedidosEnCurso`) no tiene tope de filas (PostgREST corta en 1.000) y
-  se vuelve a leer con cada evento de Realtime de Hoy; conviene una RPC de conteo como `sugeridas_datos`. Además compara el nombre de la
+- Etapa 6 (01/11/2026): el historial de "Ya fue N veces" (`historialPedidosEnCurso`) se vuelve a leer con cada evento de Realtime de Hoy; conviene una RPC de conteo como `sugeridas_datos`. Además compara el nombre de la
   familia tal cual y `sugeridas_datos` lo normaliza: en historia vieja pueden dar números distintos.
 - Etapa 6 (01/11/2026): quedan líneas viejas con "·" (la cabecera del modal de la solicitud, entre otras); un PR de limpieza de textos.
   El botón del modal de la Agenda sigue diciendo "Cancelar solicitud" (la tarjeta de Hoy dice "Cancelar el pedido").
-- Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) ignora el error de sus lecturas (si fallan, no avisa) y lee toda `asignaciones`
-  en cada asignación. `actualizarAgendaBadge` no se refresca al asignar desde fuera de la Agenda.
-- Etapa 6 (01/11/2026): tildar "Revisé su perfil" en "Perfiles para la madre" rearma el mensaje y pisa lo tipeado a mano. Guardar la
-  dirección pisa sin condición la que otra admin acaba de cargar; la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
-  en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo. "Cómo llegar" no cambia `aria-expanded`.
+- Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) lee toda `asignaciones` en cada asignación.
+- Etapa 6 (01/11/2026): la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
+  en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo.
 - Etapa 5 (02/11/2026): un ticket que se cierra sin pasar a la Agenda queda `borrador` y no se puede retomar. Propuesta: "Pedidos sin
   terminar" en "Pegar WhatsApp".
 - Etapa 5 (02/11/2026): si el modelo marca cambio / cancelación y era un pedido nuevo, no hay salida. Propuesta: botón "Es un pedido
@@ -109,19 +98,12 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Push de una elegida que ya vio sus datos (01/11/2026): no puede mostrarlos (`ninera_mis_pedidos` ya no devuelve su fila; hoy sale el
   texto neutro "Si te eligieron, lo ves en Próximos sittings."). Para mostrarlos, que la lectura la siga devolviendo hasta la fecha o
   llevar el id de la solicitud en la URL (migración).
-- Test intermitente (01/11/2026): en local, `ninera-temporada.spec.js:122` con la suite completa; pasa solo. Revisar sus esperas
-  fijas (`waitForTimeout`). (El del alta de niñera en el CI era el foco a los 30 ms del modal; arreglado el 03/11/2026.)
-- Cron `enviar-avisos` (30/10/2026): corre cada minuto y deja 1.440 filas por día en
-  `cron.job_run_details`, que nadie purga. Programar un borrado de las de más de unos días (o del job
-  entero) antes de que pese.
 - Push del chat a admins (30/10/2026): `admins_activas_mails()` incluye toda cuenta activa de
   `usuarias_autorizadas`, también la de desarrollo. Pregunta para Diego: filtrar por rol (solo
   duena / socia) o que él apague "Mensajes de niñeras" en sus preferencias.
 - Perfil de la niñera (27/10/2026): un segmento de zona que no es un grupo de `zona_grupos` se pierde cuando
   ella guarda desde la app. Pregunta de producto para Diego: ¿se conserva o se descarta?
 - `.ics` de "Próximos sittings" (27/10/2026): falta probar la descarga en la app instalada en un iPhone real.
-- "Editar" en la ficha de la niñera (panel, 27/10/2026) puede pisar un cambio que ella acaba de hacer desde
-  la app (cuenta bancaria, zonas, tipo): condicionar el guardado a `perfil_actualizado_en`, como la foto.
 - `ninera-cuenta`: con `email_exists` (cuenta huérfana de un alta anterior, por ejemplo si falló
   borrarla) buscar el usuario por mail y vincularlo; hoy da 500 en cada reintento.
 - `ninera-cuenta`: en un reset con dos pedidos en paralelo gana el último `updateUserById`; conviene
@@ -130,10 +112,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - `eliminarNinera` con cuenta deja el usuario de Auth y sus suscripciones push.
 - Simulador: las llamadas de auth (`/auth/v1/token`, `/logout`) van a `estado.escrituras` y pasan
   por `estado.fallar`; separarlas en `estado.auth` cuando moleste.
-- `resolverCambioTelefono` (celular aceptado desde la página de temporada) no avisa que una niñera
-  con app necesita un link nuevo ni refresca la fila "App" de la ficha.
-- `copiarAlPortapapeles` en el panel: si el portapapeles falla, el modal de copia a mano reemplaza
-  la ficha abierta.
 - Los textos provisorios de `textos-provisorios.md` esperan la confirmación de las dueñas.
 - Celular obligatorio (27/10/2026): si Diego lo pide, exigirlo también con `problemaCelularNinera` en
   `contratar` (postulantes.js), `crearNineraRapida` (sittings.js) y `resolverCambioTelefono`
@@ -208,11 +186,9 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   (fase 1, etapa 10).
 
 ## Errores encontrados en la auditoría (21/10/2026)
-- Finanzas: el balance termina siempre en el mes actual aunque se navegue a otro, y el subtítulo
-  del margen no cambia de mes.
+- Finanzas: el balance de varios meses termina siempre en el mes actual aunque se navegue a otro. Pregunta para Diego: ¿que siga al mes elegido?
 - `chequearFijoNuevoContraTodo` corre dentro de un loop por día (fijo con horario por día);
   `abrirModalAsignar` lee toda la historia de registros cada vez que se abre.
-- Editar un registro de una niñera inactiva deja `ninera_id` nulo (`cargarSitBase` trae solo activas).
 - Borrar una familia borra sus fijos en cascada (FK `ON DELETE CASCADE`): conviene baja lógica.
   "Descartar" una candidata es un DELETE físico: decidido (21/10/2026) que pase al estado
   `descartada`; va en el PR de Postulantes del rediseño.
@@ -223,20 +199,10 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   condición `.eq('pagado', false)`.
 - `registrarSittingFijoDeHoy` con un previsto ya creado y "Otra hora" pisan cobro y pago sin variantes pero
   dejan `precio_variantes` como estaba (31/10/2026).
-- Sittings no está en `RT_RECARGA_LIVIANA` (agenda.js): el propio guardado reconstruye el módulo y
-  pierde los filtros del historial.
 - `reescribirZonasConTexto` / `refrescarTrasCambioDeZonas` (core.js, 27/10/2026): al corregir una zona
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,
   27/10/2026): conviene una vista o RPC con los conteos por niñera (30 días, total, última fecha).
-
-## Encontrado en la revisión del 26/12/2026
-- Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
-  Son lecturas rechazadas, pero hay que simular con `context.route`.
-- Avisos de doble reserva de más (solo avisan): `chequearDobleReservaDB` (core.js) cuenta los registros cancelados, los días pausados y el
-  día de un fijo que hizo una reemplazante; y un sitting nuevo con "es fijo" (sittings.js) choca con el registro recién guardado.
-- `chequearFamiliaYaCubierta` (core.js) mira solo el mismo día: no ve a otra niñera en la madrugada siguiente.
-- "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
 
 ## WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de
@@ -280,8 +246,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
 - Login (31/10/2026, Diego): sin ninguna passkey en el dispositivo, "Entrar con Face ID / Touch ID"
   muestra "Ocurrió un error inesperado". Tiene que decir algo claro, tipo "Todavía no activaste Face ID
   en este dispositivo: entrá con mail y contraseña" (`entrarConPasskey`, auth.js).
-- "Deshacer" al marcar cobrada o pagada una intermediación (23/10/2026, más adelante): hoy solo lo
-  tienen los sittings en Por cobrar / Por pagar (`toast` con `{deshacer}` y `deshacerMarca`, finanzas.js).
 - Guía "Cómo se hace" dentro de la app (13/10/2026), BAJA PRIORIDAD (20/10/2026: saben hacer
   todo, el problema es el tiempo; priorizar que las tareas sean más rápidas): guía de uso que
   incluya cómo activar Face ID / Touch ID (una passkey por dispositivo, en Safari).

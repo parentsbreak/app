@@ -684,7 +684,8 @@ async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahor
       const limit = url.searchParams.get('limit');
       filas = filas.slice(offset, limit ? offset + Number(limit) : undefined);
       if (estado.maxFilas) filas = filas.slice(0, estado.maxFilas);
-      const headers = { 'content-range': `${offset}-${offset + Math.max(filas.length - 1, 0)}/${total}` };
+      // Como Supabase, el navegador puede leer el total (sin exponerlo, `count` llegaba siempre vacío).
+      const headers = { 'access-control-expose-headers': 'Content-Range', 'content-range': `${offset}-${offset + Math.max(filas.length - 1, 0)}/${total}` };
       if (metodo === 'HEAD') return route.fulfill({ status: 200, headers, body: '' });
       return responder(filas, { headers });
     }

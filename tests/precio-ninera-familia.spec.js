@@ -1038,3 +1038,127 @@ test.describe('precio guardado hoy: el sitting de hoy del fijo (M1)', () => {
     verificarLimpio(e);
   });
 });
+
+// 27/12/2026: con internet lento se podía guardar antes de que llegara el precio de la niñera, y el pago
+// quedaba con la tarifa sin ningún aviso. Guardar espera esa lectura; si falla, no guarda y lo dice.
+test.describe('guardar mientras todavía se lee el precio de la niñera', () => {
+  // La lectura queda retenida hasta llamar a la función que devuelve: ahí responde (o falla).
+  async function retenerPrecios(page) {
+    let soltar;
+    const listo = new Promise(res => { soltar = res; });
+    await page.route(/precios_ninera_familia/, async r => {
+      if (r.request().method() !== 'GET') return r.fallback();
+      return (await listo) === 'falla' ? r.fulfill({ status: 500, json: { code: 'XX000', message: 'falla simulada' } }) : r.fallback();
+    });
+    return soltar;
+  }
+  const RUIDO = { ignorar: [/status of 500/] };
+
+  test('Sittings: espera y guarda con el precio de la niñera', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCon({ precios: [precio(ID.fUno, ID.nCarla, 300)] }) });
+    const soltar = await retenerPrecios(page);
+    await nuevoSitting(page);
+    await expect(page.locator('#sit-pago')).toHaveValue('750'); // la tarifa, mientras se lee
+    await guardarSit(page);
+    await page.waitForTimeout(300);
+    expect(escrituras(e, 'sittings_traslados', 'POST')).toEqual([]);
+    soltar();
+    await expect(page.locator('#editmodal')).toHaveCount(0);
+    expect(escrituras(e, 'sittings_traslados', 'POST')).toHaveLength(1);
+    expect(escrituras(e, 'sittings_traslados', 'POST')[0].cuerpo).toMatchObject({ ninera_id: ID.nCarla, pago_ninera: 900 });
+    verificarLimpio(e);
+  });
+
+  test('Sittings: si la lectura falla no guarda y avisa; tocar Guardar de nuevo va con la tarifa', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCon({ precios: [precio(ID.fUno, ID.nCarla, 300)] }) });
+    const soltar = await retenerPrecios(page);
+    await nuevoSitting(page);
+    await guardarSit(page);
+    soltar('falla');
+    await expect(page.locator('#sit-precios-aviso')).toHaveText(avisoNoLeido('Carla Ejemplo'));
+    await expect(page.locator('#editmodal button', { hasText: /^Guardar registro$/ })).toBeEnabled();
+    expect(escrituras(e, 'sittings_traslados', 'POST')).toEqual([]);
+    await guardarSit(page);
+    await expect(page.locator('#editmodal')).toHaveCount(0);
+    expect(escrituras(e, 'sittings_traslados', 'POST')[0].cuerpo).toMatchObject({ pago_ninera: 750 });
+    verificarLimpio(e, RUIDO);
+  });
+
+  test('Sittings: cerrar el formulario mientras espera no guarda nada', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCon({ precios: [precio(ID.fUno, ID.nCarla, 300)] }) });
+    const soltar = await retenerPrecios(page);
+    await nuevoSitting(page);
+    await guardarSit(page);
+    await page.evaluate(() => cerrarModal());
+    soltar(); // enseguida, mientras el formulario todavía se está yendo
+    await page.waitForTimeout(500);
+    expect(escrituras(e, 'sittings_traslados', 'POST')).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('"+ Nueva solicitud": espera y asigna con el precio de la niñera', async ({ page }) => {
+    const e = await abrirApp(page, { datos: conDireccionDos(datosCon({ precios: [precio(ID.fDos, ID.nAna, 300)] })) });
+    const soltar = await retenerPrecios(page);
+    await nuevaSolicitud(page);
+    await elegirNineraAgenda(page, 'ana', 'Ana Ficticia');
+    await expect(page.locator('#agenda-pago-hora')).toHaveValue('260');
+    await guardarSolicitud(page);
+    await page.waitForTimeout(300);
+    expect(escrituras(e, 'solicitudes', 'POST')).toEqual([]);
+    soltar();
+    await cerrarConfirmacionMadre(page);
+    expect(escrituras(e, 'solicitud_ninieras', 'POST')[0].cuerpo).toMatchObject({ ninera_id: ID.nAna, pago_ninera: 900 });
+    expect(escrituras(e, 'sittings_traslados', 'POST')[0].cuerpo).toMatchObject({ ninera_id: ID.nAna, pago_ninera: 900 });
+    verificarLimpio(e);
+  });
+
+  test('"+ Nueva solicitud": si la lectura falla no crea nada y avisa', async ({ page }) => {
+    const e = await abrirApp(page, { datos: conDireccionDos(datosCon({ precios: [precio(ID.fDos, ID.nAna, 300)] })) });
+    const soltar = await retenerPrecios(page);
+    await nuevaSolicitud(page);
+    await elegirNineraAgenda(page, 'ana', 'Ana Ficticia');
+    await guardarSolicitud(page);
+    soltar('falla');
+    await expect(page.locator('#agenda-precios-aviso')).toHaveText(avisoNoLeido('Ana Ficticia'));
+    await expect(page.locator('#editmodal button', { hasText: 'Guardar solicitud' })).toBeEnabled();
+    expect(escrituras(e, 'solicitudes', 'POST')).toEqual([]);
+    verificarLimpio(e, RUIDO);
+  });
+
+  // Con otro pago tipeado, "Guardar como precio de..." recién aparece (tildada) al llegar la lectura: guardar
+  // en ese instante dejaba un precio para siempre que nadie había visto.
+  test('Sittings: si al llegar aparece la casilla del precio, no guarda hasta que se vea', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCon() });
+    const soltar = await retenerPrecios(page);
+    await nuevoSitting(page);
+    await pagoPorHora(page);
+    await page.fill('#sit-pago-hora', '300');
+    await expect(casilla(page)).toBeHidden();
+    await guardarSit(page);
+    soltar();
+    await expect(casilla(page)).toBeVisible();
+    await expect(page.locator('#editmodal button', { hasText: /^Guardar registro$/ })).toBeEnabled();
+    expect(escrituras(e, 'sittings_traslados', 'POST')).toEqual([]);
+    await casilla(page).uncheck();
+    await guardarSit(page);
+    await expect(page.locator('#editmodal')).toHaveCount(0);
+    expect(escrituras(e, 'sittings_traslados', 'POST')[0].cuerpo).toMatchObject({ pago_ninera: 900 });
+    expect(escrituras(e, 'precios_ninera_familia', 'POST')).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('"+ Nueva solicitud": si al llegar aparece la casilla del precio, no guarda hasta que se vea', async ({ page }) => {
+    const e = await abrirApp(page, { datos: conDireccionDos(datosCon()) });
+    const soltar = await retenerPrecios(page);
+    await nuevaSolicitud(page);
+    await elegirNineraAgenda(page, 'ana', 'Ana Ficticia');
+    await page.fill('#agenda-pago-hora', '300');
+    await guardarSolicitud(page);
+    soltar();
+    await expect(page.locator('#agenda-guardar-precio')).toBeVisible();
+    await expect(page.locator('#editmodal button', { hasText: 'Guardar solicitud' })).toBeEnabled();
+    expect(escrituras(e, 'solicitudes', 'POST')).toEqual([]);
+    expect(escrituras(e, 'precios_ninera_familia', 'POST')).toEqual([]);
+    verificarLimpio(e);
+  });
+});

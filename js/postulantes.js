@@ -596,6 +596,20 @@ function avisarGuardadoEntrevista(nombre, html){
   texto.innerHTML = html;
   toast(`No se guardó la entrevista de ${nombre}. ${texto.textContent.trim()}`, 'bad');
 }
+// Entrevista de cero cuya candidata ya se creó: lo escrito pasa a ser de ella. Si falla lo que sigue, se retoma
+// sin crearla de nuevo.
+function pasarEntrevistaACandidata(estado, candidata){
+  estado.candidataId = candidata.id;
+  estado.fichaOrigen = candidata;
+  estado.creadaAca = true; // no hay respuesta original que cuidar: lo que se corrija va también a sus campos
+  guardarBorradoresPendientes();
+  const deCero = leerBorrador('entrevista:nueva');
+  if(deCero) guardarBorradorTal('entrevista:'+candidata.id, { ...deCero, estado: { ...deCero.estado, candidataId: candidata.id, fichaOrigen: candidata, creadaAca: true } });
+  borrarBorrador('entrevista:nueva');
+}
+function camposCandidataCreadaAca(estado, nombre, datos){
+  return estado.creadaAca ? { nombre, origen: datos.origen, ...datos.valoresFicha, experiencia: datos.experiencia } : {};
+}
 async function guardarEntrevistaCompleta(){
   const estado = entrevistaState;
   const nombre = document.getElementById('f-nombre').value.trim();
@@ -613,7 +627,7 @@ async function guardarEntrevistaCompleta(){
   // respuesta original queda intacta. Si la entrevista arrancó de cero, no hay respuesta
   // original: los valores van directo a sus campos.
   if(candidataId){
-    const { error } = await sb.from('candidatas').update({ estado:'entrevistada', ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
+    const { error } = await sb.from('candidatas').update({ estado:'entrevistada', ...camposCandidataCreadaAca(estado, nombre, datos), ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
     if(error){ avisar(errBox(error)); return; }
   } else {
     if(!(await confirmarNombreNuevo(nombre, [...intakeItems, ...candidatasItems], 'niñera'))) return;
@@ -623,6 +637,7 @@ async function guardarEntrevistaCompleta(){
     }).select().single();
     if(error){ avisar(errBox(error)); return; }
     candidataId = data.id;
+    pasarEntrevistaACandidata(estado, data); // sin esto, reintentar creaba otra candidata igual (27/12/2026)
   }
 
   const filaEntrevista = { candidata_id: candidataId, ...datos.entrevista, total: Number(total.toFixed(2)), recomendacion };
@@ -674,7 +689,7 @@ async function guardarEntrevistaAMedias(){
   let candidataId = estado.candidataId;
   if(candidataId){
     // Sin tocar el estado: sigue "a entrevistar" hasta que la entrevista esté completa.
-    const { error } = await sb.from('candidatas').update({ ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
+    const { error } = await sb.from('candidatas').update({ ...camposCandidataCreadaAca(estado, nombre, datos), ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
     if(error){ avisar(errBox(error)); return; }
   } else {
     if(!(await confirmarNombreNuevo(nombre, [...intakeItems, ...candidatasItems], 'niñera'))) return;
@@ -684,13 +699,7 @@ async function guardarEntrevistaAMedias(){
     }).select().single();
     if(error){ avisar(errBox(error)); return; }
     candidataId = data.id;
-    estado.candidataId = data.id;
-    estado.fichaOrigen = data;
-    // Lo escrito pasa a ser de esta candidata: si falla lo que sigue, se retoma sin crearla de nuevo.
-    guardarBorradoresPendientes();
-    const deCero = leerBorrador('entrevista:nueva');
-    if(deCero) guardarBorradorTal('entrevista:'+data.id, { ...deCero, estado: { ...deCero.estado, candidataId: data.id, fichaOrigen: data } });
-    borrarBorrador('entrevista:nueva');
+    pasarEntrevistaACandidata(estado, data);
   }
   const fila = { candidata_id: candidataId, ...datos.entrevista, total: null, recomendacion: null, estado: 'en_curso',
     borrador: { capacitacion: datos.capacitacion }, actualizado_at: new Date().toISOString() };
