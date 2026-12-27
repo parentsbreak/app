@@ -21,7 +21,7 @@ Primera línea = título; segunda = cuerpo.
 | Cancelación | **Se canceló tu sitting del [día]** / Con [madre: nombre + inicial]. Si tienes dudas, escríbenos. |
 | Pago del sábado | Borrado. Nunca. |
 | Mensaje en el chat | **[nombre de la admin]** / [mensaje] (cuando una admin le escribe por el chat de la app). |
-| Al marcar Carsittings en el perfil | **Completa el formulario de carsitting** |
+| Al marcar Traslados en el perfil | **Completa el formulario de carsitting** |
 | Carsitting, recordatorio semanal | **Te falta rellenar el formulario de carsitting** |
 | Temporada, 1 de octubre | **¿Vas a estar en Punta del Este esta temporada?** / Marca dónde vas a estar cada quincena. |
 | Temporada, cada 15 días si no completó | **Todavía no marcaste tu ubicación en la temporada** / Te lleva un minuto. |
@@ -39,14 +39,14 @@ Primera línea = título; segunda = cuerpo.
 - Instalar: Instala la app para recibir los pedidos. 1) Abre este link en Safari o en tu navegador. 2) Toca Compartir. 3) Agregar a pantalla de inicio. 4) Abre Parents' Break desde el ícono. Con Android alcanza con tocar "Instalar" cuando aparezca.
 - Activar avisos: Activa los avisos. Te avisaremos cuando haya un pedido, cuando quedes seleccionada y antes de tu sitting. Sin avisos te vas a perder pedidos.
 - Avisos apagados: Avisos apagados. No te van a llegar los pedidos. Actívalos en Ajustes.
-- Perfil: Completa esto una sola vez. ¿Qué servicios realizas? Sittings / Carsittings / Ambos. Zonas donde puedes tomar servicios. Datos bancarios para pagarte. (Sin "cuánto tardas en llegar".)
+- Perfil: Completa esto una sola vez. ¿Qué servicios realizas? Sittings / Traslados / Ambos. Zonas donde puedes tomar servicios. Datos bancarios para pagarte. (Sin "cuánto tardas en llegar".)
 - Inicio sin pedidos: Borrado como mensaje. La pantalla de inicio sin pedidos muestra solo "No tienes pedidos por ahora." Sin montos ni fechas de pago.
 - Sin conexión: No pudimos cargar tus pedidos. Revisa tu conexión a internet y vuelve a intentar.
 
 ## 4. Pantallas de la niñera: pedidos
 - Tarjeta de pedido: Responde antes de las [hora límite]. [día], [hora inicio] a [hora fin aproximada]. Zona: [zona]. [chicos: cantidad y edades]. Precio por hora: $[precio hora]. (Sin total, sin "te pagamos".)
 - Debajo de los botones: Borrado (Diego, 31/10/2026): sin "Aceptar no es quedar seleccionada..." ni "La familia elige entre las que aceptaron".
-- Después de Puedo (Diego, 31/10/2026, antes "Acepto"): ¡Gracias! Te confirmamos a la brevedad. El pedido pasa a la sección "Esperando confirmación", aparte de "Pedidos por responder".
+- Después de Puedo (Diego, 31/10/2026, antes "Acepto"): ¡Gracias! Te confirmamos a la brevedad. El pedido pasa a la sección "Esperando confirmación", aparte de "Pedidos para responder".
 - Esperando confirmación: sección del inicio con los pedidos a los que dijo Puedo y todavía no se eligió (Diego, 31/10/2026).
 - No puedo: ¿Cuál es el motivo? Lo ve solo el equipo. Tengo otro trabajo o sitting / Tengo examen o facultad / Me queda lejos / Es muy tarde para la vuelta / Otro motivo.
 - Marcar días: ¿Quieres marcar otros días en los que no puedes? (Sin explicar el orden.)

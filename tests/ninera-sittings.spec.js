@@ -48,14 +48,15 @@ test.describe('próximos sittings en el inicio', () => {
     await expect(hoy).toContainText('18:00 a 22:00');
     await expect(hoy).toContainText('Sitting');
     await expect(hoy).toContainText('Pocitos');
-    await expect(hoy).toContainText('Familia: Familia U.');
+    await expect(hoy).toContainText('Familia U.');
+    await expect(hoy).not.toContainText('Familia: ');
     // "Familia:", no "Madre:" (Paulina y Delfina, 06/11/2026: en algunas familias el nombre cargado es el del padre).
     await expect(hoy).not.toContainText('Madre');
     await expect(hoy).toContainText('Chicos: 2 chicos (3 y 5 años)');
 
     const manana = tarjetas(page).nth(1);
     await expect(manana).toContainText('22:00 a 02:00, termina al día siguiente');
-    await expect(manana).toContainText('Familia: Familia T.');
+    await expect(manana).toContainText('Familia T.');
     // Sin familia en la lista: ni chicos ni zona.
     await expect(manana).not.toContainText('Chicos:');
 
@@ -75,7 +76,7 @@ test.describe('próximos sittings en el inicio', () => {
     await expect(modal(page)).toContainText('Hoy');
     await expect(modal(page)).toContainText('18:00 a 22:00');
     await expect(modal(page)).toContainText('Calle Falsa 123');
-    await expect(modal(page)).toContainText('Familia: Familia U.');
+    await expect(modal(page)).toContainText('Familia U.');
     await expect(modal(page)).not.toContainText('Madre');
     await expect(modal(page)).toContainText('Chicos: 2 chicos (3 y 5 años)');
     // Etapa 6: "Cómo llegar" es un botón que deja elegir Google Maps, Waze o Mapas (ninera-seleccionada.spec.js).
@@ -110,6 +111,7 @@ test.describe('próximos sittings en el inicio', () => {
 
   test('"Agregar al calendario": el .ics del de mañana termina al otro día y se descarga', async ({ page }) => {
     const e = await abrir(page);
+    await expect(tarjetas(page).nth(1)).toBeVisible(); // la lista tiene que haber llegado (en Safari tardaba más)
     const ics = await page.evaluate(id => armarIcsSitting(sittingsNineraCargados.find(s => s.id === id)), ID_MANANA);
     const lineas = ics.split('\r\n');
     expect(lineas[0]).toBe('BEGIN:VCALENDAR');
@@ -122,7 +124,7 @@ test.describe('próximos sittings en el inicio', () => {
     expect(lineas).toContain('DTSTART;TZID=America/Montevideo:20261005T220000');
     expect(lineas).toContain('DTEND;TZID=America/Montevideo:20261006T020000');
     expect(lineas).toContain("SUMMARY:Sitting Parents' Break");
-    expect(lineas).toContain('DESCRIPTION:Familia: Familia T.');
+    expect(lineas).toContain('DESCRIPTION:Familia T.');
     // Previsto: sin dirección.
     expect(lineas.some(l => l.startsWith('LOCATION'))).toBe(false);
     expect(lineas[lineas.length - 2]).toBe('END:VCALENDAR');
@@ -145,7 +147,7 @@ test.describe('próximos sittings en el inicio', () => {
     // El de hoy (confirmado) lleva la dirección.
     const icsHoy = await page.evaluate(id => armarIcsSitting(sittingsNineraCargados.find(s => s.id === id)), ID_HOY);
     expect(icsHoy.split('\r\n')).toContain('LOCATION:Calle Falsa 123');
-    expect(icsHoy.split('\r\n')).toContain('DESCRIPTION:Familia: Familia U.\\nChicos: 2 chicos (3 y 5 años)');
+    expect(icsHoy.split('\r\n')).toContain('DESCRIPTION:Familia U.\\nChicos: 2 chicos (3 y 5 años)');
     verificarLimpio(e);
   });
 
@@ -250,7 +252,7 @@ test.describe('traslados, horarios incompletos y datos raros', () => {
     await expect(traslado).toContainText('desde las 08:00');
     await expect(traslado).toContainText('Traslado');
     await expect(traslado).toContainText('Pocitos<script>window.__xss=2</script>');
-    await expect(traslado).toContainText('Familia: <b>María</b> P.');
+    await expect(traslado).toContainText('Familia de <b>María</b> P.');
     await expect(traslado).toContainText(`Chicos: ${NINOS_RAROS}`);
     await expect(tarjetas(page).nth(1)).toContainText('desde las 18:00');
     await expect(tarjetas(page).nth(2)).toContainText('horario a confirmar');

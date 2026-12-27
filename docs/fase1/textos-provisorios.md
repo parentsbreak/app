@@ -59,14 +59,14 @@ Mensaje de WhatsApp para cambiar la contraseña (lo manda la admin desde la fich
 ## Etapa 2: perfil
 
 Los títulos y campos fijos ("Completa esto una sola vez", "¿Qué servicios realizas?", "Sittings /
-Carsittings / Ambos", "Zonas donde puedes tomar servicios", "Datos bancarios para pagarte") son los
+Traslados / Ambos", "Zonas donde puedes tomar servicios", "Datos bancarios para pagarte") son los
 de `textos.md`. Lo que se sumó:
 - Debajo de los datos bancarios: "Una cuenta por renglón: banco, tipo y número (por ejemplo: BROU caja
   de ahorro 001234567)." (cada renglón es una cuenta aparte en Por pagar, con su "Copiar").
 - Con más de 10 cuentas: "Puedes cargar hasta 10 cuentas."
 - "Tu foto (opcional)" y debajo "La ve el equipo y, si la aprueban, pasa a tu perfil."
 - Si ya mandó una foto: "Foto enviada el [dd/mm], el equipo la va a revisar."
-- Al marcar Carsittings o Ambos: "Pronto vas a poder cargar los datos del auto desde aquí."
+- Al marcar Traslados o Ambos: "Los datos del auto se cargan en Carsitting, en tu Perfil."
 - Botón "Guardar". En "Mi perfil" (la misma pantalla para cambiar algo después), además "Volver".
 - Sin zona marcada: "Elige al menos una zona." Sin servicio marcado: "Elige qué servicios realizas."
 - Al guardar: "¡Listo! Tu perfil quedó guardado."
@@ -288,11 +288,14 @@ App de niñeras (tú, PROVISORIOS salvo los de textos.md 6):
   nuevo antes del [dd/mm] para seguir recibiendo pedidos." Botón "Repasar".
 - Vencida la gracia: "Repasa la guía" / "Hace un año que hiciste Protocolos y RCP. Hasta que los repases y firmes de nuevo no te
   llegarán pedidos."
-- Pie del inicio: "La guía". Índice: "Guía", "Tu guía está al día.", "Obligatorio", "[n] de [m] leídas", "✓ Terminado", "Firmar la
+- Pie del inicio: "La guía". Índice: "Guía", "Tu guía está al día.", "Obligatorio", "[n] de [m] leídas", "[m] lecciones" (sin empezar), "Te falta el repaso", "✓ Terminado",
+  "✓ Leída, la firmaste el [03/10/2026]", "Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.", "Firmar la
   guía", "Volver".
 - Módulo: "Hacer el repaso" / "✓ Repaso aprobado (hacerlo de nuevo)", "Volver a la guía". Lección: "Ya lo leí", "Volver a [módulo]".
-- Repaso: "Repaso: [módulo]", "Elige una respuesta en cada pregunta. Para aprobar, todas tienen que estar bien.", "Bien. [explicación]",
+- Repaso: "Repaso: [módulo]", "Pregunta [1] de [3]", "Siguiente pregunta", "Bien. [explicación]",
   "No es esa. [explicación]", "Terminar el repaso", "¡Repaso aprobado!".
+- Desde el panel (27/12/2026), en Niñeras: "Ver la guía como niñera". Arriba de cada pantalla: "Así la ve una niñera. Es una prueba: no se
+  guarda nada.", "Volver al panel"; en el índice, "Probar la firma sin leer todo"; al final, "Así termina la firma".
 - Firma: "Firma de la guía", "Una vez por año confirmas que leíste Protocolos y RCP.", la declaración "Leí y entendí la guía de
   Protocolos y RCP y primeros auxilios de Parents' Break." (decisiones 4.7), "Tu nombre completo", "Firma con el dedo", "Borrar la
   firma", "Firmar". Faltas: "Marca la casilla para confirmar que leíste la guía.", "Escribe tu nombre completo.", "Firma con el dedo en
@@ -321,6 +324,13 @@ Panel (voseo, PROVISORIOS):
 
 ## Etapa 7: el día y el cierre (02/11/2026, esperan a las dueñas)
 App de niñeras (tú, PROVISORIOS salvo los de textos.md 5, que van tal cual):
+- Rediseño (27/12/2026), reemplaza la tarjeta de abajo y la del traslado (etapa 11b): "[18:00] a [22:00]" (traslado: "A las [18:00]");
+  "Sitting en [zona], con [chicos]. Familia de [nombre e inicial]." ("Ayer, [18:00] a [22:00]", "Termina al día siguiente.", "Traslado de
+  [zona] a [zona]..."). Recorrido: Salir / Salí, Entrar / Entré, Cerrar; traslado: Buscarlos / Los busqué, Dejarlos / Los dejé, con la
+  hora de lo hecho. "Algo pasó": "Le avisamos al equipo al instante." y "Si te olvidaste de marcar un paso:". Entró antes de la hora:
+  "Cuando lleguen los padres, lo cierras desde aquí." Accesos: "Ficha de la familia" (Alergias, sueño, comidas) y "Para este sitting"
+  (Según la edad, 911). Pedidos: "Pedidos para responder", "[20:00] a [23:00] en [zona]". "Familia: X" pasa a "Familia de X" en toda
+  la app de niñeras.
 - Tarjeta del inicio (desde 3 horas antes): "Sitting de hoy" / "Sitting de ayer", "[18:00] a [22:00], en [zona]", "Familia: [nombre e
   inicial]". Lo marcado: "Saliste a las [hh:mm].", "Avisaste que llegas [20 min] tarde. Le avisamos al equipo.", "Avisaste que no te
   abren. Le avisamos al equipo.", "Avisaste que no encuentras la casa. Le avisamos al equipo.", "Entraste a las [hh:mm]." Botones de

@@ -332,6 +332,8 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   nueva) scrollean y el botón principal se alcanza a 375×560 y 390×664.
 - `tests/redireccion-vieja.spec.js`: las páginas de `docs/mudanza-redireccion/` (publicadas en el repo aparte de la
   dirección vieja) pasan solas a la nueva con lo que traiga el link, y desde el ícono viejo muestran los pasos.
+- `tests/panel-celular-tablet.spec.js` (26/12/2026): el panel a 375 y 768 px: la Agenda en lista hasta 1000 px (`agendaEnLista`), nombres en
+  un renglón, campos de 16 px, sin sombra del menú cerrado, y nada que se salga del margen.
 - `tests/modo-claro.spec.js`: con el aparato en modo oscuro, Hoy, Postulantes y Finanzas se ven claros.
 - `tests/cierre-fijos.spec.js`: "Cierre de los fijos" en Hoy (Sí, terminó / Otra hora con entrada y fin que
   recalcula con la tarifa y los términos, medianoche, ya cobrado, otra admin, base que falla, traslado, 390 px).
@@ -472,7 +474,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   y login del panel con una cuenta de niñera o sin acceso.
 - `tests/ninera-perfil.spec.js`: "Completa esto una sola vez" y cada parte del Perfil de la app de niñeras (servicios,
   zonas, cobro y foto, cada una guarda solo lo suyo y manda lo demás como estaba; zonas del panel que no son un grupo;
-  foto opcional solo JPG / PNG / WEBP, fallas al subir o guardar sin perder lo escrito, doble toque, base sin migrar,
+  cobro con banco, moneda y número o texto viejo; foto opcional solo JPG / PNG / WEBP, fallas al subir o guardar sin perder lo escrito, doble toque, base sin migrar,
   sin montos, 390 px).
 - `tests/ninera-esqueleto.spec.js` (23/11/2026, rediseño PR 1): la barra de abajo (en qué pantallas va y en cuáles no, la
   pestaña marcada, sin la migración del chat o de la guía, el chat que la esconde al escribir, el modal y el toast con la
@@ -953,6 +955,20 @@ reporte.
   anual; las sin app, igual que siempre. Los pide la regla `programar_avisos_temporada()` (1/10 al 31/12, de 9 a
   21 h, claves `temporada:<año>:<id>` y `:q<n>`, recordatorio cada 15 días desde su primer aviso). `textoQuincenas`,
   `TEMP_MESES_LARGO`, `LUGARES_TEMPORADA` y `resumenLugaresTemporada` viven en `comun.js` (las usan las dos puertas).
+- Perfil de la app por dentro (27/12/2026, rediseño PR 4): la niñera elige banco, moneda y número, pero en `cuenta_bancaria` sigue yendo un texto
+  por cuenta: "BROU 001234567 pesos" (la moneda después del número: así `parsearCuentaBancaria` del panel reconoce el banco). Lo que
+  `interpretarCuentaNinera` no puede separar queda como texto, y lo que no se toca vuelve a la base igual. Toda foto de la app se elige con
+  `htmlElegirFoto` (base.js), nunca con un `input type=file` suelto. Cada parte del Perfil relee la ficha justo antes de guardar.
+- La guía (27/12/2026, rediseño PR 3): el repaso va de a una pregunta (`pintarPreguntaGuia`, guia.js) y se sigue recién con la correcta. Con la
+  firma vigente, Protocolos y RCP figuran leídos con su fecha (`cubiertoPorFirmaGuia`); los otros módulos no los cubre la firma. "Ver la guía como
+  niñera" (Niñeras, en el panel) abre `ninera/?vista=guia`, sin cuenta y sin guardar nada de la guía: todo lo que la guía guarda pasa por
+  `guardarEnGuia()` / `guardarImagenFirma()`, que ahí no llaman a la base (`vistaPreviaGuia`); un guardado nuevo de la guía va por ahí.
+- Tarjeta de hoy en la app de niñeras (27/12/2026, rediseño PR 2): qué se ofrece lo decide `pasosDiaNinera(s, ahora)` (dia.js, pura): el
+  recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede
+  marcar, así nadie queda trabada por saltearse uno). Un botón nuevo del día va ahí, nunca suelto en la tarjeta. La tarjeta se rearma
+  sola con la hora (`refrescarTarjetasDia`, sin ir a la base). Lo que cambia un botón por otro en el mismo lugar llama a
+  `avisarCambioBajoElDedo()` (base.js): un segundo toque en el mismo punto marcaba también "Ya entré", que no se deshace. Las hojas desde abajo son `abrirModalNinera(html, { hoja: true })`. La
+  familia se escribe siempre con `textoFamiliaNinera(madre)` ("Familia de Carolina A.", "Familia P."), nunca "Familia: ".
 - Esqueleto de la app de niñeras (23/11/2026, rediseño PR 1, maqueta `docs/maquetas/app-ninera.html`): una sola barra
   abajo (`#barra-ninera`, base.js) fuera de `#app`, que `marcarRuta` muestra solo después de las puertas del arranque y en
   las rutas de `RUTAS_CON_BARRA` (#inicio, #mis-avisos, #chat, #guia, #perfil); una pantalla nueva que vive en la ruta de una
@@ -1192,14 +1208,13 @@ producción (PR #104, 03/11/2026: migración `20261109_traslados_app` aplicada y
 (el día y el cierre de los traslados) hecha, mergeada y en producción (PR #106, 03/11/2026: migración `20261110_dia_traslados` aplicada; `decisiones.md` 6.10); etapa 12 (la guía según el sitting y los juegos, pedido de Paulina y Delfina) hecha, mergeada y en producción (PR #110, 03/11/2026: migración `20261111_guia_sitting` aplicada; `decisiones.md` 6.11). La prueba con niñeras reales arranca recién con todas las etapas y la sesión final del iPhone, con OK de Diego para apagar `solo_practica` (orquestador, 02/11/2026). La lista de esa sesión (todo lo de "probar en un iPhone real" de estos Pendientes y de `docs/fase1`, como un recorrido con la niñera y la familia de práctica): `docs/fase1/prueba-iphone.md` (03/11/2026); lo que se pruebe ahí se borra de acá. Orden (27/10/2026): 2, 3, 9
 (temporada, adelantada; usa la cola de avisos de la 3), 4, 5, 6, 7, 8, 10, 11. Los textos
 provisorios para las dueñas están en `textos-provisorios.md`.
+- Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Llegaron los padres" aparezca
+  solo al volver a la app.
 - Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
-  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Ninguno se mergea sin la revisión de capturas del orquestador.
-- Servicios del Perfil (26/12/2026, para el PR 4 del rediseño): con Carsittings o Ambos todavía dice "Pronto vas a poder cargar los datos
-  del auto desde aquí.", y eso ya se carga en la fila Carsitting (etapa 10).
-- Carsitting desde el Perfil (26/12/2026): "Volver" y el final del envío llevan al Inicio y no al Perfil.
-- Cobro del Perfil (26/12/2026, para el PR 4): cada parte manda lo demás como estaba al abrir el Perfil; si mientras tanto una admin cambió
-  la cuenta (o el tipo o las zonas) desde el panel, guardar otra parte vuelve a poner lo viejo. Condicionarlo a `perfil_actualizado_en` o que
-  la base reciba solo la parte que cambió.
+  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).
+- Perfil por dentro (27/12/2026, rediseño PR 4), para probar en el iPhone real: el botón "Elegir foto" (cámara y galería) en el Perfil,
+  carsitting, RCP y cierre. La lista de bancos (`BANCOS_NINERA`, perfil.js) la confirma Diego. La ficha del panel tiene su propia lista,
+  más corta (`BANCOS_CUENTA`, core.js): los demás salen ahí como "Otro".
 - Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
   Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Sin borrador del cuadro del
   chat en la ficha del panel (si se cierra, se pierde lo escrito). Probar en un iPhone real: el textarea

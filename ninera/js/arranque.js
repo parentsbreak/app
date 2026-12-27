@@ -11,6 +11,8 @@ let rutaPedidaAlAbrir = ['#chat', '#mis-avisos', '#temporada', '#guia', '#carsit
 let puertasPasadasNinera = false;
 
 async function bootNinera(){
+  // "Ver la guía como niñera" del panel: sin sesión, sin avisos y sin guardar nada (guia.js, 27/12/2026).
+  if(new URLSearchParams(location.search).get('vista') === 'guia') return abrirVistaPreviaGuia();
   if(!sbn){
     mostrarErrorNinera('No pudimos abrir la app.', 'Revisa tu conexión a internet y vuelve a intentar.');
     return;
