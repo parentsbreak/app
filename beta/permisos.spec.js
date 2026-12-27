@@ -54,10 +54,14 @@ test('una niñera no puede escribir en las tablas ni usar lo de las administrado
     const [columna, valor] = Object.entries(antes[0]).find(([, v]) => typeof v === 'string');
     const filtro = `${columna}=eq.${encodeURIComponent(valor)}`;
     const nueva = { ...antes[0], ...(antes[0].id ? { id: crypto.randomUUID() } : {}) };
-    for (const [ruta, opciones] of [[`${t}?${filtro}`, { metodo: 'PATCH', cuerpo: antes[0] }], [`${t}?${filtro}`, { metodo: 'DELETE' }], [t, { metodo: 'POST', cuerpo: nueva }]]) {
-      const r = await carla(`/rest/v1/${ruta}`, { ...opciones, cabeceras: { Prefer: 'return=representation' } });
-      expect(r.status >= 400 || r.json.length === 0, `${opciones.metodo} en ${t}: ${r.status}`).toBe(true);
+    for (const opciones of [{ metodo: 'PATCH', cuerpo: antes[0] }, { metodo: 'DELETE' }]) {
+      const r = await carla(`/rest/v1/${t}?${filtro}`, { ...opciones, cabeceras: { Prefer: 'return=representation' } });
+      expect([200, 401, 403], `${opciones.metodo} en ${t}: ${r.status}`).toContain(r.status);
+      if (r.status === 200) expect(r.json, `${opciones.metodo} en ${t}`).toEqual([]);
     }
+    // Sin pedir la fila de vuelta: si no, el rechazo podría ser por no poder leerla y no por no poder escribirla.
+    const alta = await carla(`/rest/v1/${t}`, { metodo: 'POST', cuerpo: nueva, cabeceras: { Prefer: 'return=minimal' } });
+    expect([401, 403], `POST en ${t}: ${alta.status}`).toContain(alta.status);
     expect(await exigir(beta, `/rest/v1/${t}?select=*`), t).toEqual(antes);
   }
   expect((await carla('/rest/v1/usuarias_autorizadas', { metodo: 'POST', cuerpo: { user_id: ID.uCarla, rol: 'duena' } })).status).toBeGreaterThanOrEqual(400);
