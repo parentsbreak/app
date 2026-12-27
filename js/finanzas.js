@@ -448,7 +448,7 @@ async function cargarFinanzas(){
   movsBox.innerHTML = '<div class="empty"><span class="spinner dark"></span> Cargando…</div>';
   const desde = `${finMes}-01`;
   const hasta = shiftMes(finMes, 1)+'-01';
-  let [{data:sitsRaw, error:e1}, {data:gastos, error:e2}, {data:fijos, error:e3}, {data:famsZona}, {data:asigs}, inter] = await Promise.all([
+  let [{data:sitsRaw, error:e1}, {data:gastos, error:e2}, {data:fijos, error:e3}, {data:famsZona, error:e4}, {data:asigs, error:e5}, inter] = await Promise.all([
     sb.from('sittings_traslados').select('*').gte('fecha', desde).lt('fecha', hasta),
     sb.from('gastos_generales').select('*').gte('fecha', desde).lt('fecha', hasta),
     sb.from('gastos_fijos').select('*').order('concepto'),
@@ -461,7 +461,8 @@ async function cargarFinanzas(){
   if(!document.getElementById('fin-movs')) return;
   // Si falla la lectura, lo que dependía de ella no puede quedar en "Cargando…" para siempre
   // (21/10/2026): el error y Reintentar, en el resumen, el margen y Revisar meses.
-  const errorMes = e1||e2||e3||inter.error;
+  // También familias y fijos (26/12/2026): sin los fijos, una semana en curso contaba como para pagar.
+  const errorMes = e1||e2||e3||e4||e5||inter.error;
   if(errorMes){
     summary.innerHTML = '';
     ['fin-movs','fin-margen-tabla','fin-revisar'].forEach(id=>{ const el = document.getElementById(id); if(el) el.innerHTML = errorConReintentoHtml(errorMes); });
@@ -521,7 +522,8 @@ async function cargarFinanzas(){
     sinPagarDeMesesAnteriores(desde, esEnCurso),
   ]);
   if(!summary.isConnected) return; // se cambió de módulo mientras se leía
-  const res = resumenFinancieroMes(finSitsTodosDelMes, (gastos||[]).reduce((s,g)=>s+(Number(g.monto)||0), 0) + totalFijos, absorbidos, resumenIntermediaciones(inter.enrique, inter.eventos), esEnCurso);
+  // null: no se pudieron leer. El resultado se muestra igual, con el aviso de que puede ser menor.
+  const res = resumenFinancieroMes(finSitsTodosDelMes, (gastos||[]).reduce((s,g)=>s+(Number(g.monto)||0), 0) + totalFijos, absorbidos||0, resumenIntermediaciones(inter.enrique, inter.eventos), esEnCurso);
   const egresosNinieras = res.costoNinieras;
   const egresosGenerales = res.gastos;
   const egresos = egresosNinieras + egresosGenerales;
@@ -537,6 +539,7 @@ async function cargarFinanzas(){
       <div class="statlabel">Resultado de ${monthLabel(finMes)}</div>
       <div class="statnum" id="fin-resultado" style="font-size:21px;margin-top:3px;color:${res.resultado>=0?'var(--good)':'var(--bad)'};">${fmt(res.resultado)}</div>
       <div class="helper" style="margin:4px 0 0;">Facturado ${fmt(res.facturado)} − pagos a niñeras ${fmt(res.costoNinieras)} − gastos del negocio ${fmt(res.gastos)}${res.absorbidos ? ` − gastos extra que absorbe Parents Break ${fmt(res.absorbidos)}` : ''}. Se calcula sobre lo facturado: un cobro sin marcar no lo cambia.</div>
+      ${absorbidos===null ? `<div class="warnbox" id="fin-absorbidos-error" style="margin-top:8px;">No se pudieron leer los gastos extra que absorbe Parents Break. El resultado puede ser menor.<div><button class="smallbtn fin-reintentar" style="min-height:36px;margin-top:8px;" onclick="refrescarFinanzasCompleto()">Reintentar</button></div></div>` : ''}
     </div>
     ${intermediacionesResumenHtml(res.intermediaciones, fmt)}
     ${previstosMes.length ? `<div class="summarycard fin-previsto" style="grid-column:1/-1;">
@@ -962,7 +965,7 @@ async function borrarAjusteSaldo(ajusteId, contId, sujeto, id, nombre){
 // período según su frecuencia). Lo usan esas dos listas y la conciliación con el extracto.
 async function calcularPendientesAgrupados(){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
-  const [{data:pendCobrar, error:e1}, {data:pendPagar, error:e2}, {data:fams}, {data:nins}, {data:asigs}] = await Promise.all([
+  const [{data:pendCobrar, error:e1}, {data:pendPagar, error:e2}, {data:fams, error:e3}, {data:nins, error:e4}, {data:asigs, error:e5}] = await Promise.all([
     sinPrevistos(sb.from('sittings_traslados').select('id,familia_id,familia_nombre,fecha,cobro_familia')).eq('cobrado', false).gt('cobro_familia', 0),
     // Por pagar solo muestra lo que ya pasó (05/10/2026, E7): un sitting cargado por
     // adelantado aparecía como para pagar y se le pagó a una niñera antes de que ocurriera.
@@ -1005,7 +1008,7 @@ async function calcularPendientesAgrupados(){
   // Gastos extra que pagó la niñera (08/10/2026): se le cobran a la familia tal cual y se le
   // reintegran a la niñera, en el mismo grupo que el sitting (o en uno propio si ese sitting
   // ya estaba cobrado/pagado). No suman al facturado ni al margen.
-  const { gastos, sits: sitsGastos } = await cargarGastosExtraPendientes();
+  const { gastos, sits: sitsGastos, error: eGastos } = await cargarGastosExtraPendientes();
   const hoyG = todayISO();
   gastos.forEach(gx=>{
     const r = sitsGastos.find(x=>x.id===gx.sitting_id);
@@ -1039,19 +1042,23 @@ async function calcularPendientesAgrupados(){
     g.hasta = dia;
     g.cierre = cierreSemanaFijo(g.bucket, Math.max(finUltimoFijo(g.ninera_id, g.nombre, dia) ?? 0, g.finesPorDia?.[dia] ?? 0));
   });
-  return { gruposCobrar:Object.values(gruposCobrar), gruposPagar:Object.values(gruposPagar), fams:fams||[], nins:nins||[], error:e1||e2 };
+  return { gruposCobrar:Object.values(gruposCobrar), gruposPagar:Object.values(gruposPagar), fams:fams||[], nins:nins||[],
+    // Cualquiera de estas lecturas que falle da totales o períodos equivocados (26/12/2026): sin los gastos
+    // extra faltaba plata, y sin familias o fijos lo semanal salía como mensual o diario.
+    error: e1||e2||e3||e4||e5||eGastos };
 }
 /* ---- Gastos extra (08/10/2026) ----
    Sin la tabla (base sin migrar) no hay gastos y todo sigue como antes. */
 let gastosExtraDisponible = true;
 // Suma de los gastos extra que absorbe Parents Break de esos registros. Sin la columna (base
-// sin migrar) da 0.
+// sin migrar) da 0; si la lectura falla, null (26/12/2026): antes daba 0 y el resultado del mes salía
+// más alto sin decirlo.
 async function sumarGastosAbsorbidos(ids){
   if(!gastosExtraDisponible || !ids.length) return 0;
   let total = 0;
   for(let i=0; i<ids.length; i+=100){
     const { data, error } = await sb.from('gastos_extra').select('monto').eq('absorbe_pb', true).in('sitting_id', ids.slice(i, i+100));
-    if(error) return 0;
+    if(error) return esFaltaTabla(error) || error.code==='42703' ? 0 : null;
     total += (data||[]).reduce((t,g)=>t+(Number(g.monto)||0),0);
   }
   return total;
@@ -1061,14 +1068,13 @@ async function cargarGastosExtraPendientes(){
   if(!gastosExtraDisponible) return { gastos:[], sits:[] };
   const { data, error } = await sb.from('gastos_extra').select('*').eq('pagado_por', 'ninera').or('cobrado.eq.false,reintegrado.eq.false');
   if(error){
-    if(esFaltaTabla(error)) gastosExtraDisponible = false;
-    else toast('No se pudieron leer los gastos extra: '+error.message, 'bad');
-    return { gastos:[], sits:[] };
+    if(esFaltaTabla(error)) gastosExtraDisponible = false; // base sin migrar: no hay gastos
+    return { gastos:[], sits:[], error: gastosExtraDisponible ? error : null };
   }
   if(!data || !data.length) return { gastos:[], sits:[] };
-  const { data: sits } = await sb.from('sittings_traslados').select('id,fecha,familia_id,familia_nombre,ninera_id,ninera_nombre,asignacion_id')
+  const { data: sits, error: eSits } = await sb.from('sittings_traslados').select('id,fecha,familia_id,familia_nombre,ninera_id,ninera_nombre,asignacion_id')
     .in('id', [...new Set(data.map(g=>g.sitting_id))]);
-  return { gastos: data, sits: sits||[] };
+  return { gastos: data, sits: sits||[], error: eSits || null };
 }
 function lineasGastosHtml(gastos, prefijo){
   return (gastos||[]).map(g=>`<div class="helper fin-gasto-linea" style="margin:2px 0 0;">${prefijo}: <b>$${Number(g.monto).toLocaleString('es-UY')}</b> · ${escaparHtml(g.concepto)}</div>`).join('');

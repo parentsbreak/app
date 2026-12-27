@@ -295,6 +295,10 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   Revisado, editar sittings, gastos extra, gastos generales y saldos, historial, base sin migrar).
 - `tests/intermediaciones.spec.js`: colocación de Enrique con una persona externa (sin
   `ninera_id`) o con una niñera de la lista, errores, doble toque, historial y ficha.
+- `tests/fijo-familia-nueva.spec.js` (26/12/2026): fijo de la Agenda con una familia que no está cargada (ficha ahí mismo, nombre
+  parecido, doble toque, familias que no se pudieron leer, base que falla, escape, 390 px) y el fijo desde un registro sin familia.
+- `tests/finanzas-lecturas.spec.js` (26/12/2026): cada lectura de Finanzas que falla (gastos extra, sus sittings, familias, niñeras,
+  fijos, lo que absorbe Parents Break): error y Reintentar, nunca un total incompleto.
 - `tests/finanzas-arreglos.spec.js`: copiar cuenta y monto en Por pagar, "Falta la cuenta", resumen
   sin semanas en curso y con meses anteriores, puntito rojo por eventos, error y Reintentar.
 - `tests/intermediaciones-lista.spec.js`: Intermediaciones en una pantalla (lista con tipo, fecha, monto y
@@ -999,6 +1003,10 @@ reporte.
   a la niñera y resta del resultado del mes. Los gastos van SIEMPRE aparte del precio: la app
   muestra "Traslado $X + gastos $Y = $Z" (`textoTotalConGastos`, core.js) y el PDF un único
   "Total a pagar" con la cuenta para transferir (app_config 'cuenta_cobro').
+- Fijos (26/12/2026): necesitan la familia cargada (`asignaciones.familia_id` es obligatorio). Desde la Agenda se crea ahí
+  mismo (`abrirFamiliaNuevaFijo`); si las familias no se pudieron leer, no se ofrece crear (sería una repetida).
+- Lecturas de Finanzas (26/12/2026): toda lectura que entra en un total o en el período de una tarjeta devuelve su `error` y la
+  pantalla muestra Reintentar. Nunca `|| []` ni `0` en silencio.
 - Fijos (13/10/2026): no se crean sin hora de inicio (no se generan solos) ni, si son de
   traslado, sin `cobro_traslado` y `pago_traslado` (`problemaFijoNuevo`, core.js); al crear uno
   se avisa si ya hay uno vigente igual (`avisarSiFijoDuplicado`).
@@ -1317,6 +1325,13 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,
   27/10/2026): conviene una vista o RPC con los conteos por niñera (30 días, total, última fecha).
+
+### Encontrado en la revisión del 26/12/2026
+- Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
+  Son lecturas rechazadas, pero hay que simular con `context.route`.
+- "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
+- Los errores del navegador no quedan en ningún lado: guardarlos en una tabla y avisarle a Diego antes de que entren niñeras reales.
+- El respaldo diario no incluye los archivos de Storage (fotos, tickets, firmas).
 
 ### WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de

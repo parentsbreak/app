@@ -1,6 +1,7 @@
 /* ================= AGENDA (solicitudes) ================= */
 let agendaAncla = null; // primer día visible — arranca siempre en hoy
 let agendaFamilias = [];
+let agendaFamiliasError = null; // si no se pudieron leer: una familia que no está en la lista no es "nueva"
 let agendaNinierasBase = [];
 let agendaSolicitudes = [];
 let agendaResizeListenerAttached = false;
@@ -122,11 +123,12 @@ async function renderAgenda(cont){
 }
 
 async function cargarAgendaBase(){
-  const [{data:fams}, {data:nins}] = await Promise.all([
+  const [{data:fams, error:eFams}, {data:nins}] = await Promise.all([
     leerFamiliasConTerminos('id,nombre,zona,telefono,cobro_hora,pago_hora', q=>q.order('nombre')),
     sb.from('ninieras').select('id,nombre,zona,tipo,telefono').eq('activa', true).order('nombre'),
   ]);
   agendaFamilias = fams || [];
+  agendaFamiliasError = eFams || null;
   agendaNinierasBase = nins || [];
 }
 
@@ -398,7 +400,7 @@ function mostrarAgendaFamiliaDropdown(){
   const q = normaliza(input.value.trim());
   const matches = agendaFamilias.filter(f=>!q || normaliza(f.nombre).includes(q)).slice(0,8);
   if(!matches.length){
-    dd.innerHTML = q ? `<div class="autocomplete-empty">Ninguna familia coincide — se va a cargar como nueva.</div>` : '';
+    dd.innerHTML = q ? `<div class="autocomplete-empty">${agendaModoNueva==='repetir' ? 'Ninguna familia coincide.' : 'Ninguna familia coincide — se va a cargar como nueva.'}</div>` : '';
     dd.style.display = q ? 'block' : 'none';
     return;
   }
@@ -430,6 +432,48 @@ function onAgendaFamiliaInput(){
   if(pagoInput) precargarPagoHoraAgenda();
   prepararRutaAgenda();
   actualizarAgendaTotal();
+  if(f || !val.trim()) cerrarFamiliaNuevaFijo(); // eligió una que ya existe: la ficha nueva sobra
+  pintarCrearFamiliaFijo();
+}
+/* Familia nueva desde un fijo (26/12/2026): un fijo necesita la familia cargada (asignaciones.familia_id es
+   obligatorio en la base). Antes se mandaba sin familia y salía el error de la base en inglés: el 25/12 una
+   admin lo intentó tres veces y el fijo no quedó. La ficha corta se completa acá mismo, sin perder lo cargado,
+   como en el registro de un sitting (fichaFamiliaNuevaHtml, sittings.js). En "Puntual" la familia nueva
+   sigue entrando solo con el nombre. */
+function pintarCrearFamiliaFijo(){
+  const box = document.getElementById('agenda-familia-create');
+  if(!box) return;
+  const val = document.getElementById('agenda-familia').value.trim();
+  const fichaAbierta = !!document.getElementById('agendafam-telefono');
+  const ofrecer = agendaModoNueva==='repetir' && val && !familiaNuevaSolicitud() && !fichaAbierta && !agendaFamiliasError;
+  box.innerHTML = ofrecer ? `<button type="button" class="createbtn" onclick="abrirFamiliaNuevaFijo()">+ Familia nueva "${escaparHtml(val)}"</button>` : '';
+}
+async function abrirFamiliaNuevaFijo(){
+  if(!zonaGruposCache) await cargarZonaGrupos(); // con las zonas ya cargadas el selector no se vuelve a pintar solo
+  const panel = document.getElementById('agenda-familia-nueva');
+  if(!panel || document.getElementById('agendafam-telefono')) return;
+  panel.innerHTML = fichaFamiliaNuevaHtml('agendafam', { cancelar: 'cerrarFamiliaNuevaFijo()', crear: 'crearFamiliaDesdeFijo()' });
+  panel.querySelector('.zona-detalle')?.remove(); // "Editar zonas" abre su propio modal en lugar de este
+  const dd = document.getElementById('agenda-familia-dropdown');
+  if(dd) dd.style.display = 'none';
+  pintarCrearFamiliaFijo();
+  document.getElementById('agendafam-telefono').focus();
+}
+function cerrarFamiliaNuevaFijo(){
+  const panel = document.getElementById('agenda-familia-nueva');
+  if(!panel || !panel.innerHTML) return;
+  panel.innerHTML = '';
+  pintarCrearFamiliaFijo();
+}
+async function crearFamiliaDesdeFijo(){
+  const data = await insertarFamiliaNueva('agendafam', document.getElementById('agenda-familia').value.trim(), agendaFamilias);
+  if(!data) return;
+  agendaFamilias.push(data);
+  document.getElementById('agenda-familia').value = data.nombre;
+  document.getElementById('agenda-nueva-warn').innerHTML = '';
+  onAgendaFamiliaInput(); // la reconoce: cierra la ficha y precarga su zona y su tarifa
+  document.getElementById('agenda-familia-dropdown').style.display = 'none';
+  toast('Familia creada. Hijos, cuentas y notas se agregan desde Familias.');
 }
 /* Precio por niñera (01/11/2026): "Precio por hora a la niñera" viene con el de la niñera elegida con
    esa familia (precioHoraNinera; sin niñera o sin precio, la tarifa). Lo tipeado a mano no se pisa.
@@ -594,6 +638,9 @@ function onAgendaModoChange(modo){
   document.getElementById('agenda-modo-repetir-btn').classList.toggle('selected', modo==='repetir');
   document.getElementById('agenda-bloque-puntual').style.display = modo==='puntual' ? 'block' : 'none';
   document.getElementById('agenda-bloque-repetir').style.display = modo==='repetir' ? 'block' : 'none';
+  document.getElementById('agenda-familia').placeholder = modo==='repetir' ? 'Escribí el nombre de la familia' : 'Escribí el nombre — si es nueva, se carga igual';
+  if(modo!=='repetir') cerrarFamiliaNuevaFijo();
+  pintarCrearFamiliaFijo();
 }
 function toggleAgendaDia(btn){
   btn.classList.toggle('selected');
@@ -628,7 +675,9 @@ function abrirModalNuevaSolicitud(){
       <label>Familia</label>
       <input type="text" id="agenda-familia" autocomplete="off" oninput="onAgendaFamiliaInput()" onfocus="mostrarAgendaFamiliaDropdown()" onblur="ocultarAgendaFamiliaDropdown()" placeholder="Escribí el nombre — si es nueva, se carga igual">
       <div id="agenda-familia-dropdown" class="autocomplete-dropdown" style="display:none;"></div>
+      <div id="agenda-familia-create"></div>
     </div>
+    <div id="agenda-familia-nueva"></div>
     <div class="tiporow" style="margin-bottom:14px;">
       <button type="button" class="tipobtn selected" id="agenda-modo-puntual-btn" onclick="onAgendaModoChange('puntual')">Puntual</button>
       <button type="button" class="tipobtn" id="agenda-modo-repetir-btn" onclick="onAgendaModoChange('repetir')">Fijo (se repite)</button>
@@ -919,17 +968,23 @@ async function guardarAsignacionFijaNueva(){
   const nineraNombre = document.getElementById('agenda-repetir-ninera').value.trim();
   const warn = document.getElementById('agenda-nueva-warn');
   if(!familiaTxt || !nineraNombre){ warn.innerHTML = '<div class="warnbox">Elegí la familia y la niñera.</div>'; return; }
-  if(!agendaFamilias.some(f=>normaliza(f.nombre)===normaliza(familiaTxt)) && !(await confirmarNombreNuevo(familiaTxt, agendaFamilias, 'familia'))) return;
+  const fam = familiaNuevaSolicitud();
+  if(!fam){
+    if(agendaFamiliasError){ warn.innerHTML = '<div class="warnbox">No se pudieron leer las familias. Revisá tu conexión, cerrá esta ventana y volvé a entrar a la Agenda.</div>'; return; }
+    const parecida = nombreParecido(familiaTxt, agendaFamilias);
+    warn.innerHTML = `<div class="warnbox">${escaparHtml(`"${familiaTxt}" no está cargada en Familias. ${parecida ? `Si es "${parecida.nombre}", elegila arriba. Si es nueva, creala` : 'Creala'} arriba y volvé a guardar.`)}</div>`;
+    await abrirFamiliaNuevaFijo();
+    return;
+  }
   if(!agendaNinierasBase.some(n=>normaliza(n.nombre)===normaliza(nineraNombre)) && !(await confirmarNombreNuevo(nineraNombre, agendaNinierasBase, 'niñera'))) return;
   const dias = [...document.querySelectorAll('#agenda-repetir-dias .daybtn.selected')].map(b=>b.dataset.dia);
   if(!dias.length){ warn.innerHTML = '<div class="warnbox">Elegí al menos un día.</div>'; return; }
   const varia = document.getElementById('agenda-repetir-varia').checked;
-  const fam = agendaFamilias.find(f=>normaliza(f.nombre)===normaliza(familiaTxt));
   const ninera = agendaNinierasBase.find(n=>normaliza(n.nombre)===normaliza(nineraNombre));
   const tipo = document.getElementById('agenda-repetir-tipo')?.value || 'sitting';
   const desde = document.getElementById('agenda-repetir-desde')?.value || todayISO();
   const precio = tipo==='traslado' ? { cobro_traslado: Number(document.getElementById('agenda-repetir-cobro')?.value)||null, pago_traslado: Number(document.getElementById('agenda-repetir-pago')?.value)||null } : {};
-  const base = { familia_id: fam?fam.id:null, ninera_nombre:nineraNombre, ninera_id: ninera?.id || null, tipo, vigente_desde: desde, ...precio };
+  const base = { familia_id: fam.id, ninera_nombre:nineraNombre, ninera_id: ninera?.id || null, tipo, vigente_desde: desde, ...precio };
   let filas = [];
   if(varia){
     for(const d of dias){

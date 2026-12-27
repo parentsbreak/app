@@ -675,6 +675,11 @@ async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahor
       estado.rechazadas = (estado.rechazadas || 0) + 1;
       return route.fulfill({ status: rechazo.status, json: { code: rechazo.code, details: null, hint: null, message: rechazo.message } });
     }
+    // asignaciones.familia_id es obligatorio (26/12/2026): la base rechaza un fijo sin familia.
+    if (tabla === 'asignaciones' && metodo === 'POST' && [].concat(cuerpo).some(f => f.familia_id == null)) {
+      estado.rechazadas = (estado.rechazadas || 0) + 1;
+      return route.fulfill({ status: 400, json: { code: '23502', message: 'null value in column "familia_id" of relation "asignaciones" violates not-null constraint' } });
+    }
     estado.escrituras.push({ tabla, metodo, params: Object.fromEntries(params), cuerpo });
     // Lo que pone la base: precios_ninera_familia nace con creado_en y actualizado_en, y un trigger
     // vuelve a poner actualizado_en en cada cambio (01/11/2026: la ficha guarda con esa condición).
