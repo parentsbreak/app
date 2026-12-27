@@ -408,7 +408,7 @@ async function intermediacionesPendientes(){
     error = res.error;
     eventosDePagos = res.data||[];
   }
-  if(error){ toast('No se pudieron leer las intermediaciones pendientes: '+error.message, 'bad'); return { cobrar:[], pagar:[] }; }
+  if(error) return { cobrar:[], pagar:[], error };
   const cobrar = [
     ...(enrique||[]).map(r=>({nombre:'Agencia Enrique', detalle:`Colocación de ${r.ninera_nombre}`, bucket:r.fecha, total:Number(r.monto)||0, inter:{tabla:'intermediaciones_enrique', id:r.id}})),
     ...(eventos||[]).map(r=>({nombre:r.empresa, detalle:'Evento', bucket:r.fecha, total:Number(r.cobro_total)||0, inter:{tabla:'intermediaciones_eventos', id:r.id}})),
@@ -1088,7 +1088,11 @@ function lineaServiciosHtml(g){
   return `<div class="helper fin-total-gastos" style="margin:2px 0 0;">${conGastos ? escaparHtml(conGastos) : `Servicios: $${(g.total - gastos).toLocaleString('es-UY')}`}</div>`;
 }
 async function cargarPorCobrarPorPagar(){
-  const [{ gruposCobrar, gruposPagar, nins, error }, inter] = await Promise.all([calcularPendientesAgrupados(), intermediacionesPendientes()]);
+  let errorAjustes = null;
+  const [{ gruposCobrar, gruposPagar, nins, error: ePendientes }, inter, ajustes] = await Promise.all([calcularPendientesAgrupados(), intermediacionesPendientes(),
+    cargarAjustesSaldo(null, true).catch(e=>{ errorAjustes = e; return []; })]);
+  // Sin el saldo a favor o sin las intermediaciones los totales también salían mal (26/12/2026).
+  const error = ePendientes || inter.error || errorAjustes;
   if(error){
     [['fin-porcobrar-wrap','Por cobrar'], ['fin-porpagar-wrap','Por pagar']].forEach(([id, titulo])=>{
       const box = document.getElementById(id);
@@ -1112,7 +1116,6 @@ async function cargarPorCobrarPorPagar(){
   const listaPagar = gruposPagar.filter(g => !enCurso(g)).sort(ordenPagar);
   const pagarEnCurso = gruposPagar.filter(enCurso).sort((a,b)=> a.nombre.localeCompare(b.nombre));
 
-  const ajustes = await cargarAjustesSaldo();
   const tarjetasCobrar = armarTarjetasPendientes(listaCobrar, 'familia');
   const tarjetasPagar = armarTarjetasPendientes(listaPagar, 'ninera');
   const sueltosCobrar = aplicarAjustesAGrupos(tarjetasCobrar, ajustes, 'familia');

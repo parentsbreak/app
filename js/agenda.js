@@ -1,7 +1,7 @@
 /* ================= AGENDA (solicitudes) ================= */
 let agendaAncla = null; // primer día visible — arranca siempre en hoy
 let agendaFamilias = [];
-let agendaFamiliasError = null; // si no se pudieron leer: una familia que no está en la lista no es "nueva"
+let agendaFamiliasLeidas = false; // hasta que se lean bien, una familia que no está en la lista no es "nueva"
 let agendaNinierasBase = [];
 let agendaSolicitudes = [];
 let agendaResizeListenerAttached = false;
@@ -127,9 +127,11 @@ async function cargarAgendaBase(){
     leerFamiliasConTerminos('id,nombre,zona,telefono,cobro_hora,pago_hora', q=>q.order('nombre')),
     sb.from('ninieras').select('id,nombre,zona,tipo,telefono').eq('activa', true).order('nombre'),
   ]);
-  agendaFamilias = fams || [];
-  agendaFamiliasError = eFams || null;
-  agendaNinierasBase = nins || [];
+  // Si una lectura falla queda la lista anterior: se vuelve a leer con el fijo a medio cargar.
+  agendaFamilias = fams || agendaFamilias;
+  agendaFamiliasLeidas = !eFams;
+  agendaNinierasBase = nins || agendaNinierasBase;
+  pintarCrearFamiliaFijo(); // "+ Nueva solicitud" se puede abrir antes de que terminen de leerse
 }
 
 function diaDeFecha(fechaISO){ return diaSemanaDeISO(fechaISO); }
@@ -421,7 +423,7 @@ function elegirAgendaFamilia(id){
 function onAgendaFamiliaInput(){
   mostrarAgendaFamiliaDropdown();
   const val = document.getElementById('agenda-familia').value;
-  const f = agendaFamilias.find(x=>normaliza(x.nombre)===normaliza(val));
+  const f = familiaNuevaSolicitud();
   const cobroInput = document.getElementById('agenda-cobro');
   const pagoInput = document.getElementById('agenda-pago-hora');
   if(f){
@@ -440,12 +442,13 @@ function onAgendaFamiliaInput(){
    admin lo intentó tres veces y el fijo no quedó. La ficha corta se completa acá mismo, sin perder lo cargado,
    como en el registro de un sitting (fichaFamiliaNuevaHtml, sittings.js). En "Puntual" la familia nueva
    sigue entrando solo con el nombre. */
+const AVISO_FAMILIAS_NO_LEIDAS = 'No se pudieron leer las familias. Revisá tu conexión y volvé a intentar.';
 function pintarCrearFamiliaFijo(){
   const box = document.getElementById('agenda-familia-create');
   if(!box) return;
   const val = document.getElementById('agenda-familia').value.trim();
   const fichaAbierta = !!document.getElementById('agendafam-telefono');
-  const ofrecer = agendaModoNueva==='repetir' && val && !familiaNuevaSolicitud() && !fichaAbierta && !agendaFamiliasError;
+  const ofrecer = agendaModoNueva==='repetir' && val && !familiaNuevaSolicitud() && !fichaAbierta && agendaFamiliasLeidas;
   box.innerHTML = ofrecer ? `<button type="button" class="createbtn" onclick="abrirFamiliaNuevaFijo()">+ Familia nueva "${escaparHtml(val)}"</button>` : '';
 }
 async function abrirFamiliaNuevaFijo(){
@@ -466,10 +469,24 @@ function cerrarFamiliaNuevaFijo(){
   pintarCrearFamiliaFijo();
 }
 async function crearFamiliaDesdeFijo(){
-  const data = await insertarFamiliaNueva('agendafam', document.getElementById('agenda-familia').value.trim(), agendaFamilias);
+  const input = document.getElementById('agenda-familia');
+  // Se vuelve a leer la lista justo antes: otra admin la pudo crear mientras tanto, y dos familias con el
+  // mismo nombre no se distinguen.
+  await cargarAgendaBase();
+  if(!input.isConnected || !document.getElementById('agendafam-warn')) return; // cerraron la ventana o la ficha
+  if(!agendaFamiliasLeidas){ document.getElementById('agendafam-warn').innerHTML = `<div class="warnbox">${AVISO_FAMILIAS_NO_LEIDAS}</div>`; return; }
+  if(familiaNuevaSolicitud()){
+    document.getElementById('agenda-nueva-warn').innerHTML = '';
+    onAgendaFamiliaInput();
+    document.getElementById('agenda-familia-dropdown').style.display = 'none';
+    toast('Esa familia ya estaba cargada: quedó elegida.');
+    return;
+  }
+  const data = await insertarFamiliaNueva('agendafam', input.value.trim(), agendaFamilias);
   if(!data) return;
   agendaFamilias.push(data);
-  document.getElementById('agenda-familia').value = data.nombre;
+  if(!input.isConnected){ toast('Familia creada. El fijo no se guardó: se cerró la ventana.'); return; }
+  input.value = data.nombre;
   document.getElementById('agenda-nueva-warn').innerHTML = '';
   onAgendaFamiliaInput(); // la reconoce: cierra la ficha y precarga su zona y su tarifa
   document.getElementById('agenda-familia-dropdown').style.display = 'none';
@@ -480,8 +497,8 @@ async function crearFamiliaDesdeFijo(){
    Los precios de la familia se leen una vez por familia (agendaPreciosFam). */
 let agendaPreciosFam = { familiaId: null, filas: null, leida: false }; // filas null: leyéndose (leida false) o no se pudieron leer
 function familiaNuevaSolicitud(){
-  const val = document.getElementById('agenda-familia')?.value || '';
-  return agendaFamilias.find(f=>normaliza(f.nombre)===normaliza(val)) || null;
+  const val = normaliza((document.getElementById('agenda-familia')?.value || '').trim()); // el teclado del celular deja un espacio al final
+  return val ? agendaFamilias.find(f=>normaliza((f.nombre||'').trim())===val) || null : null;
 }
 function nineraNuevaSolicitud(){
   const val = (document.getElementById('agenda-ninera')?.value || '').trim();
@@ -968,9 +985,11 @@ async function guardarAsignacionFijaNueva(){
   const nineraNombre = document.getElementById('agenda-repetir-ninera').value.trim();
   const warn = document.getElementById('agenda-nueva-warn');
   if(!familiaTxt || !nineraNombre){ warn.innerHTML = '<div class="warnbox">Elegí la familia y la niñera.</div>'; return; }
+  if(!agendaFamiliasLeidas) await cargarAgendaBase();
+  if(!warn.isConnected) return;
   const fam = familiaNuevaSolicitud();
   if(!fam){
-    if(agendaFamiliasError){ warn.innerHTML = '<div class="warnbox">No se pudieron leer las familias. Revisá tu conexión, cerrá esta ventana y volvé a entrar a la Agenda.</div>'; return; }
+    if(!agendaFamiliasLeidas){ warn.innerHTML = `<div class="warnbox">${AVISO_FAMILIAS_NO_LEIDAS}</div>`; return; }
     const parecida = nombreParecido(familiaTxt, agendaFamilias);
     warn.innerHTML = `<div class="warnbox">${escaparHtml(`"${familiaTxt}" no está cargada en Familias. ${parecida ? `Si es "${parecida.nombre}", elegila arriba. Si es nueva, creala` : 'Creala'} arriba y volvé a guardar.`)}</div>`;
     await abrirFamiliaNuevaFijo();

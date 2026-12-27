@@ -2,6 +2,7 @@
 // salía su error en inglés. Ahora se crea ahí mismo, sin perder lo cargado. Datos inventados.
 const { test, expect } = require('@playwright/test');
 const { abrirApp, irAModulo, verificarLimpio } = require('./support/app');
+const { ID } = require('./support/datos');
 
 const RUIDO = { ignorar: [/Failed to load resource|\[Supabase\]/] };
 const NUEVA = 'Familia Nueva Tres';
@@ -115,6 +116,66 @@ test('si no se pudieron leer las familias, no ofrece crear una que quizás ya ex
   await expect(page.locator('#agenda-nueva-warn')).toContainText('No se pudieron leer las familias');
   expect(e.escrituras).toEqual([]);
   verificarLimpio(e, RUIDO);
+});
+
+test('una familia cargada, escrita con espacios: se reconoce y el fijo se guarda', async ({ page }) => {
+  const e = await abrirApp(page);
+  await fijoACargar(page, ' familia prueba uno ');
+  await expect(crearBtn(page)).toHaveCount(0);
+  await guardar(page).click();
+  await expect(page.locator('#editmodal')).toHaveCount(0);
+  expect([].concat(posts(e, 'asignaciones')[0].cuerpo)[0].familia_id).toBe(ID.fUno);
+  expect(posts(e, 'familias')).toEqual([]);
+  verificarLimpio(e);
+});
+
+test('con las familias todavía leyéndose no ofrece crear, y al guardar espera y la reconoce', async ({ page }) => {
+  const e = await abrirApp(page);
+  let soltar; const espera = new Promise(r => { soltar = r; });
+  await page.route(/\/rest\/v1\/familias\?/, async r => { await espera; await r.fallback(); });
+  await page.evaluate(() => { setModulo('agenda'); });
+  await page.locator('button', { hasText: '+ Nueva solicitud' }).first().click();
+  await page.locator('#agenda-modo-repetir-btn').click();
+  await page.fill('#agenda-familia', 'Familia Prueba Uno');
+  await expect(crearBtn(page)).toHaveCount(0);
+  await page.fill('#agenda-repetir-ninera', 'Carla Ejemplo');
+  await page.locator('#agenda-repetir-dias .daybtn[data-dia="V"]').click();
+  await hora(page, 'agenda-rep-hi', '10:00');
+  await hora(page, 'agenda-rep-hf', '12:00');
+  await guardar(page).click();
+  soltar();
+  await expect(page.locator('#editmodal')).toHaveCount(0);
+  expect(posts(e, 'asignaciones')).toHaveLength(1);
+  expect(posts(e, 'familias')).toEqual([]);
+  verificarLimpio(e);
+});
+
+test('si otra admin la creó mientras tanto, queda elegida y no se repite', async ({ page }) => {
+  const e = await abrirApp(page);
+  await fijoACargar(page);
+  await crearBtn(page).click();
+  e.db.familias.push({ ...e.db.familias[0], id: '20000000-0000-4000-8000-000000000077', nombre: NUEVA });
+  await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
+  await expect(page.locator('.toaststack')).toContainText('ya estaba cargada');
+  await expect(ficha(page)).toBeEmpty();
+  expect(posts(e, 'familias')).toEqual([]);
+  await guardar(page).click();
+  await expect(page.locator('#editmodal')).toHaveCount(0);
+  expect([].concat(posts(e, 'asignaciones')[0].cuerpo)[0].familia_id).toBe('20000000-0000-4000-8000-000000000077');
+  verificarLimpio(e);
+});
+
+test('cerrar la ventana mientras se crea la familia: sin error, y dice que el fijo no se guardó', async ({ page }) => {
+  const e = await abrirApp(page);
+  await fijoACargar(page);
+  await crearBtn(page).click();
+  e.demoraEscrituras = 600;
+  await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
+  await page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/familias'));
+  await page.evaluate(() => cerrarModal());
+  await expect(page.locator('.toaststack')).toContainText('El fijo no se guardó');
+  await expect(page.locator('.toaststack')).not.toContainText('error inesperado');
+  verificarLimpio(e);
 });
 
 test('un nombre tramposo no ejecuta nada', async ({ page }) => {

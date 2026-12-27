@@ -298,9 +298,9 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/intermediaciones.spec.js`: colocación de Enrique con una persona externa (sin
   `ninera_id`) o con una niñera de la lista, errores, doble toque, historial y ficha.
 - `tests/fijo-familia-nueva.spec.js` (26/12/2026): fijo de la Agenda con una familia que no está cargada (ficha ahí mismo, nombre
-  parecido, doble toque, familias que no se pudieron leer, base que falla, escape, 390 px) y el fijo desde un registro sin familia.
+  parecido o con un espacio, doble toque, otra admin que ya la creó, familias sin leer, base que falla, escape, 390 px) y el fijo desde un registro sin familia.
 - `tests/finanzas-lecturas.spec.js` (26/12/2026): cada lectura de Finanzas que falla (gastos extra, sus sittings, familias, niñeras,
-  fijos, lo que absorbe Parents Break): error y Reintentar, nunca un total incompleto.
+  fijos, saldo a favor, intermediaciones, lo que absorbe Parents Break): error y Reintentar, nunca un total incompleto.
 - `tests/finanzas-arreglos.spec.js`: copiar cuenta y monto en Por pagar, "Falta la cuenta", resumen
   sin semanas en curso y con meses anteriores, puntito rojo por eventos, error y Reintentar.
 - `tests/intermediaciones-lista.spec.js`: Intermediaciones en una pantalla (lista con tipo, fecha, monto y
@@ -1333,7 +1333,9 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
 ### Encontrado en la revisión del 26/12/2026
 - Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
   Son lecturas rechazadas, pero hay que simular con `context.route`.
-- El aviso de doble reserva no ve los horarios que cruzan la medianoche (`rangosSolapan`, core.js: 20:00 a 03:00 nunca se pisa con nada).
+- Avisos de doble reserva de más (solo avisan): `chequearDobleReservaDB` (core.js) cuenta los registros cancelados, los días pausados y el
+  día de un fijo que hizo una reemplazante; y un sitting nuevo con "es fijo" (sittings.js) choca con el registro recién guardado.
+- `chequearFamiliaYaCubierta` (core.js) mira solo el mismo día: no ve a otra niñera en la madrugada siguiente.
 - "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
 - Los errores del navegador no quedan en ningún lado: guardarlos en una tabla y avisarle a Diego antes de que entren niñeras reales.
 - El respaldo diario no incluye los archivos de Storage (fotos, tickets, firmas).

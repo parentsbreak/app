@@ -120,7 +120,10 @@ test.describe('intermediaciones en el resumen del mes', () => {
     await expect(page.locator('#fin-movs')).toContainText('falla simulada');
     await expect(page.locator('#fin-balance-totales')).toContainText('falla simulada');
     await expect(page.locator('#fin-facturado')).toHaveCount(0);
-    await expect(toasts(page).last()).toContainText('No se pudieron leer las intermediaciones pendientes');
+    for (const lista of [porCobrar(page), porPagar(page)]) { // desde el 26/12/2026, error y Reintentar en las dos listas (antes, un aviso y el total sin ellas)
+      await expect(lista).toContainText('falla simulada');
+      await expect(lista.locator('button', { hasText: 'Reintentar' })).toBeVisible();
+    }
     verificarLimpio(e, { ignorar: IGNORAR_RED });
   });
 });

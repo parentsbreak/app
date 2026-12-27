@@ -27,6 +27,9 @@ for (const [que, re] of [
   ['los gastos extra', /\/rest\/v1\/gastos_extra\?.*pagado_por=/],
   ['las familias', /\/rest\/v1\/familias\?/],
   ['las niñeras', /\/rest\/v1\/ninieras\?/],
+  ['los saldos a favor', /\/rest\/v1\/ajustes_saldo\?/],
+  ['las colocaciones', /\/rest\/v1\/intermediaciones_enrique\?.*cobrado=eq.false/],
+  ['los eventos', /\/rest\/v1\/intermediaciones_eventos\?.*cobrado=eq.false/],
   ['los fijos', /\/rest\/v1\/asignaciones\?/],
 ]) {
   test(`si fallan ${que}: error y Reintentar en las dos listas, sin totales; al reintentar vuelven completas`, async ({ page }) => {
