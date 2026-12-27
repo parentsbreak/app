@@ -16,6 +16,7 @@ async function renderInicio(){
   marcarRuta('#inicio');
   const nombre = primerNombreNinera();
   pintar(`<main class="pantalla pantalla-inicio">
+    <section class="bloque-hoy">
     <header class="cabecera-inicio">
       <div class="cabecera-inicio-texto">
         <h1>${nombre ? `Hola, ${escaparHtml(nombre)}` : 'Hola'}</h1>
@@ -26,12 +27,15 @@ async function renderInicio(){
     <div id="inicio-avisos"></div>
     <div id="inicio-cambios"></div>
     <div id="inicio-dia"></div>
+    <p id="inicio-proximo" class="dia-donde"></p>
+    </section>
     <div id="inicio-guia"></div>
     <div id="inicio-carsitting"></div>
     <div id="inicio-temporada"></div>
     ${htmlInicioPedidos()}
     ${perfilNineraSinMigrar ? '' : `<section id="proximos-sittings" class="proximos" aria-live="polite">
       <h2>Próximos sittings</h2>
+      <div id="semana-ninera"></div>
       <div id="proximos-sittings-lista"><p class="vacio">Cargando…</p></div>
     </section>`}
   </main>`);
@@ -128,8 +132,38 @@ async function cargarProximosSittings(){
   // Puede haber cambiado de pantalla mientras cargaba: se busca de nuevo.
   const actual = document.getElementById('proximos-sittings-lista');
   if(actual) actual.innerHTML = filas.length ? htmlSittingsNinera(filas) : '<p class="vacio">No tienes sittings próximos.</p>';
+  const semana = document.getElementById('semana-ninera');
+  if(semana) semana.innerHTML = filas.length ? htmlSemanaNinera(filas) : '';
   // La tarjeta del día usa estos chicos y direcciones (dia.js): puede haberse pintado antes.
   refrescarTarjetasDia();
+  pintarProximoNinera();
+}
+
+// Un día sin nada: en el bloque de arriba, cuándo es lo próximo. Espera las dos lecturas (la del día y la de los sittings).
+function pintarProximoNinera(){
+  const p = document.getElementById('inicio-proximo');
+  if(!p) return;
+  const hoyISO = todayISO();
+  // Lo de hoy que todavía no empezó también: la tarjeta recién sale tres horas antes.
+  const ahora = horaMvdNinera(Date.now());
+  const prox = document.querySelector('#inicio-dia[data-cargada]:empty')
+    && sittingsNineraCargados.find(s => s.fecha > hoyISO || (s.fecha === hoyISO && (!s.hora_inicio || horaCortaNinera(s.hora_inicio) > ahora)));
+  p.textContent = prox ? `Lo próximo: ${textoDiaNinera(prox.fecha, hoyISO).toLowerCase()}, ${horasSittingNinera(prox)}${prox.zona ? `, en ${prox.zona}` : ''}.` : '';
+}
+
+// La semana de un vistazo (27/12/2026, maqueta docs/maquetas/apps): los próximos siete días, con un punto en los que
+// trabaja. Tocar uno baja hasta ese día de la lista; los libres no se tocan.
+function htmlSemanaNinera(filas, hoyISO = todayISO()){
+  const conSitting = new Set(filas.map(s => s.fecha));
+  return `<ul class="semana" aria-label="Tu semana">${Array.from({ length: 7 }, (_, i) => {
+    const fecha = sumarDiasISO(hoyISO, i), hay = conSitting.has(fecha);
+    return `<li><button type="button" ${hay ? '' : 'disabled '}aria-label="${escaparHtml(fechaLargaNinera(fecha))}, ${hay ? 'tienes trabajo' : 'libre'}" onclick="irAlDiaNinera(${argJs(fecha)})">
+      ${DIAS_CORTOS_NINERA[new Date(fecha + 'T12:00:00').getDay()]}<b>${Number(fecha.slice(8))}</b><i></i></button></li>`;
+  }).join('')}</ul>`;
+}
+function irAlDiaNinera(fecha){
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelector(`.sittings-dia[data-fecha="${CSS.escape(fecha)}"]`)?.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
 }
 
 // "Hoy", "Mañana" o "jue 30/10". Al mediodía, como sumarDiasISO: la zona horaria del celular nunca
@@ -169,7 +203,7 @@ function htmlSittingsNinera(filas, hoyISO = todayISO()){
     if(ultimo && ultimo.fecha === s.fecha) ultimo.filas.push(s);
     else dias.push({ fecha: s.fecha, filas: [s] });
   });
-  return dias.map(d => `<h3 class="sittings-dia">${escaparHtml(textoDiaNinera(d.fecha, hoyISO))}</h3>
+  return dias.map(d => `<h3 class="sittings-dia" data-fecha="${escaparHtml(d.fecha)}">${escaparHtml(textoDiaNinera(d.fecha, hoyISO))}</h3>
     ${d.filas.map(s => `<button type="button" class="sitting-tarjeta" onclick="abrirDetalleSittingNinera(${argJs(s.id)})">
       <span class="sitting-horas">${escaparHtml(horasSittingNinera(s))}</span>
       <span class="sitting-tipo">${escaparHtml(tipoSittingNinera(s))}${s.zona ? ` · ${escaparHtml(s.tipo === 'traslado' && s.destino_zona ? `${s.zona} a ${s.destino_zona}` : s.zona)}` : ''}</span>
@@ -209,6 +243,16 @@ function htmlComoLlegarNinera(lugar, texto, id, clase = 'primary'){
     <div id="${id}" class="como-llegar" hidden>
       ${linksMapaNinera(lugar).map(([nombre, url]) => `<a class="btn ghost ancho" href="${urlSegura(url)}" target="_blank" rel="noopener">${nombre}</a>`).join('')}
     </div>`;
+}
+
+// Desde la tarjeta de hoy: las tres formas de llegar en la hoja de abajo, sin abrir todo el detalle.
+function abrirComoLlegarNinera(id){
+  const s = sittingsNineraCargados.find(x => x.id === id);
+  const lugar = s && lugarSittingNinera(s);
+  if(!lugar) return;
+  abrirModalNinera(`<h2 class="modal-titulo">Cómo llegar</h2>
+    <p class="helper">${escaparHtml(lugar)}</p>
+    <div class="hoja-opciones">${linksMapaNinera(lugar).map(([nombre, url]) => `<a class="btn ghost ancho" href="${urlSegura(url)}" target="_blank" rel="noopener">${nombre}</a>`).join('')}</div>`, { hoja: true });
 }
 
 // titulo: 'Sitting' desde la lista; "¡Quedaste seleccionada!" cuando se abre desde su tarjeta (pedido.js).

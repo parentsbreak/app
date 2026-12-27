@@ -50,7 +50,7 @@ function hijo(id, extra) {
 test.describe('Para este sitting', () => {
   test('en la tarjeta del día, al lado de "Ficha de la familia"; la pantalla con emergencias, lo de cada edad y los juegos', async ({ page }) => {
     const e = await abrir(page);
-    await expect(tarjetaDia(page).locator('.dia-atajo-titulo')).toHaveText(['Ficha de la familia', 'Para este sitting']);
+    await expect(tarjetaDia(page).locator('.dia-atajo-titulo')).toHaveText(['Cómo llegar', 'Ficha de la familia', 'Para este sitting', 'Algo pasó']);
     await abrirDesdeLaTarjeta(page);
     expect(new URL(page.url()).hash).toBe(`#sitting/${SID}/guia`);
     await expect(page.locator('main > .helper').first()).toContainText('Hoy, 18:00 a 22:00');

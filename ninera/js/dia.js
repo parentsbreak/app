@@ -99,8 +99,11 @@ function htmlDeTarjetasDia(){ return sittingsVisiblesDiaNinera(diaNinera).map(s 
 function pintarTarjetasDia(){
   const cont = document.getElementById('inicio-dia');
   if(!cont) return;
+  const antes = Object.fromEntries([...cont.querySelectorAll('.dia-hoy')].map(t => [t.dataset.sitting, t.querySelector('.escena-va')?.dataset.lugar]));
   htmlTarjetasDia = htmlDeTarjetasDia();
   cont.innerHTML = htmlTarjetasDia;
+  moverEscenasDia(cont, antes);
+  pintarProximoNinera();
 }
 // Con un solo botón, la hora manda: si entró y dejó la app abierta (o la vuelve a abrir), "Llegaron los padres" tiene
 // que aparecer solo. Se arma de nuevo con lo que ya se leyó, sin ir a la base. También la llama "Próximos sittings"
@@ -108,7 +111,7 @@ function pintarTarjetasDia(){
 // toca (el botón perdería la ruedita y aceptaría otro toque): la próxima vuelta lo pone al día.
 function refrescarTarjetasDia(){
   const cont = document.getElementById('inicio-dia');
-  if(!cont || htmlTarjetasDia === null || cont.querySelector('[data-guardando]')) return;
+  if(!cont || htmlTarjetasDia === null || arrastreNinera || cont.querySelector('[data-guardando]')) return;
   if(htmlDeTarjetasDia() === htmlTarjetasDia) return;
   const errores = [...cont.querySelectorAll('.dia-error')].filter(x => x.textContent).map(x => [x.id, x.textContent]);
   const abiertos = [...cont.querySelectorAll('.como-llegar:not([hidden])')].map(x => x.id);
@@ -207,25 +210,86 @@ function htmlTarjetaDia(s, ahora = Date.now()){
     eventoDiaNinera(s, 'no_encuentro') && 'Avisaste que no encuentras la casa.',
     eventoDiaNinera(s, 'no_estan') && 'Avisaste que no están los chicos.',
   ].filter(Boolean);
-  const atajos = traslado ? '' : htmlBotonFichaDia(s) + htmlBotonParaSittingDia(s);
+  const entro = eventoDiaNinera(s, 'entre');
+  const direccion = !traslado && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
+  const atajos = (direccion ? htmlAtajoDia(ICONO_LLEGAR_DIA, 'Cómo llegar', `abrirComoLlegarNinera(${argJs(s.id)})`) : '')
+    + (traslado ? '' : htmlBotonFichaDia(s) + htmlBotonParaSittingDia(s))
+    + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '');
+  const horario = ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando;
+  const titulo = ayer ? '' : tituloDiaNinera(s);
   return `<section class="dia-hoy" data-sitting="${escaparHtml(s.id)}">
-    <div class="dia-caja">
-      <h2 class="dia-cuando">${escaparHtml(ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando)}</h2>
-      <p class="dia-donde">${s.hora_fin && s.termina_dia_siguiente && !traslado ? 'Termina al día siguiente. ' : ''}${htmlDondeDia(s)}</p>
+    <h2 class="dia-cuando">${escaparHtml(titulo || horario)}</h2>
+    <p class="dia-donde">${titulo ? `<span class="dia-horario">${escaparHtml(horario)}.</span> ` : ''}${s.hora_fin && s.termina_dia_siguiente && !traslado ? 'Termina al día siguiente. ' : ''}${htmlDondeDia(s)}</p>
+    ${htmlEscenaDia(s)}
+    <div class="dia-pie">
       ${htmlRecorridoDia(pasos)}
       ${avisado.map(l => `<p class="dia-estado">${escaparHtml(l)} Le avisamos al equipo.</p>`).join('')}
-      <div class="dia-botones">${principal ? htmlAccionDia(s, principal, 'primary') : '<p class="helper">Cuando lleguen los padres, lo cierras desde aquí.</p>'}</div>
+      <div class="dia-botones">${principal ? htmlDeslizaDia(s, principal, ayer) : '<p class="helper">Cuando lleguen los padres, lo cierras desde aquí.</p>'}</div>
       ${traslado ? `<div class="dia-llegar">${htmlComoLlegarDia(s)}</div>` : ''}
       <p class="error-form dia-error" id="dia-error-${escaparHtml(s.id)}" role="alert"></p>
-      ${problemas.length || olvidos.length ? `<button type="button" class="dia-algo" aria-haspopup="dialog" onclick="abrirAlgoPasoDia(${argJs(s.id)})">Algo pasó</button>` : ''}
+      ${atajos ? `<div class="dia-atajos">${atajos}</div>` : ''}
     </div>
-    ${atajos ? `<div class="dia-atajos">${atajos}</div>` : ''}
   </section>`;
 }
 
-// Un acceso chico debajo de la tarjeta (la ficha, ficha.js; "Para este sitting", para-sitting.js).
-function htmlAtajoDia(trazos, titulo, detalle, onclick){
-  return `<button type="button" class="dia-atajo" onclick="${onclick}">${iconoNinera(trazos)}<span class="dia-atajo-titulo">${titulo}</span><small>${detalle}</small></button>`;
+// Lo que está pasando, en grande; antes de salir, el horario.
+function tituloDiaNinera(s){
+  const marco = tipo => eventoDiaNinera(s, tipo);
+  if(marco('deje')) return 'Ya los dejaste';
+  if(marco('busque')) return 'Los chicos van contigo';
+  if(marco('entre')) return 'Ya estás adentro';
+  return marco('saliendo') ? 'Vas en camino' : '';
+}
+
+const ICONO_LLEGAR_DIA = '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
+const ICONO_ALGO_DIA = '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4M12 17v.01"/>';
+
+// El botón grande se desliza (maqueta aprobada por Diego, 27/12/2026): un toque sin querer no avisa nada. El nombre para el
+// lector de pantalla es la acción de siempre. El gesto está en base.js.
+const DESLIZA_DIA = { saliendo: 'Desliza al salir', entre: 'Desliza al entrar', padres: 'Desliza al terminar',
+  busque: 'Desliza al buscarlos', deje: 'Desliza al dejarlos', cerrar: 'Desliza para cerrar' };
+function htmlDeslizaDia(s, accion, ayer){
+  return htmlAccionDia(s, accion, 'primary').replace('class="btn primary ancho"', `class="desliza" aria-label="${ACCIONES_DIA[accion]}"`)
+    .replace(`>${ACCIONES_DIA[accion]}<`, `><span class="desliza-perilla">${iconoNinera('<path d="m9 5 7 7-7 7"/>')}</span><span class="desliza-texto">${DESLIZA_DIA[ayer && accion === 'padres' ? 'cerrar' : accion]}</span><`);
+}
+
+/* ---- El dibujo de hoy ----
+   La niñera va hasta la casa a medida que marca; al entrar se prende la ventana. En un traslado, el auto va del origen al
+   destino. Es decoración: lo mismo lo dicen el título y el recorrido. */
+function lugarEscenaDia(s){
+  const marco = tipo => eventoDiaNinera(s, tipo);
+  if(s.tipo === 'traslado') return marco('deje') ? 262 : marco('busque') ? 176 : marco('saliendo') ? 92 : 40;
+  return marco('entre') ? 254 : marco('saliendo') ? 176 : 52;
+}
+const personaDia = (x, y, escala, color) => `<g transform="translate(${x} ${y}) scale(${escala})"><path d="M-17 0C-19-30-9-42 0-42S19-30 17 0Z" fill="${color}"/><circle cy="-57" r="13" fill="${color}"/></g>`;
+function htmlEscenaDia(s){
+  const traslado = s.tipo === 'traslado', adentro = !!eventoDiaNinera(s, 'entre');
+  const auto = '<g transform="translate(-34 112)"><path d="M4 30c0-9 5-13 13-14l10-13c2-2 4-3 7-3h17c4 0 6 1 8 4l8 12c7 1 9 4 9 10v6c0 3-2 5-5 5H9c-3 0-5-2-5-7Z" fill="#F2A5A7"/><path d="M26 15l7-9h8v9zM46 6h7l6 9H46z" fill="#4A5196"/><g fill="#312F45"><circle cx="22" cy="37" r="7"/><circle cx="59" cy="37" r="7"/></g></g>';
+  return `<svg class="escena" viewBox="0 0 390 176" aria-hidden="true" focusable="false">
+    <circle cx="66" cy="42" r="19" fill="#F6C9A9"/>
+    <path d="M-4000 138H0C50 112 104 118 150 128s88 2 116-6 90-8 124 4h4000v50H-4000Z" fill="#4A5196"/>
+    <g fill="#434A8E"><circle cx="130" cy="98" r="23"/><circle cx="154" cy="107" r="17"/><path d="M127 112h7v34h-7z"/></g>
+    <path d="M232 74 300 24l68 50v76H232Z" fill="#F3EFF8"/><path d="M300 24 368 74v76h-34V50Z" fill="#DAD6EA"/>
+    <path d="M220 80 300 20l80 60-8 9-72-54-72 54Z" fill="#DF8386"/>
+    <rect x="286" y="80" width="66" height="50" rx="8" fill="${adentro ? '#FFD59A' : '#8E93CB'}"/>
+    ${adentro ? personaDia(308, 130, .62, '#B8555A') + personaDia(332, 130, .42, '#565DA6') : '<path d="M317.5 80v50" stroke="#F3EFF8" stroke-width="3"/>'}
+    <path d="M246 150v-42a14 14 0 0 1 28 0v42Z" fill="#B8555A"/><circle cx="268" cy="126" r="2.3" fill="#F9E2DF"/>
+    <path d="M-4000 148h8390v29H-4000Z" fill="#3B4184"/>
+    ${adentro ? '' : `<g class="escena-va" data-lugar="${lugarEscenaDia(s)}" style="transform:translateX(${lugarEscenaDia(s)}px)">${traslado ? auto : personaDia(0, 156, .84, '#F2A5A7')}</g>`}
+  </svg>`;
+}
+// Al volver a pintar la tarjeta, el dibujo sale de donde estaba y va hasta el lugar nuevo.
+function moverEscenasDia(cont, antes){
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  cont.querySelectorAll('.dia-hoy').forEach(t => {
+    const va = t.querySelector('.escena-va'), desde = antes[t.dataset.sitting];
+    if(va && desde && desde !== va.dataset.lugar) va.animate([{ transform: `translateX(${desde}px)` }, { transform: `translateX(${va.dataset.lugar}px)` }], { duration: 900, easing: 'cubic-bezier(.45,0,.2,1)' });
+  });
+}
+
+// Un acceso chico debajo del botón grande (la ficha, ficha.js; "Para este sitting", para-sitting.js; "Algo pasó").
+function htmlAtajoDia(trazos, titulo, onclick, extra = ''){
+  return `<button type="button" class="dia-atajo" onclick="${onclick}"${extra}>${iconoNinera(trazos)}<span class="dia-atajo-titulo">${titulo}</span></button>`;
 }
 
 // "Cómo llegar" en la tarjeta del traslado (03/11/2026, Diego): las direcciones salen del registro confirmado que ya

@@ -46,7 +46,7 @@ async function leerFichaFamiliaNinera(sittingId){
 function htmlBotonFichaDia(s){
   if(etapa8NineraSinMigrar) return '';
   return htmlAtajoDia('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>', 'Ficha de la familia',
-    'Alergias, sueño, comidas', `pantallaFichaFamilia(${argJs(s.id)})`);
+    `pantallaFichaFamilia(${argJs(s.id)})`);
 }
 
 // #sitting/<id>/ficha: el formulario, precargado. Las casillas son de lo que revisó ella en este sitting: solo se
