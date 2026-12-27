@@ -1623,8 +1623,16 @@ async function guardarEdicionNinera(id){
   await cargarNinieras();
   restaurarScrollMainarea(scrollN1);
 }
+// El cartel dice qué se pierde (27/12/2026, Diego): con la ficha se va para siempre su cuenta de la app (lo hace la base,
+// trigger ninieras_borrar_cuenta).
 async function eliminarNinera(id){
-  if(!(await confirmarAccion('¿Eliminar esta niñera del sistema? No se puede deshacer.'))) return;
+  const n = nineraPorId(id);
+  const seguir = await confirmarAccion(`¿Eliminar a ${n?.nombre || 'esta niñera'} para siempre?`, 'Eliminar para siempre', [
+    'Se borra su ficha completa.',
+    ...(n?.user_id ? ['También se borra para siempre su cuenta de la app: no va a poder entrar más.'] : []),
+    'No se puede deshacer.',
+  ]);
+  if(!seguir) return;
   const { error } = await sb.from('ninieras').delete().eq('id', id);
   if(error){ toast('No se pudo eliminar: '+error.message,'bad'); return; }
   toast('Niñera eliminada.');

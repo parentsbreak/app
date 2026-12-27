@@ -1644,13 +1644,15 @@ async function avisarSiDobleReserva(choque, nineraNombre, textoBoton){
   return confirmarAccion(`${nineraNombre} ya está comprometida con ${choque.familia_nombre}${fechaTxt} de ${horaTxt(choque.hora_inicio)} a ${horaTxt(choque.hora_fin)}, que se pisa con este horario. ¿Seguir igual?`, textoBoton);
 }
 
-function confirmarAccion(mensaje, textoBoton='Eliminar'){
+// importante (27/12/2026): renglones para lo que no tiene vuelta atrás. El cartel sale en rojo, con el título grande.
+function confirmarAccion(mensaje, textoBoton='Eliminar', importante=null){
   return new Promise((resolve)=>{
     const overlay = document.createElement('div');
     overlay.className = 'confirmoverlay';
     overlay.innerHTML = `
       <div class="confirmbox">
-        <div class="confirmmsg">${escaparHtml(mensaje)}</div>
+        ${importante ? `<div class="confirmimportante"><h2>${escaparHtml(mensaje)}</h2>${importante.map(t=>`<p>${escaparHtml(t)}</p>`).join('')}</div>`
+          : `<div class="confirmmsg">${escaparHtml(mensaje)}</div>`}
         <div class="confirmbtns">
           <button class="btn ghost" id="confirm-no">Cancelar</button>
           <button class="btn danger" id="confirm-si">${escaparHtml(textoBoton)}</button>

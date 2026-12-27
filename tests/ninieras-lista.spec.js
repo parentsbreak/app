@@ -93,3 +93,30 @@ test('celular de 390 px: las filas entran en la pantalla', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   verificarLimpio(e);
 });
+
+// Diego, 27/12/2026: eliminar borra también la cuenta de la app; el cartel lo tiene que decir bien claro.
+test('eliminar una niñera: cartel importante, y sin confirmar no se borra nada', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const d = datos();
+  Object.assign(d.ninieras.find(n => n.id === ID.nAna), { user_id: '40000000-0000-4000-8000-000000000001' });
+  const e = await abrirApp(page, { datos: d });
+  await irAModulo(page, 'ninieras');
+  const eliminar = nombre => fila(page, nombre).getByRole('button', { name: /^Eliminar/ }).click();
+  const cartel = page.locator('.confirmimportante');
+  await eliminar('Ana Ficticia');
+  await expect(cartel.locator('h2')).toHaveText('¿Eliminar a Ana Ficticia para siempre?');
+  await expect(cartel).toContainText('También se borra para siempre su cuenta de la app: no va a poder entrar más.');
+  await expect(cartel).toContainText('No se puede deshacer.');
+  await page.screenshot({ path: 'test-results/eliminar-ninera-390.png' });
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(cartel).toHaveCount(0);
+  expect(e.escrituras.filter(w => w.metodo === 'DELETE')).toEqual([]);
+  // Sin cuenta, no habla de la cuenta.
+  await eliminar('Bruno Inventado');
+  await expect(cartel).toContainText('Se borra su ficha completa.');
+  await expect(cartel).not.toContainText('cuenta');
+  await page.getByRole('button', { name: 'Eliminar para siempre' }).click();
+  await expect(fila(page, 'Bruno Inventado')).toHaveCount(0);
+  expect(e.escrituras.filter(w => w.metodo === 'DELETE').map(w => w.tabla)).toEqual(['ninieras']);
+  verificarLimpio(e);
+});
