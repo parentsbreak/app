@@ -28,7 +28,8 @@ type Paso = keyof Omit<Deps, "ahora">;
 function simulado(inv: Invitacion | null, falla?: Paso | Paso[], yaMarcada = false, mensaje?: string) {
   const llamadas = {
     buscar: [] as string[], crear: [] as unknown[][], actualizar: [] as unknown[][],
-    vincular: [] as unknown[][], borrar: [] as string[], usada: [] as string[], orden: [] as string[],
+    vincular: [] as unknown[][], borrar: [] as string[], usada: [] as string[],
+    liberar: [] as unknown[][], dispositivos: [] as string[], soltadas: [] as string[], orden: [] as string[],
   };
   const fallas: string[] = falla === undefined ? [] : Array.isArray(falla) ? falla : [falla];
   const fallar = (nombre: string) => {
@@ -50,6 +51,12 @@ function simulado(inv: Invitacion | null, falla?: Paso | Paso[], yaMarcada = fal
       llamadas.usada.push(id);
       if (inv) inv.usada_en = AHORA.toISOString();
       return true;
+    },
+    liberarMail: async (email, userId) => { llamadas.liberar.push([email, userId]); fallar("liberarMail"); return true; },
+    quitarDispositivos: async (userId) => { llamadas.dispositivos.push(userId); fallar("quitarDispositivos"); },
+    soltarInvitacion: async (id) => {
+      llamadas.soltadas.push(id); fallar("soltarInvitacion");
+      if (inv) inv.usada_en = null;
     },
     ahora: () => AHORA,
   };
@@ -160,8 +167,8 @@ Deno.test("alta: crea la cuenta con el mail sintético, la vincula y marca el li
   assertEquals(llamadas.vincular, [["30000000-0000-4000-8000-000000000001", "40000000-0000-4000-8000-000000000001"]]);
   assertEquals(llamadas.usada, ["c0000000-0000-4000-8000-000000000001"]);
   assertEquals(llamadas.actualizar, []);
-  // Primero la cuenta y recién al final la marca del link.
-  assertEquals(llamadas.orden, ["buscarInvitacion", "crearUsuario", "vincular", "marcarUsada"]);
+  // Primero la marca del link: solo el pedido que la gana toca la cuenta.
+  assertEquals(llamadas.orden, ["buscarInvitacion", "marcarUsada", "liberarMail", "crearUsuario", "vincular"]);
   // La respuesta no lleva la contraseña ni el mail (solo el celular normalizado, que es su usuario).
   const texto = JSON.stringify(r);
   assertFalse(texto.includes("clave1234"));
@@ -179,7 +186,7 @@ Deno.test("reset: cambia la contraseña y el mail de la cuenta que ya existe, si
   }]]);
   assertEquals(llamadas.usada, ["c0000000-0000-4000-8000-000000000001"]);
   assertEquals([llamadas.crear, llamadas.vincular], [[], []]);
-  assertEquals(llamadas.orden, ["buscarInvitacion", "actualizarUsuario", "marcarUsada"]);
+  assertEquals(llamadas.orden, ["buscarInvitacion", "marcarUsada", "liberarMail", "actualizarUsuario", "quitarDispositivos"]);
   assertFalse(JSON.stringify(r).includes("otraclave99"));
 });
 
@@ -198,29 +205,58 @@ Deno.test("contraseña con espacios alrededor: se guarda tal cual se escribió",
 });
 
 Deno.test("si falla la base o Auth: 500 con el aviso, sin la contraseña", async () => {
-  for (const falla of ["buscarInvitacion", "crearUsuario", "vincular", "marcarUsada"] as const) {
-    const { deps, llamadas } = simulado(invitacion(), falla);
+  for (const falla of ["buscarInvitacion", "marcarUsada", "liberarMail", "crearUsuario", "vincular"] as const) {
+    const inv = invitacion();
+    const { deps } = simulado(inv, falla);
     const r = await procesarCuenta(deps, { token: TOKEN, password: "clave1234" });
     assertEquals(r, { status: 500, cuerpo: { error: ERROR_500 } }, falla);
     // Si la cuenta no se terminó de armar, el link no queda usado: sirve para reintentar.
-    assertEquals(llamadas.usada, [], falla);
+    assertEquals(inv.usada_en, null, falla);
   }
-  const { deps } = simulado(invitacion({ user_id: "40000000-0000-4000-8000-000000000009" }), "actualizarUsuario");
-  assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 500, cuerpo: { error: ERROR_500 } });
+  for (const falla of ["actualizarUsuario", "quitarDispositivos"] as const) {
+    const inv = invitacion({ user_id: "40000000-0000-4000-8000-000000000009" });
+    const { deps } = simulado(inv, falla);
+    assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 500, cuerpo: { error: ERROR_500 } });
+    assertEquals(inv.usada_en, null, falla);
+  }
 });
 
-// Dos pedidos con el mismo link al mismo tiempo: los dos pasan la vigencia y el que llega segundo
-// a marcarlo recibe false. Que igual haya creado o cambiado la cuenta está bien: el primero ya hizo
-// lo mismo con el mismo link (en el alta, el segundo createUser falla por mail repetido y da 500
-// antes de llegar acá; en el reset, la contraseña que queda es la de uno de los dos pedidos de la
-// misma niñera). Lo importante es que el segundo no responda como si hubiera entrado.
-Deno.test("link marcado por otro pedido al mismo tiempo: 410, después de tocar la cuenta", async () => {
-  const alta = simulado(invitacion(), undefined, true);
-  assertEquals(await procesarCuenta(alta.deps, { token: TOKEN, password: "clave1234" }), { status: 410, cuerpo: { error: "vencido" } });
-  assertEquals(alta.llamadas.orden, ["buscarInvitacion", "crearUsuario", "vincular", "marcarUsada"]);
-  const reset = simulado(invitacion({ user_id: "40000000-0000-4000-8000-000000000009" }), undefined, true);
-  assertEquals(await procesarCuenta(reset.deps, { token: TOKEN, password: "clave1234" }), { status: 410, cuerpo: { error: "vencido" } });
-  assertEquals(reset.llamadas.orden, ["buscarInvitacion", "actualizarUsuario", "marcarUsada"]);
+// Dos pedidos con el mismo link al mismo tiempo (27/12/2026): los dos pasan la vigencia, pero el que no gana la
+// marca no toca la cuenta. Antes los dos cambiaban la contraseña y podía quedar la del que recibía "vencido".
+Deno.test("link marcado por otro pedido al mismo tiempo: 410, sin tocar la cuenta ni soltar el link", async () => {
+  for (const user_id of [null, "40000000-0000-4000-8000-000000000009"]) {
+    const { deps, llamadas } = simulado(invitacion({ user_id }), undefined, true);
+    assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 410, cuerpo: { error: "vencido" } });
+    assertEquals(llamadas.orden, ["buscarInvitacion", "marcarUsada"]);
+  }
+});
+
+Deno.test("reset con dos pedidos a la vez: queda la contraseña del que responde 200", async () => {
+  const inv = invitacion({ user_id: "40000000-0000-4000-8000-000000000009" });
+  const { deps, llamadas } = simulado(inv);
+  deps.marcarUsada = async () => { if (inv.usada_en) return false; inv.usada_en = AHORA.toISOString(); return true; };
+  const claves = ["clave-uno-1", "clave-dos-2"];
+  const respuestas = await Promise.all(claves.map((password) => procesarCuenta(deps, { token: TOKEN, password })));
+  assertEquals(respuestas.map((r) => r.status).sort(), [200, 410]);
+  assertEquals(llamadas.actualizar.map((c) => (c[1] as { password: string }).password), [claves[respuestas.findIndex((r) => r.status === 200)]]);
+});
+
+// El celular es de otra niñera (27/12/2026). Las cuentas sueltas las borra la base: supabase/pruebas/cuentas_sueltas.sql.
+Deno.test("celular ocupado por otra niñera: 409 celular_en_uso, sin tocar la cuenta y el link sigue sirviendo", async () => {
+  for (const user_id of [null, "40000000-0000-4000-8000-000000000009"]) {
+    const inv = invitacion({ user_id });
+    const { deps, llamadas } = simulado(inv);
+    deps.liberarMail = async (email, userId) => { llamadas.liberar.push([email, userId]); return false; };
+    assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 409, cuerpo: { error: "celular_en_uso" } });
+    assertEquals(llamadas.liberar, [["59899000001@ninieras.parentsbreak.invalid", user_id]]);
+    assertEquals([llamadas.crear, llamadas.actualizar, inv.usada_en], [[], [], null]);
+  }
+});
+
+Deno.test("si tampoco se puede soltar el link: igual responde el error de siempre", async () => {
+  const { deps, llamadas } = simulado(invitacion(), ["crearUsuario", "soltarInvitacion"]);
+  assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 500, cuerpo: { error: ERROR_500 } });
+  assertEquals(llamadas.soltadas.length, 1);
 });
 
 Deno.test("ninguna respuesta lleva el celular completo de la ficha", async () => {
@@ -236,15 +272,15 @@ Deno.test("alta: si falla vincular, borra la cuenta recién creada, 500 y el lin
   const { deps, llamadas } = simulado(invitacion(), "vincular");
   assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 500, cuerpo: { error: ERROR_500 } });
   assertEquals(llamadas.borrar, ["40000000-0000-4000-8000-000000000001"]);
-  assertEquals(llamadas.orden, ["buscarInvitacion", "crearUsuario", "vincular", "borrarUsuario"]);
-  assertEquals(llamadas.usada, []);
+  assertEquals(llamadas.orden, ["buscarInvitacion", "marcarUsada", "liberarMail", "crearUsuario", "vincular", "borrarUsuario", "soltarInvitacion"]);
+  assertEquals(llamadas.soltadas.length, 1);
 });
 
 Deno.test("alta: si falla vincular y también borrar la cuenta, igual 500 con el aviso de siempre", async () => {
   const { deps, llamadas } = simulado(invitacion(), ["vincular", "borrarUsuario"]);
   assertEquals(await procesarCuenta(deps, { token: TOKEN, password: "clave1234" }), { status: 500, cuerpo: { error: ERROR_500 } });
   assertEquals(llamadas.borrar, ["40000000-0000-4000-8000-000000000001"]);
-  assertEquals(llamadas.usada, []);
+  assertEquals(llamadas.soltadas.length, 1);
 });
 
 Deno.test("nunca borra una cuenta que no creó: ni si falla crearla, ni en un reset, ni si falla marcar el link", async () => {
@@ -263,8 +299,8 @@ Deno.test("Auth no acepta la contraseña (weak_password): 400 password_corta, en
   const alta = simulado(invitacion(), "crearUsuario", false, ERROR_PASSWORD_DEBIL);
   assertEquals(await procesarCuenta(alta.deps, { token: TOKEN, password: "clave1234" }), { status: 400, cuerpo: { error: "password_corta" } });
   assertEquals(alta.llamadas.vincular, []);
-  assertEquals(alta.llamadas.usada, []);
+  assertEquals(alta.llamadas.soltadas.length, 1);
   const reset = simulado(invitacion({ user_id: "40000000-0000-4000-8000-000000000009" }), "actualizarUsuario", false, ERROR_PASSWORD_DEBIL);
   assertEquals(await procesarCuenta(reset.deps, { token: TOKEN, password: "clave1234" }), { status: 400, cuerpo: { error: "password_corta" } });
-  assertEquals(reset.llamadas.usada, []);
+  assertEquals(reset.llamadas.soltadas.length, 1);
 });

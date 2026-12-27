@@ -37,6 +37,7 @@ function textoLinkQueNoSirve({ status, json }){
   if(error === 'vencido' || status === 410) return 'Este link venció. Solicítale uno nuevo al equipo por WhatsApp.';
   if(error === 'no_existe' || error === 'token' || status === 404) return 'Este link no es válido. Pídele uno nuevo al equipo por WhatsApp.';
   if(error === 'inactiva' || status === 403) return 'Tu cuenta no está activa. Escríbenos por WhatsApp.';
+  if(error === 'celular_en_uso') return 'Ya hay otra cuenta con tu número de celular. Avísale al equipo para corregirlo.';
   if(error === 'celular_invalido' || status === 409) return 'Tu número de celular no es válido. Avísale al equipo para corregirlo.';
   return null;
 }
@@ -83,7 +84,7 @@ async function pantallaInvitacion(token){
     </div>
     ${celular}
     <div id="inv-error" class="error-form" role="alert"></div>
-    <button class="btn primary ancho" id="inv-btn" onclick="conGuardado(this, ()=>crearCuentaDesdeInvitacion(${argJs(token)}))">Guardar contraseña</button>
+    <button class="btn primary ancho" id="inv-btn" onclick="conGuardado(this, ()=>crearCuentaDesdeInvitacion(${argJs(token)}, ${!!r.json.es_reset}))">Guardar contraseña</button>
   </main>`);
   document.getElementById('inv-pass2').addEventListener('keydown', e => { if(e.key === 'Enter') document.getElementById('inv-btn')?.click(); });
 }
@@ -104,7 +105,7 @@ function salirDeInvitacion(){
   return arrancarSinInvitacion();
 }
 
-async function crearCuentaDesdeInvitacion(token){
+async function crearCuentaDesdeInvitacion(token, esReset){
   const pass = document.getElementById('inv-pass')?.value || '';
   const pass2 = document.getElementById('inv-pass2')?.value || '';
   const avisar = texto => { const el = document.getElementById('inv-error'); if(el) el.textContent = texto; };
@@ -121,6 +122,8 @@ async function crearCuentaDesdeInvitacion(token){
   }
   // La cuenta ya está: el link no sirve más y sale de la URL (al recargar no vuelve a la invitación).
   history.replaceState(null, '', location.pathname);
+  // Cambiar la contraseña saca los avisos de todos los celulares de la cuenta (27/12/2026), este también: se vuelven a guardar.
+  if(esReset) borrarLocalNinera('pb-ninera-push-guardado');
   let resultado;
   try{ resultado = await sbn.auth.signInWithPassword({ email: mailSinteticoNinera(r.json.celular), password: pass }); }
   catch(e){ resultado = { error: e }; }

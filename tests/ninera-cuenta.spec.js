@@ -286,6 +286,7 @@ test.describe('invitación: crear la contraseña desde el link', () => {
       [400, { error: 'token' }, 'Este link no es válido. Pídele uno nuevo al equipo por WhatsApp.'],
       [403, { error: 'inactiva' }, 'Tu cuenta no está activa. Escríbenos por WhatsApp.'],
       [409, { error: 'celular_invalido' }, 'Tu número de celular no es válido. Avísale al equipo para corregirlo.'],
+      [409, { error: 'celular_en_uso' }, 'Ya hay otra cuenta con tu número de celular. Avísale al equipo para corregirlo.'],
       // Error interno (26/10/2026): el texto de la función, que no nombra a nadie; sin texto, el mismo.
       [500, { error: "No pudimos crear tu cuenta. Avisa al equipo de Parents' Break." }, "No pudimos crear tu cuenta. Avisa al equipo de Parents' Break."],
       [502, {}, "No pudimos crear tu cuenta. Avisa al equipo de Parents' Break."],
@@ -376,7 +377,10 @@ test.describe('invitación: crear la contraseña desde el link', () => {
     await page.fill('#inv-pass', 'clave-ficticia-9');
     await page.fill('#inv-pass2', 'clave-ficticia-9');
     await page.click('#inv-btn');
+    // Cambiar la contraseña saca los avisos de todos los celulares de la cuenta (27/12/2026): este los vuelve a guardar.
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions')).toHaveLength(1);
     expect(llamadasFuncion(e)).toEqual([{ token: TOKEN }, { token: TOKEN, password: 'clave-ficticia-9' }]);
     verificarLimpio(e);
   });
@@ -727,6 +731,20 @@ test.describe('avisos', () => {
     const orden = e.escrituras.map(w => w.tabla).filter(t => t === 'push_subscriptions' || t === '/auth/v1/logout');
     expect(orden).toEqual(['push_subscriptions', '/auth/v1/logout']);
     expect(await page.evaluate(() => localStorage.getItem('sb-ninera-auth'))).toBeNull();
+    verificarLimpio(e);
+  });
+
+  // Con la marca vieja, la app daba los avisos por activos y no le llegaba nada (27/12/2026).
+  test('si la sesión se cierra desde otro lado, al volver a entrar los avisos se vuelven a guardar', async ({ page }) => {
+    const e = await abrir(page, {}, { suscripta: true });
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await page.evaluate(() => sbn.auth.signOut({ scope: 'local' }));
+    await page.fill('#login-celular', '099 000 001');
+    await page.fill('#login-pass', 'clave-ficticia-1');
+    await page.click('#login-btn');
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions')).toHaveLength(1);
     verificarLimpio(e);
   });
 

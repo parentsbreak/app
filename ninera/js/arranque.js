@@ -59,6 +59,9 @@ function escucharSesionNinera(){
     sesionNinera = sesion || null;
     if(evento !== 'SIGNED_OUT') return;
     puertasPasadasNinera = false;
+    // Si se cerró porque cambió la contraseña (27/12/2026), la base ya no le manda avisos a este celular: al
+    // entrar se vuelven a guardar.
+    borrarLocalNinera('pb-ninera-push-guardado');
     cerrarCanalContadoresNinera();
     if(rutaActual() === '#login' || rutaActual() === '#invitacion') return;
     cerrarModalNinera();
