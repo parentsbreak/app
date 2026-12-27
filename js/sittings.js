@@ -85,11 +85,12 @@ let sitListaMostrar = 15; // igual criterio para "Registros de [mes]", arriba de
 const SIT_HIST_PAGE = 200;
 async function cargarSitHistorial(){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
-  const [{data:pagina, count}, {data:resenas}, {data:soloFamilias}] = await Promise.all([
-    sinPrevistos(sb.from('sittings_traslados').select('*', {count:'exact'})).order('fecha', {ascending:false}).range(0, SIT_HIST_PAGE-1),
+  const [{data:pagina, count, error}, {data:resenas}, {data:soloFamilias}] = await Promise.all([
+    sinPrevistos(sb.from('sittings_traslados').select('*', {count:'exact'})).order('fecha', {ascending:false}).order('id').range(0, SIT_HIST_PAGE-1),
     sb.from('resenas_ninieras').select('ninera_nombre,puntuacion'),
     leerTodasLasFilas(()=>sinPrevistos(sb.from('sittings_traslados').select('familia_nombre')).order('id')), // solo esta columna: liviano aunque la tabla crezca, así el filtro de familia siempre tiene todas las opciones
   ]);
+  if(error){ const cont = document.getElementById('sithist-lista'); if(cont) cont.innerHTML = errBox(error); return; }
   sitHistItems = pagina || [];
   sitHistOffset = sitHistItems.length;
   sitHistTotal = count!=null ? count : sitHistItems.length;
@@ -126,10 +127,20 @@ async function cargarSitHistorialMas(){
   if(sitHistLoadingMore || sitHistItems.length>=sitHistTotal) return;
   sitHistLoadingMore = true;
   renderSitHistorial();
-  const { data } = await sinPrevistos(sb.from('sittings_traslados').select('*')).order('fecha', {ascending:false}).range(sitHistOffset, sitHistOffset+SIT_HIST_PAGE-1);
-  sitHistItems = sitHistItems.concat(data||[]);
-  sitHistOffset = sitHistItems.length;
+  // Con el id como desempate (27/12/2026): ordenado solo por fecha, los registros del mismo día podían
+  // venir en otro orden en cada tanda, y en el corte uno salía dos veces y otro no salía.
+  const { data, error } = await sinPrevistos(sb.from('sittings_traslados').select('*')).order('fecha', {ascending:false}).order('id').range(sitHistOffset, sitHistOffset+SIT_HIST_PAGE-1);
   sitHistLoadingMore = false;
+  if(error){
+    toast('No se pudieron cargar los registros más antiguos. Probá de nuevo.', 'bad');
+    renderSitHistorial();
+    return;
+  }
+  // Si mientras tanto se cargó un registro nuevo, las tandas se corren un lugar: lo que ya está no se repite.
+  const yaEstan = new Set(sitHistItems.map(r=>r.id));
+  sitHistItems = sitHistItems.concat(data.filter(r=>!yaEstan.has(r.id)));
+  sitHistOffset += data.length;
+  if(!data.length) sitHistTotal = sitHistItems.length; // no queda nada más por traer
   renderSitHistorial();
 }
 function resenaBadge(nineraNombre){

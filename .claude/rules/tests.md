@@ -244,6 +244,10 @@ paths:
   `tests/ninera-cuenta.spec.js`.
 - `tests/ninera-sittings.spec.js`: "Próximos sittings" en el inicio de la niñera (sin montos, dirección solo
   confirmado, "Cómo llegar", `.ics`, sitting que cruza la medianoche, familia sin hijos cargados, base sin migrar).
+- `tests/historial-cargar-mas.spec.js` (27/12/2026): "Cargar registros más antiguos" en Sittings no repite ni saltea los del mismo
+  día, y avisa si la tanda falla.
+- `tests/ninera-sin-pisar.spec.js` (27/12/2026): la niñera cambia su perfil o su temporada mientras una admin tiene la ficha o el
+  panel de temporadas abierto: se guarda solo lo que tocó la admin y, si las dos tocaron lo mismo, pregunta antes de pisar.
 - `tests/foto-propuesta.spec.js`: ficha de la niñera en el panel: "Perfil completado en la app", foto
   propuesta con "Usar como foto del CV" / "Descartar" (condicionados a `foto_propuesta_en`, fallas, 390 px).
 - `tests/simulador-pedidos.spec.js` (02/11/2026): el simulador del pedido por la app (`enviar_pedido_app`, `sugeridas_datos`, las RPC

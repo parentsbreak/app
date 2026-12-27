@@ -198,6 +198,60 @@ test.describe('intermediaciones en Por cobrar / Por pagar', () => {
     verificarLimpio(e, { ignorar: IGNORAR_RED });
   });
 
+  test('"Deshacer" al marcar cobrada una colocación: vuelve a Por cobrar y al total', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const e = await abrirApp(page, { datos: conIntermediaciones(), ahora: AHORA });
+    await irAModulo(page, 'finanzas');
+    await porCobrar(page).locator('.agendarow', { hasText: 'Agencia Enrique' }).locator('button').click();
+    const aviso = toasts(page).filter({ hasText: 'Marcado como cobrado.' });
+    await expect(porCobrar(page)).not.toContainText('Agencia Enrique');
+    await aviso.getByRole('button', { name: 'Deshacer' }).dblclick();
+    await expect(toasts(page).filter({ hasText: 'Se deshizo: volvió a Por cobrar.' })).toBeVisible();
+    await expect(porCobrar(page).locator('.agendarow', { hasText: 'Agencia Enrique' })).toContainText('$1.500');
+    const w = e.escrituras.filter(x => x.tabla === 'intermediaciones_enrique');
+    expect(w).toHaveLength(2);
+    expect(w[1]).toMatchObject({ metodo: 'PATCH', cuerpo: { cobrado: false }, params: { id: `eq.${COLOCACION}`, cobrado: 'eq.true' } });
+    verificarLimpio(e);
+  });
+
+  test('"Deshacer" al pagarle a la niñera de un evento: solo vuelve ese pago', async ({ page }) => {
+    const e = await abrirApp(page, { datos: conIntermediaciones(), ahora: AHORA });
+    await irAModulo(page, 'finanzas');
+    const otras = () => e.db.intermediaciones_eventos_ninieras.filter(n => n.id !== PAGO_ANA).map(n => n.pagado);
+    const antes = otras();
+    await porPagar(page).locator('.agendarow', { hasText: 'Evento Empresa Prueba SA' }).locator('button', { hasText: 'Marcar pagado' }).click();
+    await modalPago(page).locator('button', { hasText: 'Confirmar pago' }).click();
+    await toasts(page).filter({ hasText: 'Marcado como pagado.' }).getByRole('button', { name: 'Deshacer' }).click();
+    await expect(toasts(page).filter({ hasText: 'Se deshizo: volvió a Por pagar.' })).toBeVisible();
+    await expect(porPagar(page)).toContainText('Evento Empresa Prueba SA');
+    expect(e.db.intermediaciones_eventos_ninieras.find(n => n.id === PAGO_ANA).pagado).toBe(false);
+    expect(otras()).toEqual(antes);
+    verificarLimpio(e);
+  });
+
+  test('"Deshacer" que falla, o que la otra admin ya deshizo: avisa y no dice que se deshizo', async ({ page }) => {
+    const e = await abrirApp(page, { datos: conIntermediaciones(), ahora: AHORA });
+    await irAModulo(page, 'finanzas');
+    const marcar = () => porCobrar(page).locator('.agendarow', { hasText: 'Agencia Enrique' }).locator('button').click();
+    const deshacer = () => toasts(page).filter({ hasText: 'Marcado como cobrado.' }).last().getByRole('button', { name: 'Deshacer' }).click();
+    await marcar();
+    await expect(porCobrar(page)).not.toContainText('Agencia Enrique');
+    e.fallar = ({ tabla }) => tabla === 'intermediaciones_enrique' ? { message: 'falla simulada' } : undefined;
+    await deshacer();
+    await expect(toasts(page).filter({ hasText: 'No se pudo deshacer: falla simulada' })).toBeVisible();
+    expect(e.db.intermediaciones_enrique[0].cobrado).toBe(true);
+    e.fallar = null;
+    e.db.intermediaciones_enrique[0].cobrado = false;
+    await page.evaluate(() => refrescarFinanzasCompleto());
+    await marcar();
+    await expect(porCobrar(page)).not.toContainText('Agencia Enrique');
+    e.db.intermediaciones_enrique[0].cobrado = false;
+    await deshacer();
+    await expect(toasts(page).filter({ hasText: 'Ya no estaba marcado como cobrado' })).toBeVisible();
+    await expect(toasts(page).filter({ hasText: 'Se deshizo' })).toHaveCount(0);
+    verificarLimpio(e, { ignorar: IGNORAR_RED });
+  });
+
   test('doble toque en Marcar cobrado: una sola escritura', async ({ page }) => {
     const e = await abrirApp(page, { datos: conIntermediaciones(), ahora: AHORA });
     await irAModulo(page, 'finanzas');
