@@ -2427,7 +2427,9 @@ async function guardarCambioDeNinera(){
   }
   cambioNinera = null;
   toast(`Listo, ahora va ${n.nombre}.`);
-  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge) : null;
+  // Desde Sittings ("Editar este registro", 27/12/2026) la que se ve atrás es su lista.
+  const recarga = document.getElementById('agenda-grid-wrap') ? cargarAgendaSolicitudes().then(actualizarAgendaBadge)
+    : document.getElementById('sit-list-wrap') ? cargarSitLista({ liviana: true }) : null;
   await Promise.all([abrirConfirmacionMadre(r.solicitud_id, n.nombre), recarga]);
 }
 // Deja las filas del pedido como estaban: las que se pasaron a 'rechazada' vuelven a 'confirmada' y la nueva vuelve

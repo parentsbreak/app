@@ -63,9 +63,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   sitting_cierres no están en la publicación; los avisos abren Hoy de nuevo). Si cargar el gasto falla al revisar, queda revisado y hay que cargarlo a mano (lo dice el aviso).
   "Lo que dijeron las niñeras" mira los últimos 60 sittings de la familia. Los advisors marcan sin índice `sitting_cierres.gasto_id` y
   `sitting_eventos.ninera_id` (tablas chicas, INFO). Probar en el iPhone real el campo de la hora y la foto del comprobante.
-- Etapa 8 (02/11/2026): cambiar la niñera desde "Editar este registro" (Sittings) en vez de "Cambiar de niñera" avisa igual a las
-  dos (trigger), pero la fila de la anterior sigue `confirmada`: si no había visto sus datos, le queda "¡Quedaste seleccionada!" en el
-  inicio. OK del orquestador (02/11/2026): que "Editar este registro" use "Cambiar de niñera" cuando el registro sale de un pedido.
 - Etapa 10 (02/11/2026): "Carsitting para revisar" se lee al abrir Hoy (sin Realtime). Las fotos que se reemplazan o que se
   subieron en un envío que falló quedan en el bucket sin usar (no se borran). Probar en el iPhone real los 7 campos de foto (cámara o
   galería) y el envío con datos móviles. Plan de apagado del carsitting viejo, cuando todas las activas que hacen traslados tengan la
