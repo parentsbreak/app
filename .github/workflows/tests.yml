@@ -33,3 +33,25 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 14
+
+  # El recorrido de un pedido y los permisos contra un Supabase de verdad, armado y borrado en cada corrida (beta/).
+  beta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:beta
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: reporte-beta
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
