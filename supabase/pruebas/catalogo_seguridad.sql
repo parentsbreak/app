@@ -122,26 +122,34 @@ declare
     'public.ninera_no_disponible.ninera_no_disponible_propios SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
     'public.sitting_cierres.sitting_cierres_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
     'public.sitting_eventos.sitting_eventos_propio SELECT (ninera_id = ( SELECT ninera_actual() AS ninera_actual))',
+    -- La admin, con una condición más.
+    'public.avisos.avisos_admins_leer SELECT ((para_admin IS NOT NULL) AND ( SELECT es_usuaria_autorizada() AS es_usuaria_autorizada))',
+    'public.borradores.borradores_propios ALL (( SELECT es_usuaria_autorizada() AS es_usuaria_autorizada) AND (usuaria = ( SELECT auth.uid() AS uid)))',
+    'public.chat_mensajes.chat_admins_escribir INSERT',
     -- Cada cuenta, sus propios dispositivos.
     'public.push_subscriptions.push_propias ALL (user_id = ( SELECT auth.uid() AS uid))',
     -- Archivos: solo la ruta de la niñera (cada una tiene su prueba en fase1_*.sql).
     'storage.objects.comprobantes_ninera_gasto ALL', 'storage.objects.ninieras_privado_carsitting ALL', 'storage.objects.ninieras_privado_firma ALL',
     'storage.objects.ninieras_privado_propio ALL', 'storage.objects.ninieras_privado_rcp ALL'];
+  admin text := '( SELECT es_usuaria_autorizada() AS es_usuaria_autorizada)';
   hay text[];
 begin
-  -- De admin: cada condición que tiene pide es_usuaria_autorizada(), sin un "o" que la afloje.
+  -- De admin es la condición exacta (en archivos, con su bucket), no una que la nombre: "admin o true" también la nombra.
   select coalesce(array_agg(schemaname || '.' || tablename || '.' || policyname || ' ' || cmd
-           || case when schemaname = 'public' then ' ' || coalesce(qual, with_check, 'true') else '' end
+           || case when schemaname = 'public' and policyname <> 'chat_admins_escribir' then ' ' || coalesce(qual, with_check, 'true') else '' end
            || case when qual <> with_check then ' / ' || with_check else '' end), '{}') into hay
     from pg_policies
    where schemaname in ('public', 'storage')
      and exists (select 1 from unnest(array[coalesce(qual, with_check, 'true'), coalesce(with_check, qual, 'true')]) c
-                  where c !~ 'SELECT es_usuaria_autorizada\(\)' or c ~ ' OR |NOT \(');
+                  where c <> admin and regexp_replace(c, '^\(\(bucket_id = ''[a-z-]+''::text\) AND (.*)\)$', '\1') <> admin);
   perform pg_temp.verificar('políticas que alcanzan a otra cuenta que no es admin: la lista permitida ('
     || pg_temp.diferencia(hay, lista) || ')', hay @> lista and hay <@ lista);
 end $$;
 select pg_temp.verificar('toda tabla de public tiene RLS', not exists (
   select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') and not relrowsecurity));
+-- Un bucket público entrega cada archivo a quien tenga la dirección, sin mirar las políticas.
+select pg_temp.verificar('buckets públicos: solo las fotos de candidatas, niñeras y juguetes',
+  (select array_agg(id::text order by id) from storage.buckets where public) = array['candidatas-fotos', 'juguetes-fotos', 'ninieras-fotos']);
 -- Una vista corre con los permisos de su dueña y se saltea la RLS.
 select pg_temp.verificar('no hay vistas en public', not exists (
   select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind in ('v', 'm')));
