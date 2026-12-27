@@ -57,6 +57,7 @@ function escucharSesionNinera(){
     sesionNinera = sesion || null;
     if(evento !== 'SIGNED_OUT') return;
     puertasPasadasNinera = false;
+    cerrarCanalContadoresNinera();
     if(rutaActual() === '#login' || rutaActual() === '#invitacion') return;
     cerrarModalNinera();
     pantallaLogin();
@@ -127,6 +128,8 @@ async function continuarDespuesDeInstalar(){
 // la primera vez (perfil.js).
 async function abrirPrimeraPantallaNinera(){
   puertasPasadasNinera = true;
+  // Los números de Mensajes y de la campanita, en vivo desde acá hasta cerrar sesión (chat.js).
+  abrirCanalContadoresNinera();
   const pedida = rutaPedidaAlAbrir;
   rutaPedidaAlAbrir = null;
   if(pedida) return irA(pedida);

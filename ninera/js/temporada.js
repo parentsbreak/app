@@ -126,16 +126,19 @@ function precargarTemporadaNinera(t){
 }
 
 async function pantallaTemporadaNinera(){
+  const vigente = tomarTurnoNinera();
   let t;
   try{
     t = await cargarTemporadaNinera();
   }catch(e){
     console.error('[temporada] al abrir', e);
+    if(!vigente()) return;
     toast(FALLA_ABRIR_TEMPORADA, 'bad');
     // Abierta por un link y sin pantalla de dónde volver: al inicio.
     if(rutaActual() !== '#inicio') await renderInicio();
     return;
   }
+  if(!vigente()) return;
   if(!t){ await renderInicio(); return; }
   precargarTemporadaNinera(t);
   marcarRuta('#temporada');
@@ -221,6 +224,7 @@ async function guardarTemporadaNinera(){
     }
     lugares[String(q)] = { otro: texto };
   }
+  const vigente = tomarTurnoNinera();
   try{
     const { error } = await sbn.rpc('ninera_guardar_temporada', { p_lugares: lugares });
     if(error) throw error;
@@ -228,10 +232,12 @@ async function guardarTemporadaNinera(){
     console.error('[temporada] al guardar', e);
     const motivo = (e && e.message) || '';
     // sin_grupo_punta: reintentar no sirve (falta el grupo en la base), se avisa al equipo.
-    aviso.textContent = /no_autorizada/.test(motivo) ? CUENTA_NO_ACTIVA
-      : /sin_grupo_punta/.test(motivo) ? FALLA_GRUPO_PUNTA_TEMPORADA : FALLA_GUARDAR_TEMPORADA;
+    avisarFallaGuardadoNinera(vigente, aviso, /no_autorizada/.test(motivo) ? CUENTA_NO_ACTIVA
+      : /sin_grupo_punta/.test(motivo) ? FALLA_GRUPO_PUNTA_TEMPORADA : FALLA_GUARDAR_TEMPORADA);
     return;
   }
-  toast('¡Listo! Guardamos tu temporada.');
-  await renderInicio();
+  await terminarGuardadoNinera(vigente, '¡Listo! Guardamos tu temporada.', '#inicio', () => {
+    toast('¡Listo! Guardamos tu temporada.');
+    return renderInicio();
+  });
 }

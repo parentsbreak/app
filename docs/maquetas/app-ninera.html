@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App de niñeras nueva</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Maqueta para aprobar antes de tocar la app real. Protagonista: la tarjeta de hoy con el recorrido del sitting
+   (salir, entrar, cerrar) y UN solo botón grande con lo que toca ahora. Todo lo demás, sobrio. */
+:root{
+  color-scheme: only light;
+  --bg:#F6F5FB; --blanco:#FFFFFF; --tinta:#26243A; --gris:#6E6C86; --linea:#E6E4F0;
+  --clay:#DF8386; --clay-suave:#FBEDEE; --accent:#757CBB; --accent-suave:#EEEFF8; --ok:#2E8B62;
+  --f-tit:'Baloo 2', system-ui, sans-serif; --f-txt:'Inter', system-ui, -apple-system, sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E7F2;color:var(--tinta);font:15px/1.45 var(--f-txt)}
+.pagina{max-width:1240px;margin:0 auto;padding:28px 16px 48px}
+.intro{max-width:720px;margin:0 0 24px}
+.intro h1{font:700 30px/1.1 var(--f-tit);margin:0 0 8px}
+.intro p{margin:0;color:var(--gris)}
+.telefonos{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+.col{display:flex;flex-direction:column;align-items:center;gap:12px;width:360px;max-width:100%}
+.col > p{margin:0;font-size:13.5px;color:var(--gris);text-align:center;max-width:330px}
+.cel{width:360px;max-width:100%;height:740px;background:var(--bg);border-radius:44px;border:10px solid #1F1D2B;position:relative;overflow:hidden;box-shadow:0 18px 50px rgba(40,36,80,.18)}
+.pantalla{position:absolute;inset:0;overflow:auto;padding:46px 18px 96px}
+.barra-sup{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.barra-sup h2{font:700 24px/1.1 var(--f-tit);margin:0}
+.barra-sup small{display:block;font:500 13px var(--f-txt);color:var(--gris);margin-top:2px}
+.campana{width:40px;height:40px;border-radius:50%;background:var(--blanco);border:1px solid var(--linea);display:grid;place-items:center;position:relative}
+.campana i{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--clay);border:2px solid #fff}
+svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* La tarjeta de hoy */
+.hoy{background:var(--blanco);border-radius:22px;padding:18px;border:1.5px solid var(--clay)}
+.hoy .cuando{font:700 30px/1 var(--f-tit);letter-spacing:-.01em}
+.hoy .donde{margin:6px 0 0;color:var(--gris);font-size:14px}
+.hoy .donde b{color:var(--tinta);font-weight:600}
+.recorrido{display:flex;align-items:center;margin:18px 0 16px}
+.recorrido .p{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--gris);flex:0 0 auto;width:64px}
+.recorrido .p span{width:26px;height:26px;border-radius:50%;border:2px solid var(--linea);background:#fff;display:grid;place-items:center;font-size:13px;font-weight:600}
+.recorrido .p.hecho span{background:var(--ok);border-color:var(--ok);color:#fff}
+.recorrido .p.ahora span{border-color:var(--clay);box-shadow:0 0 0 5px var(--clay-suave)}
+.recorrido .p.ahora{color:var(--tinta);font-weight:600}
+.recorrido .t{flex:1;height:2px;background:var(--linea);margin:0 -14px 18px}
+.recorrido .t.hecho{background:var(--ok)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:15px;font:600 16px var(--f-txt);cursor:pointer;text-align:center}
+.btn.principal{background:var(--accent);color:#fff}
+.btn.suave{background:var(--accent-suave);color:var(--accent)}
+.algo{display:block;margin:12px auto 0;background:none;border:0;color:var(--clay);font:600 14px var(--f-txt)}
+.atajos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.atajo{background:var(--blanco);border:1px solid var(--linea);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px;color:var(--tinta);font-weight:600;font-size:14px}
+.atajo svg{color:var(--accent)}
+.atajo small{font-weight:400;color:var(--gris);font-size:12.5px}
+h3.sec{font:700 18px var(--f-tit);margin:24px 0 10px}
+.pedido{background:var(--blanco);border-radius:18px;padding:16px;border:1px solid var(--linea)}
+.pedido .dia{font:700 18px var(--f-tit)}
+.pedido ul{list-style:none;padding:0;margin:6px 0 14px;color:var(--gris);font-size:14px;display:grid;gap:2px}
+.pedido ul li b{color:var(--tinta);font-weight:600}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn.no{background:#fff;border:1.5px solid var(--linea);color:var(--tinta)}
+
+/* Barra de abajo */
+.tabs{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--linea);display:grid;grid-template-columns:repeat(4,1fr);padding:8px 6px 22px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11.5px;color:#9A98B0;position:relative}
+.tab.activa{color:var(--accent);font-weight:600}
+.tab .n{position:absolute;top:-3px;left:calc(50% + 6px);background:var(--clay);color:#fff;font-size:10.5px;font-weight:700;border-radius:9px;padding:0 5px;line-height:16px}
+
+/* Guía: repaso */
+.progreso-guia{display:flex;gap:6px;margin:4px 0 18px}
+.progreso-guia i{flex:1;height:5px;border-radius:3px;background:var(--linea)}
+.progreso-guia i.ok{background:var(--accent)}
+.pregunta{background:var(--blanco);border-radius:20px;padding:18px;border:1px solid var(--linea)}
+.pregunta .num{font-size:13px;color:var(--gris)}
+.pregunta h4{font:700 20px/1.25 var(--f-tit);margin:4px 0 14px}
+.op{display:block;width:100%;text-align:left;background:#fff;border:1.5px solid var(--linea);border-radius:14px;padding:13px 14px;margin-bottom:9px;font:500 15px var(--f-txt);color:var(--tinta)}
+.op.bien{border-color:var(--ok);background:#E9F5EF}
+.explica{background:#E9F5EF;border-radius:12px;padding:12px 14px;color:#235F45;font-size:14px;margin-top:4px}
+.explica b{display:block;margin-bottom:2px}
+
+/* Perfil */
+.yo{display:flex;align-items:center;gap:14px;background:var(--blanco);border-radius:20px;padding:16px;border:1px solid var(--linea)}
+.avatar{width:58px;height:58px;border-radius:50%;background:var(--clay-suave);color:var(--clay);display:grid;place-items:center;font:700 22px var(--f-tit);flex:0 0 auto}
+.yo b{font:700 19px var(--f-tit);display:block}
+.yo small{color:var(--gris)}
+.grupo{background:var(--blanco);border-radius:18px;border:1px solid var(--linea);margin-top:14px;overflow:hidden}
+.grupo .tit{font:600 13px var(--f-txt);color:var(--gris);padding:12px 16px 4px}
+.fila{display:flex;align-items:center;gap:12px;padding:13px 16px;border-top:1px solid var(--linea)}
+.grupo .tit + .fila{border-top:0}
+.fila svg{color:var(--accent);flex:0 0 auto}
+.fila .txt{flex:1;min-width:0}
+.fila .txt small{display:block;color:var(--gris);font-size:13px}
+.fila .chev{color:#B9B7CB;width:18px;height:18px}
+.estado-ok{font-size:12.5px;font-weight:600;color:var(--ok)}
+.switch{width:44px;height:26px;border-radius:13px;background:var(--ok);position:relative;flex:0 0 auto}
+.switch::after{content:"";position:absolute;right:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.salir{color:var(--clay);font-weight:600}
+
+/* Hoja de cobro */
+.hoja{background:var(--blanco);border-radius:20px;padding:16px;border:1px solid var(--linea);margin-top:14px}
+.hoja h4{font:700 17px var(--f-tit);margin:0 0 10px}
+label.c{display:block;font-size:13px;color:var(--gris);margin:10px 0 5px}
+.sel{display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--linea);border-radius:12px;padding:12px 14px;font-weight:500}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px}
+.seg span{text-align:center;padding:9px;border-radius:9px;font-weight:600;font-size:14px;color:var(--gris)}
+.seg span.on{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(40,36,80,.12)}
+
+.cambios{max-width:900px;margin:36px auto 0;background:#fff;border-radius:18px;padding:20px 22px}
+.cambios h2{font:700 20px var(--f-tit);margin:0 0 8px}
+.cambios ul{margin:0;padding-left:20px;display:grid;gap:6px}
+@media (max-width:420px){ .cel{height:700px;border-width:8px;border-radius:36px} }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <div class="intro">
+    <h1>App de niñeras: propuesta de diseño</h1>
+    <p>Tres pantallas para aprobar antes de cambiar la app real. Datos inventados.</p>
+  </div>
+
+  <div class="telefonos">
+    <!-- 1. Inicio -->
+    <div class="col">
+      <div class="cel"><div class="pantalla">
+        <div class="barra-sup">
+          <div><h2>Hola, Sofía</h2><small>Lunes 23 de noviembre</small></div>
+          <div class="campana"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><i></i></div>
+        </div>
+        <div class="hoy">
+          <div class="cuando">18:00 a 22:00</div>
+          <p class="donde">Sitting en <b>Pocitos</b>, con Juan (3) y Lucas (10). Familia de Carolina A.</p>
+          <div class="recorrido">
+            <div class="p hecho"><span>✓</span>Salí</div><div class="t hecho"></div>
+            <div class="p ahora"><span>2</span>Entrar</div><div class="t"></div>
+            <div class="p"><span>3</span>Cerrar</div>
+          </div>
+          <button class="btn principal">Ya entré</button>
+          <button class="algo">Algo pasó</button>
+        </div>
+        <div class="atajos">
+          <div class="atajo"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Ficha de la familia<small>Alergias, sueño, comidas</small></div>
+          <div class="atajo"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>Para este sitting<small>Según la edad, 911</small></div>
+        </div>
+        <h3 class="sec">Pedidos para responder</h3>
+        <div class="pedido">
+          <div class="dia">Miércoles 25/11</div>
+          <ul><li><b>19:00 a 23:00</b> en Carrasco</li><li>2 chicos (3 y 10 años)</li><li>Precio por hora: $250</li></ul>
+          <div class="dos"><button class="btn no">No puedo</button><button class="btn principal">Puedo</button></div>
+        </div>
+      </div>
+      <nav class="tabs">
+        <div class="tab activa"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Inicio</div>
+        <div class="tab"><span class="n">2</span><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>Mensajes</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Guía</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</div>
+      </nav></div>
+      <p>Arriba lo de hoy con un solo botón: lo que toca ahora. Llegar tarde, no me abren o no encuentro la casa van juntos en "Algo pasó". Abajo, la barra fija como cualquier app.</p>
+    </div>
+
+    <!-- 2. Guía, repaso -->
+    <div class="col">
+      <div class="cel"><div class="pantalla">
+        <div class="barra-sup"><div><h2>Repaso: Protocolos</h2><small>Pregunta 3 de 5</small></div></div>
+        <div class="progreso-guia"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><i></i></div>
+        <div class="pregunta">
+          <h4>Un chico convulsiona con fiebre. ¿Qué hacés?</h4>
+          <button class="op">Le ponés algo en la boca para que no se muerda</button>
+          <button class="op bien">Lo ponés de costado, lo protegés y mirás cuánto dura</button>
+          <button class="op">Lo metés en la ducha fría</button>
+          <div class="explica"><b>Bien.</b>De costado, proteger la cabeza y mirar el reloj. Nunca nada en la boca.</div>
+        </div>
+        <button class="btn principal" style="margin-top:16px">Siguiente pregunta</button>
+      </div>
+      <nav class="tabs">
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Inicio</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>Mensajes</div>
+        <div class="tab activa"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Guía</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</div>
+      </nav></div>
+      <p>Una pregunta por pantalla, con el título adentro de la tarjeta. Todas en positivo ("¿Qué hacés?"), con la explicación al contestar.</p>
+    </div>
+
+    <!-- 3. Perfil -->
+    <div class="col">
+      <div class="cel"><div class="pantalla">
+        <div class="barra-sup"><div><h2>Perfil</h2></div></div>
+        <div class="yo"><div class="avatar">SM</div><div><b>Sofía Méndez</b><small>096 763 333</small></div></div>
+        <div class="grupo">
+          <div class="tit">Mi trabajo</div>
+          <div class="fila"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg><div class="txt">Servicios<small>Sittings y traslados</small></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="fila"><svg viewBox="0 0 24 24"><path d="M12 22s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg><div class="txt">Zonas<small>Carrasco, Pocitos</small></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="fila"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg><div class="txt">Cobro<small>BROU, pesos, 0012345</small></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <div class="grupo">
+          <div class="tit">Papeles</div>
+          <div class="fila"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/></svg><div class="txt">Guía<small>Firmada hasta noviembre 2027</small></div><span class="estado-ok">Al día</span></div>
+          <div class="fila"><svg viewBox="0 0 24 24"><rect x="2" y="9" width="20" height="8" rx="3"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg><div class="txt">Carsitting<small>Falta completar</small></div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+        </div>
+        <div class="grupo">
+          <div class="tit">Cuenta</div>
+          <div class="fila"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/></svg><div class="txt">Avisos</div><div class="switch"></div></div>
+          <div class="fila"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><div class="txt">Cambiar contraseña</div><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></div>
+          <div class="fila"><svg viewBox="0 0 24 24" style="color:var(--clay)"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><div class="txt salir">Cerrar sesión</div></div>
+        </div>
+        <div class="hoja">
+          <h4>Cobro</h4>
+          <label class="c">Banco</label><div class="sel">BROU <svg class="chev" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 9l6 6 6-6"/></svg></div>
+          <label class="c">Moneda</label><div class="seg"><span class="on">Pesos</span><span>Dólares</span></div>
+          <label class="c">Número de cuenta</label><div class="sel" style="font-family:'Inter';">0012345</div>
+        </div>
+      </div>
+      <nav class="tabs">
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>Inicio</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></svg>Mensajes</div>
+        <div class="tab"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>Guía</div>
+        <div class="tab activa"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Perfil</div>
+      </nav></div>
+      <p>Perfil con todo junto: datos, papeles (guía, carsitting) y cuenta (avisos, contraseña, cerrar sesión). El cobro pide banco de una lista, moneda y número.</p>
+    </div>
+  </div>
+
+  <div class="cambios">
+    <h2>Lo que más cambia</h2>
+    <ul>
+      <li>Barra fija abajo con Inicio, Mensajes, Guía y Perfil. Los avisos pasan a la campanita de arriba.</li>
+      <li>La tarjeta de hoy muestra en qué paso va (salí, entré, cerrar) y un solo botón grande con lo que toca ahora. Hoy son siete botones apilados.</li>
+      <li>La guía: el título de cada pregunta adentro de la tarjeta, preguntas en positivo, y que después de firmar no vuelva a decir "0 de 7 leídas".</li>
+      <li>Perfil: foto con botón propio (no el "Seleccionar archivo" del navegador), "Traslados" en vez de "Carsittings" y el cobro con banco, moneda y número.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

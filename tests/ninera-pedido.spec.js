@@ -417,7 +417,7 @@ test.describe('abrir un pedido desde un push (#pedido/<id>)', () => {
 
   test('desde otra pantalla (el chat) también lleva a la tarjeta', async ({ page }) => {
     const e = await abrir(page);
-    await page.locator('#inicio-accesos button', { hasText: 'Mensajes' }).click();
+    await page.locator('#barra-ninera [data-tab="mensajes"]').click();
     await expect(page.locator('h1')).toHaveText("Equipo de Parents' Break");
     await page.evaluate(id => { location.hash = `#pedido/${id}`; }, SN);
     await expect(tarjeta(page)).toBeVisible();

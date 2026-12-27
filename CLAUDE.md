@@ -356,7 +356,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/ninera-guia.spec.js` (02/11/2026, etapa 4): la guía en la app de niñeras: tarjeta del inicio (nueva, con plazo, "Seguir",
   "Ya leíste todo", gracia y vencida, al día), el índice por grupo, "Ya lo leí" (cuerpo exacto, la siguiente, falla, doble toque),
   las 48 lecciones pintadas sin nada que se ejecute, el repaso (mal, bien, falla), la firma con el dedo (faltas, subida y RPC exactas,
-  falla al subir o al firmar, doble toque, "Borrar"), `#guia` desde un push, base sin migrar 'etapa4', RCP en "Mi perfil" y 390 px.
+  falla al subir o al firmar, doble toque, "Borrar"), `#guia` desde un push, base sin migrar 'etapa4', RCP en el Perfil y 390 px.
   `tests/guia-panel.spec.js`: "Elegir niñeras" (marca sin casilla, `ninera_sin_guia` al mandar, aviso en "Asignar"), "Asignar" de
   "Pedidos en curso", la marca "Sin guía" de la lista y las filas "Guía" y "RCP presencial" de la ficha (links firmados, escape,
   base sin migrar, 390 px). El simulador (`tests/support/rpc-guia.js`) tiene la misma regla que `guia_estado`; sin `guia_firmas` en
@@ -429,7 +429,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   chicos nacidos el 1 y el último día del mismo mes dan lo mismo en 61 días seguidos, solo las tres necesidades, textos tramposos).
 - `tests/ninera-carsitting.spec.js` (02/11/2026, etapa 10): el carsitting en la app de niñeras (la tarjeta del inicio sin completar,
   para corregir con el comentario, en revisión y aprobada; `#carsitting` con los campos y las 7 fotos, lo que falta sin subir nada,
-  las rutas de las fotos, el cuerpo exacto, corregir una sola foto, "Actualizar los datos del auto" en "Mi perfil", fallas al subir o
+  las rutas de las fotos, el cuerpo exacto, corregir una sola foto, la fila Carsitting del Perfil, fallas al subir o
   de la base, reintento sin volver a subir, doble toque, base sin migrar 'etapa10', 390 px). `tests/carsitting-panel.spec.js`: el
   panel ("Carsitting para revisar" en Hoy con los datos, las fotos con link firmado, "Aprobar" y "Pedir de nuevo" con la condición de
   `revision`, dos admins, la actualización con lo de antes; el panel "Car sitting" de Niñeras; la ficha con "Carsitting pendiente" /
@@ -454,9 +454,17 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/invitar-app.spec.js`: ficha de la niñera: "Invitar a la app" (link y mensaje, link vigente,
   errores, doble toque), estado de la app, link para cambiar la contraseña, aviso de celular cambiado
   y login del panel con una cuenta de niñera o sin acceso.
-- `tests/ninera-perfil.spec.js`: "Completa esto una sola vez" y "Mi perfil" de la app de niñeras (servicios,
-  zonas, datos bancarios, foto opcional solo JPG / PNG / WEBP, fallas al subir o guardar sin perder lo
-  escrito, base sin migrar, sin montos, 390 px).
+- `tests/ninera-perfil.spec.js`: "Completa esto una sola vez" y cada parte del Perfil de la app de niñeras (servicios,
+  zonas, cobro y foto, cada una guarda solo lo suyo y manda lo demás como estaba; zonas del panel que no son un grupo;
+  foto opcional solo JPG / PNG / WEBP, fallas al subir o guardar sin perder lo escrito, doble toque, base sin migrar,
+  sin montos, 390 px).
+- `tests/ninera-esqueleto.spec.js` (23/11/2026, rediseño PR 1): la barra de abajo (en qué pantallas va y en cuáles no, la
+  pestaña marcada, sin la migración del chat o de la guía, el chat que la esconde al escribir, el modal y el toast con la
+  barra), la cabecera del inicio con la campanita, los números en vivo (Realtime, al volver a la app, al leer, cerrar
+  sesión) y el Perfil (tarjeta, grupos, filas, nombre largo a 375 px, falla al leer, base sin migrar); el borde del
+  iPhone con `abrirAppNinera(page, { notch: true })` (pisa `--sa-top` 47 px y `--sa-bottom` 34 px). El grupo Cuenta
+  (avisos sin interruptor, cambiar la contraseña con `PUT /auth/v1/user`, que el simulador anota y deja fallar) está en
+  `tests/ninera-cuenta.spec.js`.
 - `tests/ninera-sittings.spec.js`: "Próximos sittings" en el inicio de la niñera (sin montos, dirección solo
   confirmado, "Cómo llegar", `.ics`, sitting que cruza la medianoche, familia sin hijos cargados, base sin migrar).
 - `tests/foto-propuesta.spec.js`: ficha de la niñera en el panel: "Perfil completado en la app", foto
@@ -916,6 +924,19 @@ reporte.
   anual; las sin app, igual que siempre. Los pide la regla `programar_avisos_temporada()` (1/10 al 31/12, de 9 a
   21 h, claves `temporada:<año>:<id>` y `:q<n>`, recordatorio cada 15 días desde su primer aviso). `textoQuincenas`,
   `TEMP_MESES_LARGO`, `LUGARES_TEMPORADA` y `resumenLugaresTemporada` viven en `comun.js` (las usan las dos puertas).
+- Esqueleto de la app de niñeras (23/11/2026, rediseño PR 1, maqueta `docs/maquetas/app-ninera.html`): una sola barra
+  abajo (`#barra-ninera`, base.js) fuera de `#app`, que `marcarRuta` muestra solo después de las puertas del arranque y en
+  las rutas de `RUTAS_CON_BARRA` (#inicio, #mis-avisos, #chat, #guia, #perfil); una pantalla nueva que vive en la ruta de una
+  pestaña pero va sola (la firma) llama a `ocultarBarraNinera()`. Los avisos son la campanita del inicio. El número de
+  Mensajes y el puntito salen de `cargarContadoresNinera` (chat.js) y se actualizan con el canal `contadores-ninera`,
+  abierto desde que pasa las puertas hasta cerrar sesión. Borde del iPhone: `viewport-fit=cover` y el CSS usa
+  `--sa-top` / `--sa-bottom`, nunca `env()` directo (así los tests simulan el notch). El Perfil (`#perfil`, perfil.js)
+  reemplaza "Mi perfil" y "Mi cuenta": cada parte (`#perfil/<parte>`) guarda solo lo suyo con `ninera_guardar_perfil` y
+  manda lo demás como estaba; las zonas, solo las que son un grupo (`zonasParaGuardarNinera`). Cambiar la contraseña no
+  pide la actual (`auth.updateUser`); si Auth pide reautenticarse, se le dice que pida un link nuevo. Una pantalla que lee
+  antes de pintar toma su turno (`tomarTurnoNinera`, base.js): si mientras carga se toca otra pestaña, gana la última.
+  Un formulario también lo toma al guardar y termina con `terminarGuardadoNinera`: si ya salió de ahí, solo avisa y no le saca la
+  pantalla (borraba lo escrito en el chat). `pintar()` siempre deja la pantalla arriba de todo.
 - Avisos obligatorios en la app de niñeras (31/10/2026): "Activa los avisos" sin "Ahora no", y sale cada vez que
   entra con los avisos apagados. Con el permiso bloqueado, pantalla con los pasos de Ajustes y "Ya los activé".
   "Seguir sin avisos" solo en esa pantalla o tras una activación fallida (red, base): pasa al inicio con el aviso
@@ -1138,6 +1159,14 @@ producción (PR #104, 03/11/2026: migración `20261109_traslados_app` aplicada y
 (el día y el cierre de los traslados) hecha, mergeada y en producción (PR #106, 03/11/2026: migración `20261110_dia_traslados` aplicada; `decisiones.md` 6.10); etapa 12 (la guía según el sitting y los juegos, pedido de Paulina y Delfina) hecha, mergeada y en producción (PR #110, 03/11/2026: migración `20261111_guia_sitting` aplicada; `decisiones.md` 6.11). La prueba con niñeras reales arranca recién con todas las etapas y la sesión final del iPhone, con OK de Diego para apagar `solo_practica` (orquestador, 02/11/2026). La lista de esa sesión (todo lo de "probar en un iPhone real" de estos Pendientes y de `docs/fase1`, como un recorrido con la niñera y la familia de práctica): `docs/fase1/prueba-iphone.md` (03/11/2026); lo que se pruebe ahí se borra de acá. Orden (27/10/2026): 2, 3, 9
 (temporada, adelantada; usa la cola de avisos de la 3), 4, 5, 6, 7, 8, 10, 11. Los textos
 provisorios para las dueñas están en `textos-provisorios.md`.
+- Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
+  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Ninguno se mergea sin la revisión de capturas del orquestador.
+- Servicios del Perfil (26/12/2026, para el PR 4 del rediseño): con Carsittings o Ambos todavía dice "Pronto vas a poder cargar los datos
+  del auto desde aquí.", y eso ya se carga en la fila Carsitting (etapa 10).
+- Carsitting desde el Perfil (26/12/2026): "Volver" y el final del envío llevan al Inicio y no al Perfil.
+- Cobro del Perfil (26/12/2026, para el PR 4): cada parte manda lo demás como estaba al abrir el Perfil; si mientras tanto una admin cambió
+  la cuenta (o el tipo o las zonas) desde el panel, guardar otra parte vuelve a poner lo viejo. Condicionarlo a `perfil_actualizado_en` o que
+  la base reciba solo la parte que cambió.
 - Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
   Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Sin borrador del cuadro del
   chat en la ficha del panel (si se cierra, se pierde lo escrito). Probar en un iPhone real: el textarea
@@ -1182,7 +1211,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Etapa 10 (02/11/2026, orquestador, para después de la prueba con niñeras reales): "Invitar a todas las que faltan" en el panel
   "Car sitting" de Niñeras, que arme los links de una vez.
 - Etapa 10 (02/11/2026, Diego): fechas de vencimiento de la licencia y del seguro del carsitting, con un aviso para renovarlas.
-  Hoy no se piden; si cambia algo, la niñera lo actualiza desde "Mi perfil".
+  Hoy no se piden; si cambia algo, la niñera lo actualiza desde la fila Carsitting del Perfil.
 - Etapa 8 (02/11/2026, orquestador): si falla el paso 3 de "Cambiar de niñera" (el registro) y se vuelve atrás, la anterior vuelve a
   `confirmada` y el trigger `solicitud_ninieras_al_confirmar` le manda a la nueva "Gracias por responder, ya quedó cubierto" (es
   cierto, pero sobra). El "No puede" de un cambio de un fijo abre la Agenda sin el fijo a la vista (`?ir=agenda`); solo se ve en el modal del

@@ -14,11 +14,11 @@ async function abrir(page) {
   Object.assign(datos.ninieras.find(n => n.id === ID.nAna), { zona: 'Pocitos', perfil_app_en: '2026-10-02T15:00:00+00:00' });
   await page.addInitScript(() => { delete window.PushManager; });
   const e = await abrirAppNinera(page, { datos, ahora: '2026-10-04T12:00:00-03:00' });
-  await expect(page.locator('#inicio-boton-guia')).toBeVisible();
+  await expect(page.locator('#barra-ninera [data-tab="guia"]')).toBeVisible();
   return e;
 }
 async function abrirLeccion(page, modulo, leccion) {
-  await page.locator('#inicio-boton-guia').click();
+  await page.locator('#barra-ninera [data-tab="guia"]').click();
   await page.locator(`.guia-modulo[data-modulo="${modulo}"]`).click();
   await page.locator(`.guia-leccion-fila[data-leccion="${leccion}"]`).click();
   await expect(page.locator('#guia-leccion')).toBeVisible();
