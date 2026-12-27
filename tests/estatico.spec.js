@@ -2,7 +2,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { RAIZ, leer, ORDEN_SCRIPTS, ORDEN_SCRIPTS_NINERA, TODOS_LOS_SCRIPTS, scriptsDeIndex, scriptsDeIndexNinera, declaracionesTopLevel, funcionesLlamadasPorHandlers, emojisPorArchivo } = require('./support/fuentes');
+const { RAIZ, leer, ORDEN_SCRIPTS, ORDEN_SCRIPTS_NINERA, ORDEN_SCRIPTS_FAMILIA, TODOS_LOS_SCRIPTS, scriptsDeIndex, scriptsDeIndexPuerta, declaracionesTopLevel, funcionesLlamadasPorHandlers, emojisPorArchivo } = require('./support/fuentes');
 
 test.describe('estático', () => {
   for (const archivo of [...TODOS_LOS_SCRIPTS, 'sw.js', 'ninera/sw.js']) {
@@ -17,6 +17,7 @@ test.describe('estático', () => {
     // El de la app de niñeras (fase 1): ./ es su carpeta, ninera/.
     const n = JSON.parse(leer('ninera/manifest.json'));
     expect(n.start_url).toBe('./');
+    expect(JSON.parse(leer('familia/manifest.json'))).toMatchObject({ start_url: './', scope: './' });
   });
 
   test('los handlers inline reciben los datos con argJs(), nunca entre comillas a mano', () => {
@@ -38,7 +39,7 @@ test.describe('estático', () => {
     // escriben en la base; un <button> que las llama tiene que hacerlo con
     // conGuardado(this, ()=>...). Login y contraseñas manejan su botón por su cuenta.
     // Vale para las dos puertas (panel y app de niñeras).
-    const ESCRIBEN = /^(guardar\w*|add(Asignacion|Contrato|Familia|FechaMarketing|Intake|Ninera)|contratar|crear(FamiliaRapida|NineraRapida|SolicitudDesdeTicket|FamiliaDesdeTicket)|registrar(ExcepcionFija|SittingFijoDeHoy|PasskeyDispositivo)|confirmar(Ninera|ReemplazoFijoHoy)|cambiarNineraAsignacionFija|cancelarSolicitud|marcar(GrupoResuelto|ContactadaRiesgo|Pendiente|TodoPendiente)|resolverCambioTelefono|repetirTemporadaAnterior|descartarIntake|eliminar\w+|reactivarRegistroDesdeAgenda|terminarFijoDesde|accion(AsignarBarrioAZona|CrearZonaConBarrio)|cambiarEstadoPoolEnrique|procesarExtractoConciliacion|confirmarConciliacion|activarPushNotificaciones|crearCuentaDesdeInvitacion|activarAvisosNinera|activarAvisosDesdePantalla|reintentarAvisosNinera|abrirInvitacionApp|enviarMensaje\w*|enviarPedidoApp|armarPedidoWhatsApp|descartarPedidoWhatsApp)$/;
+    const ESCRIBEN = /^(guardar\w*|add(Asignacion|Contrato|Familia|FechaMarketing|Intake|Ninera)|contratar|crear(FamiliaRapida|NineraRapida|SolicitudDesdeTicket|FamiliaDesdeTicket)|registrar(ExcepcionFija|SittingFijoDeHoy|PasskeyDispositivo)|confirmar(Ninera|ReemplazoFijoHoy)|cambiarNineraAsignacionFija|cancelarSolicitud|marcar(GrupoResuelto|ContactadaRiesgo|Pendiente|TodoPendiente)|resolverCambioTelefono|repetirTemporadaAnterior|descartarIntake|eliminar\w+|reactivarRegistroDesdeAgenda|terminarFijoDesde|accion(AsignarBarrioAZona|CrearZonaConBarrio)|cambiarEstadoPoolEnrique|procesarExtractoConciliacion|confirmarConciliacion|activarPushNotificaciones|crearCuentaDesdeInvitacion|cerrarSesionFamilia|activarAvisosNinera|activarAvisosDesdePantalla|reintentarAvisosNinera|abrirInvitacionApp|enviarMensaje\w*|enviarPedidoApp|armarPedidoWhatsApp|descartarPedidoWhatsApp)$/;
     const PROPIOS = new Set(['guardarNuevaContrasena']);
     const malos = [];
     for (const archivo of TODOS_LOS_SCRIPTS) {
@@ -59,14 +60,17 @@ test.describe('estático', () => {
     expect(leer('index.html')).not.toMatch(/type=["']module["']/);
   });
 
-  test('ninera/index.html carga los scripts en el orden acordado (arranque.js último)', () => {
+  test('ninera/index.html y familia/index.html cargan los scripts en el orden acordado (arranque.js último)', () => {
     // Fase 1 (26/10/2026): la app de niñeras comparte js/comun.js con el panel y suma sus
     // propios archivos; supabase-js va antes que todo, como en index.html.
-    expect(scriptsDeIndexNinera()).toEqual(ORDEN_SCRIPTS_NINERA);
-    const html = leer('ninera/index.html');
-    expect(html).toContain('<script src="../vendor/supabase-js-2.117.2.umd.js"></script>');
-    expect(html.indexOf('<script src="../vendor/supabase-js-2.117.2.umd.js"')).toBeLessThan(html.indexOf('<script src="../js/comun.js'));
-    expect(html).not.toMatch(/type=["']module["']/);
+    // La app de madres (familia/, 27/12/2026) sigue el mismo patrón.
+    for (const [puerta, orden] of [['ninera', ORDEN_SCRIPTS_NINERA], ['familia', ORDEN_SCRIPTS_FAMILIA]]) {
+      expect(scriptsDeIndexPuerta(puerta)).toEqual(orden);
+      const html = leer(`${puerta}/index.html`);
+      expect(html).toContain('<script src="../vendor/supabase-js-2.117.2.umd.js"></script>');
+      expect(html.indexOf('<script src="../vendor/supabase-js-2.117.2.umd.js"')).toBeLessThan(html.indexOf('<script src="../js/comun.js'));
+      expect(html).not.toMatch(/type=["']module["']/);
+    }
   });
 
   test('cada archivo se pide con la versión de su contenido (npm run versionar)', () => {
@@ -75,7 +79,7 @@ test.describe('estático', () => {
     // Todo script u hoja de estilo propio lleva versión, salvo vendor/ (la tiene en el nombre).
     for (const p of PAGINAS) {
       const propios = [...leer(p).matchAll(/<(?:script\b[^>]*\ssrc|link\b[^>]*rel="stylesheet"[^>]*\shref)="([^"]+)"/g)].map(m => m[1]).filter(u => !/^https:|vendor\//.test(u));
-      expect(propios.length).toBeGreaterThan(10);
+      expect(propios.length).toBeGreaterThan(5);
       expect(propios.filter(u => !/\?v=[0-9a-f]{8}$/.test(u)), p).toEqual([]);
     }
   });
@@ -98,15 +102,17 @@ test.describe('estático', () => {
     expect(duplicadas).toEqual([]);
   });
 
-  test('app de niñeras: toda función que llama un handler inline está declarada en sus scripts', () => {
+  test('apps de niñeras y de madres: toda función que llama un handler inline está declarada en sus scripts', () => {
     // 26/10/2026: el panel lo controla en el navegador (humo.spec.js); la app de niñeras, acá sin
     // abrirla. Un onclick que llama una función de otro archivo del panel (o mal escrita) no
     // existe en /ninera/ y el botón no hace nada, sin error a la vista.
-    const declaradas = new Set(declaracionesTopLevel(ORDEN_SCRIPTS_NINERA).map(d => d.nombre));
-    const llamadas = [...funcionesLlamadasPorHandlers(ORDEN_SCRIPTS_NINERA)];
-    expect(llamadas.length).toBeGreaterThan(0);
-    const faltan = llamadas.filter(([n]) => !declaradas.has(n)).map(([n, donde]) => `${n} (${donde})`);
-    expect(faltan).toEqual([]);
+    for (const orden of [ORDEN_SCRIPTS_NINERA, ORDEN_SCRIPTS_FAMILIA]) {
+      const declaradas = new Set(declaracionesTopLevel(orden).map(d => d.nombre));
+      const llamadas = [...funcionesLlamadasPorHandlers(orden)];
+      expect(llamadas.length).toBeGreaterThan(0);
+      const faltan = llamadas.filter(([n]) => !declaradas.has(n)).map(([n, donde]) => `${n} (${donde})`);
+      expect(faltan).toEqual([]);
+    }
   });
 
   test('no se agregan emojis nuevos (los que ya existían quedan, ✕ ✓ ★ permitidos)', () => {

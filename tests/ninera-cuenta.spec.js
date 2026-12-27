@@ -598,6 +598,7 @@ test.describe('avisos', () => {
     await expect(page.getByRole('button', { name: 'Seguir sin avisos' })).toHaveCount(0);
     await omitirAvisos(page, e);
     await expect(page.locator('#app')).toContainText(AVISOS_APAGADOS);
+    await expect(page.locator('#inicio-carsitting')).toHaveAttribute('data-cargada', '1'); // recargar a mitad de esa lectura la corta y anota un error
     await page.reload();
     await expect(page.locator('h1')).toHaveText('Activa los avisos');
     await page.reload();

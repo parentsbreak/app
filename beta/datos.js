@@ -10,7 +10,7 @@ const CUENTAS = {
   practica: { id: ID.uPractica, email: '59899000091@ninieras.parentsbreak.invalid', celular: '099 000 091' },
   carla: { id: ID.uCarla, email: '59898000003@ninieras.parentsbreak.invalid', celular: '098 000 003' },
   // Una por familia, para probar que ninguna llega a la otra.
-  madreUno: { id: 'a0000000-0000-4000-8000-000000000011', email: '59899100011@familias.parentsbreak.invalid' },
+  madreUno: { id: 'a0000000-0000-4000-8000-000000000011', email: '59899100011@familias.parentsbreak.invalid', celular: '099 100 011' },
   madreDos: { id: 'a0000000-0000-4000-8000-000000000012', email: '59899100012@familias.parentsbreak.invalid' },
 };
 // En el orden que piden las claves foráneas. Lo que no está no hace falta para el recorrido.

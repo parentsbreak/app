@@ -154,6 +154,8 @@ paths:
   forma, instalar, avisos obligatorios (sale cada vez que entra con los avisos apagados, permiso bloqueado
   con los pasos y "Ya los activé", "Seguir sin avisos"), inicio vacío, sesiones separadas de las dos
   puertas, cuenta inactiva, que no se vean montos, 390 y 1280 px.
+- `tests/madre-cuenta.spec.js` (27/12/2026; los de la app de madres empiezan con `madre-`, así corren también en Safari): app de madres (`familia/`, con `abrirAppFamilia`): el link (crear, cambiar, cada error, falla y
+  reintento, doble toque, sin conexión), entrar con el celular, cuenta de baja, cerrar sesión y cuatro medidas.
 - `tests/ninera-temporada.spec.js` (31/10/2026): tarjeta del inicio (sin cargar, al día, fuera de
   setiembre a marzo) y pantalla `#temporada` (precarga, atajo, "Otro" con y sin texto, resto del año, guardar con
   el cuerpo exacto de la RPC, falla, sin conexión, doble toque, `#temporada` desde un push, sin montos, 390 y

@@ -21,5 +21,8 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   lo suelta.
 - Corregir el celular o dar de baja anula el link que ya salió. Corregir el celular, además, borra la cuenta que ya existiera (pudo crearla otra
   persona): se manda un link nuevo y el panel lo tiene que avisar. Borrar el adulto o la familia también la borra.
+- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio` y `arranque` (último). Cliente `sbf` con su
+  sesión en `sb-familia-auth`; `familia_activar_app` da null si la cuenta no puede entrar. Textos de "vos". Estilos de la maqueta aprobada: `.b primary`
+  y `.b bor` para los botones, `.campo` para lo que se escribe. Los formularios son `<form>` con su botón por `conGuardado`. Sin service worker: llega con los avisos.
 - Lo que la madre nunca ve: lo que cobra la niñera, márgenes, notas internas, teléfono, apellido, cuenta bancaria y salud de la niñera, lo que
   las niñeras escriben de su casa, quién dijo que no, y nada de otra familia.
