@@ -587,6 +587,9 @@ async function resolverCambioTelefono(id, aceptar){
   if(enFicha && aceptar) enFicha.textContent = nuevo;
   filtrarNinieras();
   toast(aceptar ? 'Celular actualizado.' : 'Cambio descartado, queda el celular de antes.');
+  // La cuenta de la app entra con el celular: con uno nuevo necesita otro link (como al editar la ficha, 27/12/2026).
+  if(aceptar && n.user_id) toast('Cambió el celular: va a necesitar un link nuevo para entrar (Invitar a la app).');
+  if(aceptar && document.getElementById('vn-app')?.dataset.ninera === String(id)) cargarEstadoAppNinera(id);
 }
 /* ---- App de niñeras (fase 1, 26/10/2026) ----
    La ficha muestra en qué anda la cuenta de la niñera y arma el link de invitación (o de cambio
@@ -1596,7 +1599,11 @@ async function guardarEdicionNinera(id){
       if(e2) errExtra = e2;
       else {
         const { error:e4 } = await sb.from('ninieras').update({candidata_id: nuevaCand.id}).eq('id', id);
-        if(e4) errExtra = e4;
+        if(e4){
+          errExtra = e4;
+          // Suelta, la próxima vez que se guarde la ficha se creaba otra candidata igual (27/12/2026).
+          await sb.from('candidatas').delete().eq('id', nuevaCand.id);
+        }
       }
     } else {
       // Lo que vino corregido de la entrevista (notas_ficha) ya está en los campos que se

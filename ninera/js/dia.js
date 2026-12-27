@@ -114,7 +114,7 @@ function refrescarTarjetasDia(){
   const abiertos = [...cont.querySelectorAll('.como-llegar:not([hidden])')].map(x => x.id);
   pintarTarjetasDia();
   avisarCambioBajoElDedo();
-  abiertos.forEach(id => { const el = document.getElementById(id); if(el) el.hidden = false; });
+  abiertos.forEach(id => alternarComoLlegarNinera(id)); // recién pintados, están cerrados
   errores.forEach(([id, texto]) => { const el = document.getElementById(id); if(el) el.textContent = texto; });
 }
 setInterval(refrescarTarjetasDia, 30000);

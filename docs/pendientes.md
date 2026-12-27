@@ -86,14 +86,13 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   cierto, pero sobra). El "No puede" de un cambio de un fijo abre la Agenda sin el fijo a la vista (`?ir=agenda`); solo se ve en el modal del
   registro de un día. Probar en el iPhone
   real el formulario de la ficha con el teclado y la tarjeta del cambio desde un push.
-- Etapa 6 (01/11/2026): el historial de "Ya fue N veces" (`historialPedidosEnCurso`) no tiene tope de filas (PostgREST corta en 1.000) y
-  se vuelve a leer con cada evento de Realtime de Hoy; conviene una RPC de conteo como `sugeridas_datos`. Además compara el nombre de la
+- Etapa 6 (01/11/2026): el historial de "Ya fue N veces" (`historialPedidosEnCurso`) se vuelve a leer con cada evento de Realtime de Hoy; conviene una RPC de conteo como `sugeridas_datos`. Además compara el nombre de la
   familia tal cual y `sugeridas_datos` lo normaliza: en historia vieja pueden dar números distintos.
 - Etapa 6 (01/11/2026): quedan líneas viejas con "·" (la cabecera del modal de la solicitud, entre otras); un PR de limpieza de textos.
   El botón del modal de la Agenda sigue diciendo "Cancelar solicitud" (la tarjeta de Hoy dice "Cancelar el pedido").
-- Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) lee toda `asignaciones` en cada asignación. `actualizarAgendaBadge` no se refresca al asignar desde fuera de la Agenda.
+- Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) lee toda `asignaciones` en cada asignación.
 - Etapa 6 (01/11/2026): la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
-  en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo. "Cómo llegar" no cambia `aria-expanded`.
+  en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo.
 - Etapa 5 (02/11/2026): un ticket que se cierra sin pasar a la Agenda queda `borrador` y no se puede retomar. Propuesta: "Pedidos sin
   terminar" en "Pegar WhatsApp".
 - Etapa 5 (02/11/2026): si el modelo marca cambio / cancelación y era un pedido nuevo, no hay salida. Propuesta: botón "Es un pedido
@@ -103,8 +102,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Push de una elegida que ya vio sus datos (01/11/2026): no puede mostrarlos (`ninera_mis_pedidos` ya no devuelve su fila; hoy sale el
   texto neutro "Si te eligieron, lo ves en Próximos sittings."). Para mostrarlos, que la lectura la siga devolviendo hasta la fecha o
   llevar el id de la solicitud en la URL (migración).
-- Test intermitente (01/11/2026): en local, `ninera-temporada.spec.js:122` con la suite completa; pasa solo. Revisar sus esperas
-  fijas (`waitForTimeout`). (El del alta de niñera en el CI era el foco a los 30 ms del modal; arreglado el 03/11/2026.)
 - Cron `enviar-avisos` (30/10/2026): corre cada minuto y deja 1.440 filas por día en
   `cron.job_run_details`, que nadie purga. Programar un borrado de las de más de unos días (o del job
   entero) antes de que pese.
@@ -122,8 +119,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - `eliminarNinera` con cuenta deja el usuario de Auth y sus suscripciones push.
 - Simulador: las llamadas de auth (`/auth/v1/token`, `/logout`) van a `estado.escrituras` y pasan
   por `estado.fallar`; separarlas en `estado.auth` cuando moleste.
-- `resolverCambioTelefono` (celular aceptado desde la página de temporada) no avisa que una niñera
-  con app necesita un link nuevo ni refresca la fila "App" de la ficha.
 - Los textos provisorios de `textos-provisorios.md` esperan la confirmación de las dueñas.
 - Celular obligatorio (27/10/2026): si Diego lo pide, exigirlo también con `problemaCelularNinera` en
   `contratar` (postulantes.js), `crearNineraRapida` (sittings.js) y `resolverCambioTelefono`
@@ -198,8 +193,7 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   (fase 1, etapa 10).
 
 ## Errores encontrados en la auditoría (21/10/2026)
-- Finanzas: el balance termina siempre en el mes actual aunque se navegue a otro, y el subtítulo
-  del margen no cambia de mes.
+- Finanzas: el balance de varios meses termina siempre en el mes actual aunque se navegue a otro. Pregunta para Diego: ¿que siga al mes elegido?
 - `chequearFijoNuevoContraTodo` corre dentro de un loop por día (fijo con horario por día);
   `abrirModalAsignar` lee toda la historia de registros cada vez que se abre.
 - Borrar una familia borra sus fijos en cascada (FK `ON DELETE CASCADE`): conviene baja lógica.
@@ -216,10 +210,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,
   27/10/2026): conviene una vista o RPC con los conteos por niñera (30 días, total, última fecha).
-
-## Encontrado en la revisión del 26/12/2026
-- Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
-  Son lecturas rechazadas, pero hay que simular con `context.route`.
 
 ## WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de

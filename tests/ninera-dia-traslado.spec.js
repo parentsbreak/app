@@ -380,11 +380,13 @@ test.describe('"Cómo llegar" en la tarjeta del traslado', () => {
   test('antes de buscarlos, al origen: Google Maps, Waze y Mapas con la dirección; ninera_mi_dia no cambia', async ({ page }) => {
     const e = await abrir(page, { hora: '17:30' });
     const boton = tarjeta(page).getByRole('button', { name: 'Cómo llegar al origen' });
+    await expect(boton).toHaveAttribute('aria-expanded', 'false');
     await expect(boton).toBeVisible();
     await expect(boton).toHaveClass(/ghost/);
     await expect(tarjeta(page).locator('.como-llegar')).toBeHidden();
     await boton.click();
     await expect(links(page)).toHaveText(['Google Maps', 'Waze', 'Mapas']);
+    await expect(boton).toHaveAttribute('aria-expanded', 'true');
     const q = encodeURIComponent('Origen Inventado 1');
     expect(await links(page).evaluateAll(as => as.map(a => a.getAttribute('href')))).toEqual([
       `https://www.google.com/maps/search/?api=1&query=${q}`, `https://waze.com/ul?q=${q}&navigate=yes`, `https://maps.apple.com/?q=${q}`]);

@@ -57,7 +57,7 @@ async function renderFinanzas(cont){
     </div>
     <div class="card" id="fin-margen-wrap">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-        <div><h2 style="margin:0;">Margen por familia / zona / tipo</h2><div class="helper" style="margin:2px 0 0;">De ${monthLabel(finMes)} — para ver dónde rinde más el negocio y dónde el precio no está acompañando.</div></div>
+        <div><h2 style="margin:0;">Margen por familia / zona / tipo</h2><div class="helper" style="margin:2px 0 0;">De <span id="fin-margen-mes">${monthLabel(finMes)}</span> — para ver dónde rinde más el negocio y dónde el precio no está acompañando.</div></div>
         <div style="display:flex;gap:6px;">
           <button class="smallbtn" id="fin-margen-tab-familia" onclick="renderMargen('familia')">Por familia</button>
           <button class="smallbtn" id="fin-margen-tab-zona" onclick="renderMargen('zona')">Por zona</button>
@@ -149,7 +149,7 @@ function renderMargen(criterio){
 }
 function cambiarFinMesRel(delta){
   finMes = shiftMes(finMes, delta);
-  const lbl = document.getElementById('fin-mes-label'); if(lbl) lbl.textContent = monthLabel(finMes);
+  ['fin-mes-label', 'fin-margen-mes'].forEach(id=>{ const el = document.getElementById(id); if(el) el.textContent = monthLabel(finMes); });
   cargarFinanzas();
 }
 function abrirModalNuevoGasto(){
