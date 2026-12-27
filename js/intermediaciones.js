@@ -253,7 +253,7 @@ function filaInterEventoHtml(f){
       <div id="inter-evtfila-${f.key}-ninera-dropdown" class="autocomplete-dropdown" style="display:none;"></div>
     </div>
     <div class="field" style="margin-bottom:0;"><label>Horario</label>
-      <div style="display:flex;gap:4px;align-items:center;">${selectHora('inter-evtfila-'+f.key+'-hi')}<span>–</span>${selectHora('inter-evtfila-'+f.key+'-hf')}</div>
+      <div class="inter-evt-horario" style="display:flex;gap:4px;align-items:center;">${selectHora('inter-evtfila-'+f.key+'-hi')}<span>–</span>${selectHora('inter-evtfila-'+f.key+'-hf')}</div>
     </div>
     <div class="field" style="margin-bottom:0;"><label>Pago a la niñera</label>
       <div style="display:flex;gap:4px;">
