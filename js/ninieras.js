@@ -1160,7 +1160,21 @@ function editarNinera(id){
     const filaEdad = document.querySelector('#ed-extra-fields [data-campo="edad"]');
     if(filaEdad) filaEdad.closest('.field').remove();
   }
+  ninEditAntes = { id, fila: {...n}, form: leerFormularioNinera() };
   protegerModal('ninera:'+id); // borrador y aviso antes de cerrar con cambios (21/10/2026)
+}
+// Cómo estaban la ficha y el formulario al abrir "Editar": al guardar se manda solo lo que cambió la admin.
+let ninEditAntes = null;
+function leerFormularioNinera(){
+  return {
+    nombre: document.getElementById('ed-nombre').value,
+    telefono: document.getElementById('ed-telefono').value.trim() || null,
+    zona: textoZonas(leerZonasChecklist('ed')), // igual si las casillas todavía están cargando
+    tipo: document.getElementById('ed-tipo').value,
+    foto: ninFotoUrlPendiente,
+    cuenta_bancaria: leerCuentasBancarias('ed'),
+    notas: document.getElementById('ed-notas').value,
+  };
 }
 // Al cargar una fecha de nacimiento real, la fila de "Edad (texto viejo)" ya no aporta nada
 // -- se saca de la vista al toque (el guardado también la limpia en la base, más abajo).
@@ -1401,39 +1415,94 @@ async function descartarFotoPropuesta(id, antes){
   verNinera(id);
   toast('Foto propuesta descartada.');
 }
+/* ---- Guardar sin pisar lo que la niñera cambió desde su app (27/12/2026) ----
+   Ella puede cambiar su tipo, zona, cuenta y temporada mientras una admin tiene la ficha abierta. El
+   update va con la condición de las dos fechas que mueve la app, tal como estaban en `antes`. Si no entró,
+   se relee la fila: si ella tocó otra cosa, se guarda igual; si tocó lo mismo (`mios`), se pregunta.
+   `armar(fila)` devuelve qué guardar según la fila de ese momento. Devuelve { resultado, cambios,
+   releido } con 'ok', 'cancelado' (no se guardó nada) o 'error' (ya avisado). `releido` trae solo las
+   columnas de la app: el resto de la copia de `antes` puede haber quedado viejo. */
+const NIN_FECHAS_APP = ['perfil_actualizado_en', 'temporada_actualizada_en'];
+const NIN_COLUMNAS_APP = ['tipo', 'zona', 'cuenta_bancaria', 'temporada', 'temporada_fuente', 'temporada_lugares', 'temporada_lugares_en', ...NIN_FECHAS_APP];
+async function guardarNineraSinPisar(antes, mios, armar){
+  const sinGuardar = (motivo)=>{ toast('No se pudo guardar: '+motivo, 'bad'); return { resultado: 'error' }; };
+  let fila = antes, releido = {};
+  try {
+    for(let intento=0; intento<4; intento++){
+      const cambios = armar(fila);
+      if(!Object.keys(cambios).length) return { resultado: 'ok', cambios, releido };
+      let q = sb.from('ninieras').update(cambios).eq('id', antes.id);
+      NIN_FECHAS_APP.forEach(c=>{
+        if(fila[c]===undefined) return; // base sin la columna
+        q = fila[c]===null ? q.is(c, null) : q.eq(c, fila[c]);
+      });
+      const { data, error } = await q.select('id');
+      if(error) return sinGuardar(error.message);
+      if((data||[]).length) return { resultado: 'ok', cambios, releido };
+      const { data: ahora, error: errLeer } = await sb.from('ninieras').select(NIN_COLUMNAS_APP.join(',')).eq('id', antes.id).maybeSingle();
+      if(errLeer) return sinGuardar(errLeer.message);
+      if(!ahora) return sinGuardar('esta niñera ya no está en el sistema.');
+      releido = Object.fromEntries(NIN_COLUMNAS_APP.map(c=>[c, ahora[c]]));
+      const nueva = { ...fila, ...releido };
+      const choques = mios.filter(c=>chocaConLaApp(c, fila, nueva, cambios));
+      if(choques.length && !(await confirmarAccion(textoChoqueNinera(nueva, choques), 'Guardar lo mío'))) return { resultado: 'cancelado', releido };
+      fila = nueva;
+    }
+  } catch(e){
+    console.error('[Supabase] al guardar la niñera', e);
+    return sinGuardar('revisá tu conexión.');
+  }
+  return sinGuardar('la ficha está cambiando en este momento. Probá de nuevo.');
+}
+function chocaConLaApp(campo, antes, ahora, cambios){
+  // La temporada choca aunque queden las mismas quincenas: pudo cambiar los lugares, o decir que no va.
+  if(campo==='temporada') return antes.temporada_actualizada_en !== ahora.temporada_actualizada_en;
+  const texto = v => JSON.stringify(v==null || v.length===0 ? null : v);
+  return texto(antes[campo]) !== texto(ahora[campo]) && texto(ahora[campo]) !== texto(cambios[campo]);
+}
+function textoChoqueNinera(n, campos){
+  const cuentas = [].concat(n.cuenta_bancaria||[]).filter(Boolean).join(', ');
+  const dice = {
+    tipo: ['el tipo', n.tipo],
+    zona: ['la zona', textoZonas(n.zona)],
+    cuenta_bancaria: ['la cuenta bancaria', cuentas],
+    temporada: ['la temporada', renglonesLugaresTemporada(n).join('. ') || 'toda la temporada en Montevideo'],
+  };
+  const lista = campos.map(c=>`${dice[c][0]} (ahora: ${dice[c][1] || 'vacío'})`).join(' y ');
+  return `Mientras editabas, en la ficha de ${(n.nombre||'').split(' ')[0]} cambió ${lista}. Si guardás lo tuyo, ese cambio se pierde.`;
+}
 async function guardarEdicionNinera(id){
+  const antes = ninEditAntes;
+  if(!antes || antes.id !== id) return;
   // Celular obligatorio salvo traslados (27/10/2026): a las que no lo tienen de antes se les pide
   // acá, al editarlas. Vacío se guarda como null, igual que en el alta.
   const telefono = document.getElementById('ed-telefono').value.trim();
   const tipo = document.getElementById('ed-tipo').value;
   const problemaCel = problemaCelularNinera(telefono, tipo);
   if(problemaCel){ toast(problemaCel, 'bad'); document.getElementById('ed-telefono').focus(); return; }
-  const cambios = {
-    nombre: document.getElementById('ed-nombre').value,
-    telefono: telefono || null,
-    zona: leerZonasChecklist('ed'),
-    tipo,
-    foto: ninFotoUrlPendiente,
-    cuenta_bancaria: leerCuentasBancarias('ed'),
-    notas: document.getElementById('ed-notas').value,
-  };
+  const form = leerFormularioNinera();
+  const tocados = Object.keys(form).filter(c=>JSON.stringify(form[c]) !== JSON.stringify(antes.form[c]));
   // Temporada: se guarda (y se marca como actualizada) solo si el calendario estaba en pantalla
   // y se tocó -- abrir "Editar" para cambiar el teléfono no tiene que dar la temporada por revisada.
   const editorTemp = document.querySelector('[data-temp-guardar="ed-temp"]');
-  if(hayEditorTemporada('ed-temp') && editorTemp && editorTemp.dataset.tocado==='1'){
-    const nPrev = nineraPorId(id);
-    cambios.temporada = leerEditorTemporada('ed-temp', nPrev?.temporada);
-    cambios.temporada_actualizada_en = new Date().toISOString();
-    cambios.temporada_fuente = 'sistema';
-    cambios.zona = zonaConTemporada(cambios.zona, cambios.temporada);
-  }
-  const nAntes = nineraPorId(id);
+  const temporada = hayEditorTemporada('ed-temp') && editorTemp && editorTemp.dataset.tocado==='1'
+    ? leerEditorTemporada('ed-temp', antes.fila.temporada) : null;
   // Con la app activa, la cuenta está atada al celular (el mail de la cuenta sale de él): si cambia,
   // la niñera ya no entra con el número nuevo hasta que le manden un link (26/10/2026).
   // Se compara el número normalizado: '098 000 001' y '098000001' son la misma cuenta.
-  const cambioCelularConApp = !!(nAntes?.user_id && normalizarCelular(nAntes.telefono) !== normalizarCelular(cambios.telefono));
-  const { error } = await sb.from('ninieras').update(cambios).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  const cambioCelularConApp = !!(antes.fila.user_id && normalizarCelular(antes.fila.telefono) !== normalizarCelular(form.telefono));
+  const mios = ['tipo', 'zona', 'cuenta_bancaria'].filter(c=>tocados.includes(c)).concat(temporada ? ['temporada'] : []);
+  const guardado = await guardarNineraSinPisar(antes.fila, mios, fila=>{
+    const cambios = Object.fromEntries(tocados.map(c=>[c, form[c]]));
+    return temporada ? { ...cambios, ...cambiosDeTemporada({ ...fila, ...cambios }, temporada) } : cambios;
+  });
+  if(guardado.resultado==='cancelado'){
+    const n = nineraPorId(id);
+    if(n) Object.assign(n, guardado.releido); // al cerrar y volver a abrir, ya sale lo de ahora
+    toast('No se guardó nada. Lo que escribiste sigue acá; si querés quedarte con el cambio nuevo, cerrá y volvé a abrir la ficha.', 'bad');
+    return;
+  }
+  if(guardado.resultado!=='ok') return;
   const extraInputs = [...document.querySelectorAll('#ed-extra-fields [data-campo]')];
   const extra = {};
   extraInputs.forEach(el=>{ extra[el.dataset.campo] = el.value; });
@@ -1458,12 +1527,11 @@ async function guardarEdicionNinera(id){
   });
   let errExtra = null; // si falla lo de la ficha de candidata, se avisa en vez de "Cambios guardados"
   if(Object.keys(extra).length){
-    const n = nineraPorId(id);
-    let candidataId = n?.candidata_id;
+    let candidataId = antes.fila.candidata_id; // la lista pudo recargarse sin ella (baja): no crear otra candidata
     if(!candidataId){
-      const partes = (cambios.nombre||'').trim().split(' ');
+      const partes = (form.nombre||'').trim().split(' ');
       const { data:nuevaCand, error:e2 } = await sb.from('candidatas')
-        .insert({ nombre: partes[0]||cambios.nombre, apellido: partes.slice(1).join(' ')||null, estado:'contratada', tipo: cambios.tipo, ...extra })
+        .insert({ nombre: partes[0]||form.nombre, apellido: partes.slice(1).join(' ')||null, estado:'contratada', tipo: form.tipo, ...extra })
         .select().single();
       if(e2) errExtra = e2;
       else {
@@ -1473,7 +1541,7 @@ async function guardarEdicionNinera(id){
     } else {
       // Lo que vino corregido de la entrevista (notas_ficha) ya está en los campos que se
       // acaban de guardar: desde ahora la ficha es la verdad y las notas viejas se limpian.
-      if(n?.candidatas?.notas_ficha && Object.keys(n.candidatas.notas_ficha).length) extra.notas_ficha = {};
+      if(Object.keys(antes.fila.candidatas?.notas_ficha || {}).length) extra.notas_ficha = {};
       const { error:e3 } = await sb.from('candidatas').update(extra).eq('id', candidataId);
       if(e3) errExtra = e3;
     }
@@ -2208,7 +2276,10 @@ function textoFuenteTemporada(n){
 // Renglones de lugares de la app (31/10/2026): "En Punta del Este: ..." y uno por cada otro lugar. Vacío
 // si no hay temporada al día o si es de la anterior. Escapa todo (el texto de "Otro" lo escribió ella).
 function htmlLugaresTemporada(n, estilo='margin:2px 0 0;'){
-  if(estadoTemporada(n)!=='ok') return '';
+  return renglonesLugaresTemporada(n).map(f=>`<div class="helper temp-lugar" style="${estilo}">${escaparHtml(f)}</div>`).join('');
+}
+function renglonesLugaresTemporada(n){
+  if(estadoTemporada(n)!=='ok') return [];
   const lugares = lugaresTemporadaVigentes(n);
   const resumen = resumenLugaresTemporada(lugares);
   // Punta sale de `temporada` (sirve también para las que no cargaron lugares); el resto, de los lugares.
@@ -2217,7 +2288,7 @@ function htmlLugaresTemporada(n, estilo='margin:2px 0 0;'){
   const filas = [];
   if(punta.size) filas.push(`En Punta del Este: ${textoQuincenas([...punta].sort((a,b)=>a-b))}`);
   resumen.filter(r=>r.etiqueta!=='Punta del Este').forEach(r=>filas.push(`${r.etiqueta}: ${textoQuincenas(r.quincenas)}`));
-  return filas.map(f=>`<div class="helper temp-lugar" style="${estilo}">${escaparHtml(f)}</div>`).join('');
+  return filas;
 }
 // Sección "Temporada" de la ficha (31/10/2026): lo mismo que el panel, corto.
 function htmlFichaTemporada(n){
@@ -2227,9 +2298,12 @@ function htmlFichaTemporada(n){
     : `<div class="helper" style="margin:2px 0;">Sin temporada cargada</div>`;
   return `<div id="vn-temporada" style="margin-top:18px;"><div style="font-weight:600;">Temporada</div>${cuerpo}</div>`;
 }
+// Cómo estaba cada niñera al pintar su calendario (por prefijo del editor): guardar se compara contra eso.
+const ninTempPintada = new Map();
 function filaTemporadaPanel(n){
   const prefix = 'tp-'+n.id;
   const grupos = gruposParaEditor(n);
+  ninTempPintada.set(prefix, {...n});
   const est = estadoTemporada(n);
   const estadoTxt = est==='sin' ? 'Sin temporada'
     : est==='vieja' ? `Temporada anterior (${textoFuenteTemporada(n)})`
@@ -2257,22 +2331,21 @@ function filaTemporadaPanel(n){
       </div>
     </div>`;
 }
-async function guardarTemporadaEnBase(id, temporada, extra={}){
-  const n = nineraPorId(id);
+function cambiosDeTemporada(n, temporada){
   const cambios = {
     temporada,
-    zona: zonaConTemporada(n?.zona, temporada),
     temporada_actualizada_en: new Date().toISOString(),
     temporada_fuente: 'sistema',
     temporada_propuesta: null, temporada_propuesta_en: null,
-    ...extra,
   };
+  const zona = zonaConTemporada(n.zona, temporada);
+  if(zona !== (n.zona||'').trim()) cambios.zona = zona;
   // Lugares de la app (31/10/2026). Con los vigentes se mezclan con lo que marcó la admin: lo que queda
   // en Punta va a 'punta', lo que estaba en 'punta' y ya no, a 'montevideo', el resto (Fuera del país,
   // La Paloma, Otro) no se toca; `temporada_lugares_en` no se manda (sigue siendo de cuando ella cargó).
   // Sin vigentes pero con lugares viejos, se borran los dos para que no vuelvan a valer. Si la fila no
   // trae la columna (base sin migrar) no se manda ninguna.
-  const lugares = n ? lugaresTemporadaVigentes(n) : null;
+  const lugares = lugaresTemporadaVigentes(n);
   if(lugares){
     const enPunta = new Set((zonaGruposCache||[]).filter(g=>g.fuera_de_montevideo).flatMap(g=>quincenasDeGrupo(temporada, g.id)));
     const mezcla = {};
@@ -2281,28 +2354,41 @@ async function guardarTemporadaEnBase(id, temporada, extra={}){
       mezcla[String(q)] = enPunta.has(q) ? 'punta' : (v==='punta' ? 'montevideo' : v);
     }
     cambios.temporada_lugares = mezcla;
-  } else if(n && n.temporada_lugares!==undefined && n.temporada_lugares!==null){
+  } else if(n.temporada_lugares!==undefined && n.temporada_lugares!==null){
     cambios.temporada_lugares = null;
     cambios.temporada_lugares_en = null;
   }
-  const { error } = await sb.from('ninieras').update(cambios).eq('id', id);
-  if(error){ toast('No se pudo guardar la temporada: '+error.message, 'bad'); return false; }
-  if(n) Object.assign(n, cambios);
-  return true;
+  return cambios;
+}
+// `prefix`: el calendario desde el que se guarda. Devuelve true si se guardó.
+async function guardarTemporadaEnBase(id, prefix, temporada, extra={}){
+  const n = nineraPorId(id);
+  const antes = ninTempPintada.get(prefix) || {...n};
+  const { resultado, cambios, releido } = await guardarNineraSinPisar(antes, ['temporada'], f=>({ ...cambiosDeTemporada(f, temporada), ...extra }));
+  if(resultado==='error') return false;
+  if(n) Object.assign(n, releido, cambios);
+  if(resultado==='ok') return true;
+  toast('No se guardó nada: quedó la temporada que ya estaba cargada.', 'bad');
+  if(prefix==='paso-temp') cerrarModal();
+  // Se repinta aunque el HTML sea el mismo: si no, quedaban marcadas las quincenas que no se guardaron.
+  const wrap = document.getElementById('nin-temporadas-wrap');
+  if(wrap) wrap._htmlPintado = null;
+  refrescarTrasTemporada();
+  return false;
 }
 async function guardarTemporadaPanel(id){
   const n = nineraPorId(id);
   if(!n) return;
   const temporada = leerEditorTemporada('tp-'+id, n.temporada);
-  if(!(await guardarTemporadaEnBase(id, temporada))) return;
+  if(!(await guardarTemporadaEnBase(id, 'tp-'+id, temporada))) return;
   toast(`Temporada de ${n.nombre.split(' ')[0]} guardada.`);
   refrescarTrasTemporada();
 }
-async function repetirTemporadaAnterior(id, despues){
+async function repetirTemporadaAnterior(id, despues, prefix='tp-'+id){
   const n = nineraPorId(id);
   if(!n) return;
   // Mismas quincenas que ya tenía -- solo se renueva la fecha de actualización.
-  if(!(await guardarTemporadaEnBase(id, n.temporada || {}, { temporada_fuente: n.temporada_fuente || 'sistema' }))) return;
+  if(!(await guardarTemporadaEnBase(id, prefix, (ninTempPintada.get(prefix) || n).temporada || {}, { temporada_fuente: n.temporada_fuente || 'sistema' }))) return;
   toast(`Listo: ${n.nombre.split(' ')[0]} repite las mismas fechas este año.`);
   refrescarTrasTemporada();
   if(typeof despues==='function') despues();
@@ -2343,6 +2429,7 @@ function abrirPasoTemporada(id){
   const n = nineraPorId(id);
   if(!n) return;
   asegurarEstilosTemporada();
+  ninTempPintada.set('paso-temp', {...n});
   const est = estadoTemporada(n);
   abrirModal(`
     <h2 style="margin:0 0 4px;padding-right:32px;">Temporada de ${escaparHtml(n.nombre.split(' ')[0])}</h2>
@@ -2351,7 +2438,7 @@ function abrirPasoTemporada(id){
       : 'Todavía no sabemos si veranea afuera de Montevideo. Marcá las quincenas en que está en Punta del Este, o dejalo vacío si no va.'}</div>
     ${htmlEditorTemporada('paso-temp', gruposParaEditor(n), n.temporada)}
     <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
-      ${est==='vieja' ? `<button type="button" class="smallbtn" onclick="conGuardado(this, ()=>repetirTemporadaAnterior(${argJs(id)}, ()=>editarNinera(${argJs(id)})))">Repetir lo del año pasado</button>` : ''}
+      ${est==='vieja' ? `<button type="button" class="smallbtn" onclick="conGuardado(this, ()=>repetirTemporadaAnterior(${argJs(id)}, ()=>editarNinera(${argJs(id)}), 'paso-temp'))">Repetir lo del año pasado</button>` : ''}
       <button type="button" class="smallbtn" onclick="setTodasQuincenas('paso-temp', true)">Todo el año</button>
       <button type="button" class="smallbtn" onclick="setTodasQuincenas('paso-temp', false)">No va</button>
       <button type="button" class="smallbtn" onclick="pedirTemporadaWhatsapp(${argJs(id)})">Pedirle por WhatsApp</button>
@@ -2366,7 +2453,7 @@ async function guardarPasoTemporada(id){
   const n = nineraPorId(id);
   if(!n) return;
   const temporada = leerEditorTemporada('paso-temp', n.temporada);
-  if(!(await guardarTemporadaEnBase(id, temporada))) return;
+  if(!(await guardarTemporadaEnBase(id, 'paso-temp', temporada))) return;
   toast(`Temporada de ${n.nombre.split(' ')[0]} guardada.`);
   refrescarTrasTemporada();
   editarNinera(id);
