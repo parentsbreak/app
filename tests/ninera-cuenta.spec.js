@@ -714,6 +714,16 @@ test.describe('avisos', () => {
     return e.escrituras.filter(w => w.tabla === 'push_subscriptions' && w.metodo === 'DELETE');
   }
 
+  test('cerrar sesión sin conexión: la saca igual de este celular, sin decir que falló', async ({ page }) => {
+    const e = await abrir(page, {}, { suscripta: true });
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await page.route('**/auth/v1/logout**', r => r.abort());
+    await cerrarSesionDesdePerfil(page);
+    await expect(page.locator('.toast.bad')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('sb-ninera-auth'))).toBeNull();
+    verificarLimpio(e, { ignorar: [/Failed to load resource|ERR_FAILED/] });
+  });
+
   test('cerrar sesión borra la suscripción de este celular por endpoint y lo desuscribe', async ({ page }) => {
     const e = await abrir(page, {}, { suscripta: true });
     e.db.push_subscriptions.push(
