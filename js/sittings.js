@@ -860,7 +860,21 @@ function cargarPreciosSit({ reintentar=false }={}){
   const carga = { familiaId: fid, filas: null, leida: false };
   sitPrecios = carga;
   if(!fid) return null;
-  return leerPreciosNinera(fid).then(filas=>{ carga.filas = filas; carga.leida = true; });
+  carga.promesa = leerPreciosNinera(fid).then(filas=>{ carga.filas = filas; carga.leida = true; });
+  return carga.promesa;
+}
+// Guardar con la lectura en camino (27/12/2026): con internet lento el pago quedaba con la tarifa, sin
+// aviso. Se espera y el pago se recalcula. false: no guardar (falló y recién ahora se ve el aviso, o se
+// cerró el formulario mientras tanto).
+async function esperarPreciosSit(){
+  if(sitTipo!=='sitting' || !sitPrecios.promesa || sitPrecios.leida) return true;
+  const token = modalToken;
+  while(sitPrecios.promesa && !sitPrecios.leida) await sitPrecios.promesa; // puede cambiar la familia en la espera
+  if(!modalSigueAbierto(token)) return false;
+  recalcularPorNineraSit();
+  if(!document.getElementById('sit-precios-aviso')?.innerHTML) return true;
+  toast(avisoPreciosNoLeidosTarifa(sitNineraSel.nombre), 'bad');
+  return false;
 }
 function leerPreciosYRecalcularSit(opciones){
   const fid = sitFamiliaSel?.id || null;
@@ -1790,6 +1804,7 @@ function toggleSitEsFijo(){
   box.style.display = document.getElementById('sit-esfijo').checked ? 'block' : 'none';
 }
 async function guardarSitting(){
+  if(!(await esperarPreciosSit())) return;
   const familiaNombre = document.getElementById('sit-familia').value.trim();
   const nineraNombre = document.getElementById('sit-ninera').value.trim();
   const fecha = document.getElementById('sit-fecha').value;

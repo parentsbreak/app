@@ -1722,6 +1722,11 @@ function abrirModal(html){
   overlay.innerHTML = `<div class="confirmbox wide"><button class="modal-close" onclick="cerrarModal()" aria-label="Cerrar">×</button>${html}</div>`;
   requestAnimationFrame(()=>overlay.classList.add('show'));
 }
+// Si el modal que se abrió con ese token sigue a la vista: cerrarlo no cambia modalToken y el nodo tarda un
+// instante en irse, así que se mira la clase (27/12/2026).
+function modalSigueAbierto(token){
+  return token===modalToken && !!document.getElementById('editmodal')?.classList.contains('show');
+}
 let modalNodoOrigen = null;
 function abrirModalConNodo(node, headerHtml=''){
   soltarAlCerrarModal();
