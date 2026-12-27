@@ -1161,8 +1161,37 @@ function editarNinera(id){
     if(filaEdad) filaEdad.closest('.field').remove();
   }
   ninEditAntes = { id, fila: {...n}, form: leerFormularioNinera() };
-  protegerModal('ninera:'+id, { conAlAbrir: true }); // borrador y aviso antes de cerrar con cambios (21/10/2026)
+  protegerModal('ninera:'+id, { conAlAbrir: true, propios: PROPIOS_FICHA_NINERA }); // borrador y aviso antes de cerrar con cambios (21/10/2026)
 }
+// Lo de la ficha que no es un campo común, para el borrador (27/12/2026): foto, temporada y categorías extra.
+const PROPIOS_FICHA_NINERA = {
+  leer(){
+    const extra = key => document.querySelector(`#ed-extra-fields [data-campo="${key}"]`);
+    return {
+      foto: ninFotoUrlPendiente,
+      temporada: hayEditorTemporada('ed-temp') ? leerEditorTemporada('ed-temp') : null,
+      ...Object.fromEntries(FICHA_CAMPOS.map(f=>['extra:'+f.key, extra(f.key)?.value ?? null])), // null: no está agregada
+    };
+  },
+  poner(valores){
+    Object.entries(valores).forEach(([id, valor])=>{
+      if(id==='foto') ponerFotoNinera(valor);
+      else if(id==='temporada') ponerEditorTemporada('ed-temp', valor);
+      else {
+        const key = id.slice('extra:'.length);
+        if(valor!==null) agregarCampoExtraNinera(key);
+        const campo = document.querySelector(`#ed-extra-fields [data-campo="${key}"]`);
+        if(valor===null) campo?.closest('.field').remove();
+        else if(campo) campo.value = valor;
+      }
+    });
+  },
+  nombrar(id, valor){
+    if(id==='foto') return ['Foto', valor ? 'otra foto' : 'sin foto'];
+    if(id==='temporada') return ['Temporada de verano', textoQuincenas([...new Set(Object.values(valor||{}).flat())].sort((a,b)=>a-b))];
+    return [FICHA_CAMPOS.find(f=>'extra:'+f.key===id)?.label || 'un dato', valor];
+  },
+};
 // Cómo estaban la ficha y el formulario al abrir "Editar": al guardar se manda solo lo que cambió la admin.
 let ninEditAntes = null;
 function leerFormularioNinera(){
@@ -1183,9 +1212,14 @@ function ocultarEdadViejaSiHayFecha(inputFecha){
   const filaEdad = document.querySelector('#ed-extra-fields [data-campo="edad"]');
   if(filaEdad) filaEdad.closest('.field').remove();
 }
+function ponerFotoNinera(url){
+  ninFotoUrlPendiente = url || null;
+  const vista = document.getElementById('ed-foto-preview');
+  vista.innerHTML = url ? `<img src="${urlSegura(url)}" style="width:100%;height:100%;object-fit:cover;">` : 'sin foto';
+  avisarCambioFormulario(vista);
+}
 function quitarFotoNinera(){
-  ninFotoUrlPendiente = null;
-  document.getElementById('ed-foto-preview').innerHTML = 'sin foto';
+  ponerFotoNinera(null);
   const input = document.getElementById('ed-foto-input');
   if(input) input.value = '';
 }
@@ -1251,10 +1285,15 @@ function agregarCampoExtraNinera(key){
   row.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <label style="margin:0;">${campo.label}</label>
-      <button type="button" title="Quitar esta categoría" aria-label="Quitar esta categoría" onclick="this.closest('.field').remove()" style="width:20px;height:20px;border-radius:50%;border:none;background:var(--bad);color:#fff;font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;">−</button>
+      <button type="button" title="Quitar esta categoría" aria-label="Quitar esta categoría" onclick="quitarCampoExtraNinera(this)" style="width:20px;height:20px;border-radius:50%;border:none;background:var(--bad);color:#fff;font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;">−</button>
     </div>
     <textarea data-campo="${key}" rows="2">${escaparHtml(ninEditCandidataCache[key])}</textarea>`;
   cont.appendChild(row);
+  avisarCambioFormulario(cont);
+}
+function quitarCampoExtraNinera(btn){
+  btn.closest('.field').remove();
+  avisarCambioFormulario(document.getElementById('ed-extra-fields'));
 }
 async function subirFotoNinera(input){
   const original = input.files[0];
@@ -1264,10 +1303,11 @@ async function subirFotoNinera(input){
   const file = await achicarFoto(original);
   const path = `ninera-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g,'_')}`;
   const { error } = await sb.storage.from('ninieras-fotos').upload(path, file, { upsert:true, contentType: file.type || undefined });
+  // La ficha se cerró, o ya es la de otra, mientras subía: la foto no es de la que está en pantalla.
+  if(!input.isConnected) return;
   if(error){ status.textContent = 'Error al subir: '+error.message; return; }
   const { data:pub } = sb.storage.from('ninieras-fotos').getPublicUrl(path);
-  ninFotoUrlPendiente = pub.publicUrl;
-  document.getElementById('ed-foto-preview').innerHTML = `<img src="${urlSegura(ninFotoUrlPendiente)}" style="width:100%;height:100%;object-fit:cover;">`;
+  ponerFotoNinera(pub.publicUrl);
   status.textContent = 'Foto lista.';
 }
 let ninFotoUrlPendiente = null;
@@ -2178,6 +2218,14 @@ function refrescarResumenEditor(editor){
   const prefix = editor.dataset.prefix;
   const btn = document.querySelector(`[data-temp-guardar="${prefix}"]`);
   if(btn){ btn.style.display = ''; btn.dataset.tocado = '1'; }
+  avisarCambioFormulario(editor);
+}
+function ponerEditorTemporada(prefix, temporada){
+  document.querySelectorAll(`.temp-editor[data-prefix="${prefix}"]`).forEach(editor=>{
+    const qs = new Set(quincenasDeGrupo(temporada, editor.dataset.grupo));
+    editor.querySelectorAll('.tq').forEach(b=>{ const on = qs.has(Number(b.dataset.q)); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    refrescarResumenEditor(editor);
+  });
 }
 function toggleQuincena(btn){
   btn.classList.toggle('on');
