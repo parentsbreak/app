@@ -130,7 +130,7 @@ test('si la base falla al recargar después de guardar: aviso claro, sin reinten
   });
   await editarCarla(page, '#ed-nombre', 'Carla Ejemplo Editada');
   await ecoDelGuardado(page, e);
-  await expect(page.locator('#ninierasgrid .warnbox')).toContainText('Error de conexión con la base');
+  await expect(page.locator('#ninierasgrid .warnbox')).toContainText('No se pudo completar');
   await page.waitForTimeout(3000);
   expect(lecturasFallidas).toBe(1);
   // La base vuelve y otra admin cambia algo: la lista se recarga sola, sin quedar trabada.

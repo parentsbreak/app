@@ -81,7 +81,7 @@ test.describe('Familia nueva desde el registro de un sitting', () => {
     await page.fill('#sitfam-telefono', '099000123');
     e.fallar = ({ tabla }) => (tabla === 'familias' ? { message: 'falla simulada' } : undefined);
     await page.locator('#sit-familia-nueva button', { hasText: 'Crear familia' }).click();
-    await expect(page.locator('#sitfam-warn')).toContainText('falla simulada');
+    await expect(page.locator('#sitfam-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#sitfam-telefono')).toHaveValue('099000123');
     await expect(page.locator('#sit-notas')).toHaveValue('Primera vez, llevar juegos');
     await expect(page.locator('#sit-familia-create')).not.toContainText('Familia creada');

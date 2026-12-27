@@ -181,12 +181,12 @@ test.describe('si la base falla al leer Finanzas', () => {
     await page.route(/\/rest\/v1\/sittings_traslados\?/, r => fallar && r.request().method() === 'GET'
       ? r.fulfill({ status: 500, json: { code: 'XX000', message: 'falla simulada' } }) : r.fallback());
     await page.evaluate(() => setModulo('finanzas'));
-    await expect(page.locator('#fin-margen-tabla')).toContainText('falla simulada');
+    await expect(page.locator('#fin-margen-tabla')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#fin-margen-tabla button', { hasText: 'Reintentar' })).toBeVisible();
-    await expect(page.locator('#fin-summary')).toContainText('falla simulada'); // arriba, donde iban las tarjetas
-    await expect(page.locator('#fin-movs')).toContainText('falla simulada');
+    await expect(page.locator('#fin-summary')).toContainText('probá de nuevo y avisale a Diego si sigue pasando'); // arriba, donde iban las tarjetas
+    await expect(page.locator('#fin-movs')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     // Por pagar no dice "No hay pagos pendientes" cuando en realidad no pudo leerlos.
-    await expect(porPagar(page)).toContainText('falla simulada');
+    await expect(porPagar(page)).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(porPagar(page)).not.toContainText('No hay pagos pendientes');
     await expect(page.locator('#fin-facturado')).toHaveCount(0);
     await expect(page.locator('#app .spinner')).toHaveCount(0);
@@ -195,7 +195,7 @@ test.describe('si la base falla al leer Finanzas', () => {
     await page.locator('#fin-margen-tabla button', { hasText: 'Reintentar' }).click();
     await esperarQuieta(page);
     await expect(page.locator('#fin-facturado')).toBeVisible();
-    await expect(page.locator('#fin-margen-tabla')).not.toContainText('falla simulada');
+    await expect(page.locator('#fin-margen-tabla')).not.toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(porPagar(page)).toContainText('Ana Ficticia');
     verificarLimpio(e, { ignorar: IGNORAR_RED });
   });
@@ -208,7 +208,7 @@ test.describe('si la base falla al leer Finanzas', () => {
     await expect(page.locator('#fin-summary button', { hasText: 'Reintentar' })).toBeVisible();
     await expect(page.locator('#modcontent')).not.toContainText('Failed to fetch');
     expect(await page.evaluate(() => [textoErrorBase({ message: 'TypeError: The network connection was lost.' }), textoErrorBase({ message: 'falla simulada' })]))
-      .toEqual(['No pudimos conectarnos. Revisá tu conexión y volvé a intentar.', 'Error de conexión con la base: falla simulada']);
+      .toEqual(['No pudimos conectarnos. Revisá tu conexión y volvé a intentar.', 'No se pudo completar: probá de nuevo y avisale a Diego si sigue pasando.']);
     verificarLimpio(e, { ignorar: [...IGNORAR_RED, /Failed to fetch|ERR_FAILED/] });
   });
 });

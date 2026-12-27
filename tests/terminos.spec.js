@@ -149,7 +149,7 @@ test.describe('ficha de la familia: casilla "Aceptó términos y condiciones"', 
     e.fallar = ({ tabla, metodo }) => (tabla === 'familias' && metodo === 'PATCH' ? { message: 'falla simulada' } : undefined);
     await page.check('#fam-terminos-chk');
     await page.locator('#fam-terminos-guardar').click();
-    await expect(toasts(page).filter({ hasText: 'No se pudo guardar: falla simulada' })).toBeVisible();
+    await expect(toasts(page).filter({ hasText: 'No se pudo guardar: probá de nuevo y avisale a Diego si sigue pasando' })).toBeVisible();
     await expect(toasts(page).filter({ hasText: 'aceptó los términos' })).toHaveCount(0);
     expect(await page.evaluate(id => familiasItems.find(f => f.id === id).terminos_aceptados_el, ID.fUno)).toBeNull();
     await expect(page.locator('#fam-terminos-guardar')).toBeVisible(); // se puede reintentar

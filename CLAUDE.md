@@ -279,6 +279,9 @@ reporte.
   un paso secundario falla, el aviso dice qué faltó). Todo botón que escribe en la base va
   con `conGuardado(this, ()=>guardarX())` (comun.js): deshabilitado y con ruedita mientras
   guarda, sin doble insert por doble toque. Lo controla `tests/estatico.spec.js`.
+- Errores en palabras simples (Diego, 27/12/2026): nunca se muestra un mensaje de la base, del navegador ni en inglés. En el panel,
+  `'No se pudo guardar: '+motivoError(error)` (comun.js) o `errBox(error)`; un error con texto propio, `throw errorClaro('...')`. En la
+  app de niñeras, los textos propios de cada pantalla. Un código nuevo de la base suma su frase en `MOTIVOS_ERROR`.
 - Lo que dos admins pueden cambiar a la vez (21/10/2026): el estado de un pedido y las marcas de
   cobrado / pagado se escriben con la condición del valor que tenían al abrir (`.eq(campo, antes)`
   y `.select('id')`); si no se actualizó ninguna fila, se avisa que lo cambió alguien más y no se

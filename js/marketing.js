@@ -32,7 +32,7 @@ async function addFechaMarketing(){
   const item = { fecha, titulo, sugerencia: document.getElementById('mk-sugerencia').value || null,
     publicado: document.getElementById('mk-publicado').value === 'true', notas: document.getElementById('mk-notas').value || null };
   const { error } = await sb.from('fechas_marketing').insert(item);
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   toast('Fecha agregada.');
   cargarMarketing();
@@ -96,20 +96,20 @@ async function guardarEdicionFechaMarketing(id){
   };
   if(!cambios.fecha || !cambios.titulo){ toast('Faltan fecha o título.','bad'); return; }
   const { error } = await sb.from('fechas_marketing').update(cambios).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   cerrarModal();
   toast('Cambios guardados.');
   cargarMarketing();
 }
 async function togglePublicadoMarketing(id, val){
   const { error } = await sb.from('fechas_marketing').update({publicado: val}).eq('id', id);
-  if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); cargarMarketing(); return; } // la casilla vuelve a lo guardado
+  if(error){ toast('No se pudo actualizar: '+motivoError(error), 'bad'); cargarMarketing(); return; } // la casilla vuelve a lo guardado
   cargarMarketing();
 }
 async function eliminarFechaMarketing(id){
   if(!(await confirmarAccion('¿Eliminar esta fecha? No se puede deshacer.'))) return;
   const { error } = await sb.from('fechas_marketing').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   toast('Fecha eliminada.');
   cargarMarketing();
 }
