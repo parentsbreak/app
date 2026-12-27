@@ -4,7 +4,7 @@ description: Hacer o cambiar una pantalla del panel o de la app de niñeras. Usa
 ---
 # Una pantalla
 
-Antes: mirá la maqueta en `docs/maquetas/` y una pantalla parecida que ya exista. Reusá sus clases y las funciones de `js/comun.js`. Si falta una decisión de diseño, preguntala.
+Antes: mirá la maqueta en `docs/maquetas/` (las dos apps, aprobadas por Diego el 27/12/2026: `docs/maquetas/apps/`, que reemplaza a `app-ninera.html`) y una pantalla parecida que ya exista. Reusá sus clases y las funciones de `js/comun.js`. Si falta una decisión de diseño, preguntala.
 
 1. Escribí sus estados: cargando, vacía, con datos, con error, sin conexión, base sin migrar. Cada uno dice qué pasa y qué se puede hacer.
 2. Primero a 375 px. Después 390, 768 y 1280. Nada obliga a deslizar al costado y lo que se toca mide 44 px o más (las casillas, 24).

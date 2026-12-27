@@ -47,7 +47,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Llegaron los padres" aparezca
   solo al volver a la app.
 - Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
-  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).
+  antes de tocar `ninera/`; la maqueta que vale, desde el 27/12, es `docs/maquetas/apps/`, que reemplaza a `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).
 - Perfil por dentro (27/12/2026, rediseño PR 4), para probar en el iPhone real: el botón "Elegir foto" (cámara y galería) en el Perfil,
   carsitting, RCP y cierre. La lista de bancos (`BANCOS_NINERA`, perfil.js) la confirma Diego. La ficha del panel tiene su propia lista,
   más corta (`BANCOS_CUENTA`, core.js): los demás salen ahí como "Otro".

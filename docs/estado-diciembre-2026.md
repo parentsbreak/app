@@ -5,7 +5,7 @@ Este documento es para cualquier sesión nueva (Claude Code, Codex o un chat) qu
 - `CLAUDE.md` tiene las reglas fijas, la arquitectura, las convenciones y dónde está el resto (reglas por tema en `.claude/rules/`, pendientes en `docs/pendientes.md`). Es la fuente de verdad del sistema y se lee entero antes de tocar nada.
 - `docs/fase1/` tiene todo lo de la app de niñeras: reglas del negocio (`reglas-del-negocio.md`, obligatorio), alcance (`plan-fase1.md`), textos (`textos.md`, `textos-provisorios.md`), decisiones de diseño (`decisiones.md`) y el plan por etapas (`plan-implementacion.md`).
 - Este archivo cuenta **en qué estamos**, qué se decidió fuera del código desde el 08/11/2026 y **qué sigue**, con el plan detallado del rediseño de la app de niñeras.
-- La maqueta aprobada del rediseño está en `docs/maquetas/app-ninera.html`.
+- La maqueta que vale desde el 27/12/2026 está en `docs/maquetas/apps/`; la anterior, `docs/maquetas/app-ninera.html`, queda de referencia de estos cuatro PRs.
 
 Si algo de este documento choca con el `CLAUDE.md`, manda el `CLAUDE.md` y se avisa a Diego.
 
@@ -132,7 +132,7 @@ Revisión visual del orquestador (19 pantallas a 390 px con el simulador) más l
 Que se sienta una app nativa de celular, prolija y clara, con la identidad de Parents' Break, antes de mostrársela a Paulina y antes de que la usen niñeras reales. Sin cambiar lo que hace: los flujos, las reglas y la base quedan como están (salvo lo que se pide explícitamente abajo).
 
 ### Maqueta aprobada
-`docs/maquetas/app-ninera.html` (Diego la aprobó el 23/11/2026). Tres pantallas: inicio con la tarjeta de hoy, repaso de la guía y perfil. Abrila en el navegador a 390 px antes de empezar. Si algo de la maqueta no se puede hacer o choca con un test, se avisa antes de cambiarlo.
+(Reemplazada el 27/12/2026 por `docs/maquetas/apps/`.) `docs/maquetas/app-ninera.html` (Diego la aprobó el 23/11/2026). Tres pantallas: inicio con la tarjeta de hoy, repaso de la guía y perfil. Abrila en el navegador a 390 px antes de empezar. Si algo de la maqueta no se puede hacer o choca con un test, se avisa antes de cambiarlo.
 
 ### Identidad visual (no reinventar)
 - Coral `#DF8386` y periwinkle `#757CBB` como acentos (bordes, ícono activo, botón principal), no como fondos grandes. Fondo `#F6F5FB` y blanco. **Siempre modo claro** (`color-scheme: only light`).
