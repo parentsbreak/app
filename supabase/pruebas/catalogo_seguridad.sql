@@ -90,7 +90,7 @@ declare
     -- Etapa 10 (20261108_carsitting_app): el carsitting desde la app.
     'ninera_mi_carsitting()',                    -- niñera: solo lo suyo; null si no es niñera
     'ninera_guardar_carsitting(p_datos jsonb, p_fotos jsonb)', -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo su fila y sus fotos
-    -- Cuentas de las familias (20261229_cuentas_familias). Los dos triggers de familia_cuentas NO van.
+    -- Cuentas de las familias (20261229_cuentas_familias). Las funciones de los triggers de familia_cuentas NO van.
     'crear_invitacion_familia(p_cuenta_id uuid)', -- admin: raise 'no_autorizada' si no es_usuaria_autorizada()
     'familia_activar_app()',                     -- familia: solo su fila (familia_cuenta_actual()); null si no es de una familia
     'familia_actual()',                          -- solo lee: la familia de la sesión, o null

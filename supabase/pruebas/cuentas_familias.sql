@@ -54,7 +54,7 @@ select pg_temp.verificar('mail de una familia: con otro dominio que el de una ni
 select pg_temp.verificar('sin sesión no se puede ejecutar nada',
   (select count(*) = 6 and bool_and(not has_function_privilege('anon', oid, 'execute')) from pg_proc
     where pronamespace = 'public'::regnamespace and proname in ('familia_actual', 'familia_cuenta_actual', 'familia_activar_app',
-      'crear_invitacion_familia', 'familia_cuentas_anular_links', 'familia_cuentas_borrar_cuenta')));
+      'crear_invitacion_familia', 'familia_cuentas_cortar_acceso', 'familia_cuentas_borrar_cuenta')));
 
 -- Los links: los pide una admin
 set local role authenticated;
@@ -143,14 +143,35 @@ select pg_temp.sesion('e1000000-0000-4000-8000-000000000001');
 select pg_temp.verificar('la madre sigue, y volver a entrar no pisa la primera fecha',
   public.familia_actual() is not null and public.familia_activar_app() = '2026-12-01'::timestamptz);
 
+-- El celular estaba mal y esa persona ya había entrado: corregirlo le corta el acceso y borra su cuenta. Con las cruzadas
+-- por error solo desvincula.
+select pg_temp.sesion('e1000000-0000-4000-8000-0000000000a1');
+update familia_cuentas set celular = '59899100021' where id = 'e4000000-0000-4000-8000-000000000001';
+update familia_cuentas set celular = '59899100026' where id = 'e4000000-0000-4000-8000-000000000006';
+create temp table corregido as select * from public.crear_invitacion_familia('e4000000-0000-4000-8000-000000000001');
+select pg_temp.verificar('el link nuevo es de alta, no de cambio de contraseña', (select not es_reset from corregido));
+select pg_temp.sesion('e1000000-0000-4000-8000-000000000001');
+select pg_temp.verificar('corregido el celular, la sesión vieja ya no es de la familia', public.familia_actual() is null);
+reset role;
+select pg_temp.verificar('se fue la cuenta del número equivocado y la ficha queda lista para otra; la niñera conserva la suya',
+  not exists (select 1 from auth.users where id = 'e1000000-0000-4000-8000-000000000001')
+  and exists (select 1 from auth.users where id = 'e1000000-0000-4000-8000-000000000006')
+  and (select count(*) = 2 and bool_and(user_id is null and app_activada_en is null) from familia_cuentas where celular in ('59899100021', '59899100026')));
+-- Si la cuenta se borra desde el panel de Supabase, la ficha queda sin cuenta y nada se rompe.
+insert into auth.users (id, email) values ('e1000000-0000-4000-8000-000000000001', '01@ejemplo.invalid');
+update familia_cuentas set user_id = 'e1000000-0000-4000-8000-000000000001' where id = 'e4000000-0000-4000-8000-000000000001';
+delete from auth.users where id = 'e1000000-0000-4000-8000-000000000001';
+select pg_temp.verificar('borrada desde Auth, la ficha queda', (select user_id is null from familia_cuentas where id = 'e4000000-0000-4000-8000-000000000001'));
+set local role authenticated;
+
 -- Borrar, como lo hace el panel: un adulto y una familia entera
 select pg_temp.sesion('e1000000-0000-4000-8000-0000000000a1');
 select pg_temp.verificar('la admin borra un adulto y una familia',
   pg_temp.filas($$delete from familia_cuentas where id = 'e4000000-0000-4000-8000-000000000002'$$) = 1
   and pg_temp.filas($$delete from familias where id = 'e2000000-0000-4000-8000-000000000002'$$) = 1);
 reset role;
-select pg_temp.verificar('se van sus cuentas; quedan la otra madre, la niñera y la admin vinculadas por error',
-  (select array_agg(right(id::text, 2) order by id) = array['01', '04', '05', '06', '07', 'a1'] from auth.users where id::text like 'e1000000%'));
+select pg_temp.verificar('se van sus cuentas; quedan la niñera y la admin vinculadas por error',
+  (select array_agg(right(id::text, 2) order by id) = array['04', '05', '06', '07', 'a1'] from auth.users where id::text like 'e1000000%'));
 select pg_temp.verificar('y sus links', not exists (select 1 from familia_invitaciones where cuenta_id = 'e4000000-0000-4000-8000-000000000003'));
 
 rollback;

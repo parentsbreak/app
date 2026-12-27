@@ -5521,8 +5521,9 @@ revoke execute on function public.crear_invitacion_familia(uuid) from public, an
 grant execute on function public.crear_invitacion_familia(uuid) to authenticated;
 
 -- Si se corrige el celular o se da de baja, el link que ya salió deja de servir: pudo irle a otra persona, y detrás hay
--- datos de chicos.
-create or replace function public.familia_cuentas_anular_links()
+-- datos de chicos. Si con el celular equivocado ya se había creado la cuenta, se desvincula (y se borra, abajo): con el
+-- número corregido se manda un link nuevo.
+create or replace function public.familia_cuentas_cortar_acceso()
 returns trigger
 language plpgsql
 security definer
@@ -5531,16 +5532,19 @@ as $function$
 begin
   update public.familia_invitaciones i set reemplazada_en = now()
    where i.cuenta_id = new.id and i.usada_en is null and i.reemplazada_en is null;
+  if old.celular <> new.celular then
+    update public.familia_cuentas c set user_id = null, app_activada_en = null where c.id = new.id and c.user_id is not null;
+  end if;
   return null;
 end
 $function$;
-revoke execute on function public.familia_cuentas_anular_links() from public, anon, authenticated;
-create trigger familia_cuentas_anular_links after update on public.familia_cuentas
+revoke execute on function public.familia_cuentas_cortar_acceso() from public, anon, authenticated;
+create trigger familia_cuentas_cortar_acceso after update on public.familia_cuentas
   for each row when (old.celular <> new.celular or (old.activa and not new.activa))
-  execute function public.familia_cuentas_anular_links();
+  execute function public.familia_cuentas_cortar_acceso();
 
--- Al borrar un adulto (o su familia) se va también su cuenta de Auth, con sus sesiones y avisos. Nunca la de una admin o
--- una niñera que estuviera vinculada por error.
+-- Al borrar un adulto (o su familia), o al desvincularlo, se va también su cuenta de Auth, con sus sesiones y avisos. Nunca
+-- la de una admin o una niñera que estuviera vinculada por error.
 create or replace function public.familia_cuentas_borrar_cuenta()
 returns trigger
 language plpgsql
@@ -5558,6 +5562,8 @@ $function$;
 revoke execute on function public.familia_cuentas_borrar_cuenta() from public, anon, authenticated;
 create trigger familia_cuentas_borrar_cuenta after delete on public.familia_cuentas
   for each row when (old.user_id is not null) execute function public.familia_cuentas_borrar_cuenta();
+create trigger familia_cuentas_desvincular after update on public.familia_cuentas
+  for each row when (old.user_id is not null and new.user_id is null) execute function public.familia_cuentas_borrar_cuenta();
 
 -- ---- Registro de errores de las apps (27/12/2026, 20261227_registro_errores) ----
 create table public.errores_app (

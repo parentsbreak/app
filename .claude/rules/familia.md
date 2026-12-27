@@ -14,6 +14,7 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   null si la cuenta también es de una niñera o de una admin, aunque estén de baja.
 - Nada de políticas para la madre sobre las tablas: no lee ninguna directo. `beta/permisos.spec.js` lo controla tabla por tabla.
 - El mail sintético es `<celular>@familias.parentsbreak.invalid`: la misma persona puede ser niñera y madre, con dos cuentas.
-- Corregir el celular o dar de baja anula el link que ya salió. Borrar el adulto o la familia borra la cuenta de Auth.
+- Corregir el celular o dar de baja anula el link que ya salió. Corregir el celular, además, borra la cuenta que ya existiera (pudo crearla otra
+  persona): se manda un link nuevo y el panel lo tiene que avisar. Borrar el adulto o la familia también la borra.
 - Lo que la madre nunca ve: lo que cobra la niñera, márgenes, notas internas, teléfono, apellido, cuenta bancaria y salud de la niñera, lo que
   las niñeras escriben de su casa, quién dijo que no, y nada de otra familia.

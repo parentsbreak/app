@@ -13,6 +13,6 @@ drop function public.familia_activar_app();
 drop function public.familia_actual();
 drop function public.familia_cuenta_actual();
 drop function public.mail_sintetico_familia(text);
-drop function public.familia_cuentas_anular_links();
+drop function public.familia_cuentas_cortar_acceso();
 drop function public.familia_cuentas_borrar_cuenta();
 commit;

@@ -27,7 +27,8 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. La base de las cu
 - `familia-cuenta`: la función del servidor que abre el link y crea la cuenta, como `ninera-cuenta` después del PR 147 (marcar el link antes, soltarlo
   si falla, liberar el mail de una cuenta suelta).
 - Separar lo que comparten las dos apps, cuando esté el diseño nuevo de niñeras, y después la pantalla de entrar en `familia/`.
-- Panel: en la ficha de la familia, cargar adultos e invitar; y al eliminar una familia, avisar que sus cuentas se borran para siempre.
+- Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
+  (ahí hay que mandar un link nuevo).
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' cuando exista.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
