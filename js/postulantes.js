@@ -12,14 +12,21 @@ function refrescarRrhhSinPisarEntrevista(){
   if(rrhhTab==='entrevista') return;
   return renderModulo();
 }
-function afterRrhhRender(){
+async function afterRrhhRender(){
   document.querySelectorAll('[data-rrhhtab]').forEach(b=>b.addEventListener('click', ()=>{ rrhhTab=b.dataset.rrhhtab; renderModulo(); }));
   const body = document.getElementById('rrhh-body');
   // Devuelve la promesa del tab que quede activo, para que renderModulo() la propague y
   // agendarDesdeIntake pueda esperar a que el form de entrevista ya esté armado en el DOM
   // (con datos reales) antes de llenarlo, en vez de un setTimeout adivinado.
   if(rrhhTab==='intake') return renderIntake(body);
-  if(rrhhTab==='entrevista') return renderEntrevista(body);
+  if(rrhhTab==='entrevista'){
+    if(guardadoEntrevista){ // se volvió a la pestaña con el guardado sin terminar
+      body.innerHTML = '<div class="empty">Terminando de guardar la entrevista…</div>';
+      await esperarGuardadoEntrevista();
+      if(!body.isConnected || rrhhTab!=='entrevista') return;
+    }
+    return renderEntrevista(body);
+  }
   if(rrhhTab==='guardadas') return renderGuardadas(body);
 }
 function errBox(e){ return `<div class="warnbox">Error de conexión con la base: ${escaparHtml(e?.message||e)}</div>`; }
@@ -140,9 +147,11 @@ async function descartarIntake(id){
 }
 async function agendarDesdeIntake(i){
   const c = intakeItems[i];
+  const recien = await esperarGuardadoEntrevista();
+  if(recien?.candidataId===c.id) return recien.entrevistaId ? seguirEntrevista(recien.entrevistaId) : undefined; // era esta misma: sigue la fila guardada
   // Lo que se estaba escribiendo de otra entrevista queda en su borrador; esta arranca limpia
   // (antes quedaban los puntajes de la anterior, escondidos, y se guardaban con esta).
-  guardarBorradoresPendientes();
+  dejarEntrevistaEnPantalla();
   entrevistaState = { ...estadoEntrevistaVacio(), tipo: c.tipo || 'Niñera', fichaOrigen: c, candidataId: c.id };
   rrhhTab = 'entrevista';
   await renderModulo(); // espera a que el form de entrevista ya esté armado (preguntas + zonas cargadas)
@@ -215,6 +224,7 @@ async function renderEntrevista(body){
   marcarSinCambios('entrevista'); // formulario recién dibujado
   if(!entrevistaPreguntasCache) await cargarEntrevistaPreguntas();
   if(!zonaGruposCache) await cargarZonaGrupos(); // para los selectores de zona de la entrevista
+  estadoDelFormulario = null; // sacar el formulario anterior dispara eventos de sus campos
   body.innerHTML = `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
@@ -282,6 +292,7 @@ async function renderEntrevista(body){
     </div>
     <div id="warnArea"></div>
   `;
+  estadoDelFormulario = entrevistaState;
   renderFichaOrigen();
   renderCompetencias();
   renderCompetenciasFinales();
@@ -328,7 +339,20 @@ async function cargarEntrevistadores(){
    por candidata ('entrevista:<id>' o 'entrevista:nueva'). Al volver a abrir la entrevista, si
    hay un borrador, se pregunta antes de ponerlo: nunca se pisa nada sin preguntar. */
 function claveBorradorEntrevista(){ return 'entrevista:' + (entrevistaState.candidataId || 'nueva'); }
+// El estado con el que se dibujó el formulario en pantalla (26/12/2026). Al abrir otra candidata el estado
+// cambia antes que el formulario, y la copia en la base se arma hasta 5 segundos después: sin mirar
+// esto, lo escrito de una quedaba guardado con la clave de la otra.
+let estadoDelFormulario = null;
+const formularioEsDelEstado = () => estadoDelFormulario === entrevistaState;
+// Antes de abrir otra entrevista: lo escrito en la que está en pantalla queda en su borrador, también en la base.
+function dejarEntrevistaEnPantalla(){
+  guardarBorradoresPendientes();
+  if(!formulariosConCambios.has('entrevista')) return;
+  const datos = armarBorradorEntrevista();
+  if(datos) programarBorradorEnBase(claveBorradorEntrevista(), ()=>datos, true);
+}
 function armarBorradorEntrevista(){
+  if(!formularioEsDelEstado()) return null;
   // Se mira el formulario en pantalla, no la pestaña: al cambiar de pestaña rrhhTab ya es la
   // nueva cuando se fuerza el último borrador, y el formulario todavía está.
   const body = document.getElementById('rrhh-body');
@@ -338,23 +362,27 @@ function armarBorradorEntrevista(){
   body.querySelectorAll('[data-notes]').forEach(el=>{ notas[el.dataset.notes] = el.value; });
   return { nombre: document.getElementById('f-nombre').value.trim(), estado: entrevistaState, psico, notas, ...leerCamposFormulario(body) };
 }
+// Para una copia que se arma más tarde: si ya se abrió otra candidata, nada.
+const armarSiSigueAbierta = estado => () => estado===entrevistaState ? armarBorradorEntrevista() : null;
+let cambiosEntrevista = 0; // para saber si se siguió escribiendo mientras guardaba
 function escucharCambiosEntrevista(body){
   if(body.dataset.escuchaBorrador) return; // limpiarForm vuelve a dibujar en el mismo lugar
   body.dataset.escuchaBorrador = '1';
   const alCambiar = (e)=>{
-    if(rrhhTab!=='entrevista' || e.target.closest('#entrevista-borrador-aviso')) return;
+    if(rrhhTab!=='entrevista' || !formularioEsDelEstado() || e.target.closest('#entrevista-borrador-aviso')) return;
     const aviso = document.getElementById('entrevista-borrador-aviso');
     if(aviso && aviso.dataset.clave===claveBorradorEntrevista()) aviso.dataset.clave = apartarBorrador(aviso.dataset.clave) || aviso.dataset.clave;
     marcarConCambios('entrevista');
-    programarBorrador(claveBorradorEntrevista(), armarBorradorEntrevista);
-    programarBorradorEnBase(claveBorradorEntrevista(), armarBorradorEntrevista); // cada 5 s como mucho
+    cambiosEntrevista++;
+    programarBorrador(claveBorradorEntrevista(), armarSiSigueAbierta(entrevistaState));
+    programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(entrevistaState)); // cada 5 s como mucho
   };
   body.addEventListener('input', alCambiar);
   body.addEventListener('change', alCambiar);
   // Al salir de un campo con cambios, la copia en la base va enseguida.
   body.addEventListener('focusout', (e)=>{
-    if(rrhhTab!=='entrevista' || !formulariosConCambios.has('entrevista') || e.target.closest('#entrevista-borrador-aviso')) return;
-    if(e.target.matches('input, textarea, select')) programarBorradorEnBase(claveBorradorEntrevista(), armarBorradorEntrevista, true);
+    if(rrhhTab!=='entrevista' || !formularioEsDelEstado() || !formulariosConCambios.has('entrevista') || e.target.closest('#entrevista-borrador-aviso')) return;
+    if(e.target.matches('input, textarea, select')) programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(entrevistaState), true);
   });
   // Puntajes, "¿le explicaste los juegos?" y agregar / quitar referencias son toques, no texto.
   body.addEventListener('click', (e)=>{
@@ -417,8 +445,10 @@ function mostrarAvisoBorradorEntrevista(elegido){
   body.prepend(aviso);
 }
 async function seguirBorradorEntrevista(clave){
+  await esperarGuardadoEntrevista();
   const b = leerBorrador(clave);
   if(!b){ document.getElementById('entrevista-borrador-aviso')?.remove(); toast('Ese borrador ya no está.', 'bad'); return; }
+  dejarEntrevistaEnPantalla(); // lo escrito antes de tocar Seguir queda con su clave
   entrevistaState = { ...estadoEntrevistaVacio(), ...(b.estado||{}) };
   rrhhTab = 'entrevista';
   await renderEntrevista(document.getElementById('rrhh-body'));
@@ -515,72 +545,95 @@ function calcular(){
   document.getElementById('btnGuardar').disabled = !completo;
   return {total, completo, recomendacion:badgeTexto};
 }
-async function guardarCandidata(){
-  const nombre = document.getElementById('f-nombre').value.trim();
+/* Guardar toma todo lo de la pantalla al empezar (26/12/2026). Antes lo volvía a leer entre una consulta y
+   otra: si mientras tanto se abría otra candidata, se guardaban los datos de una en la fila de la otra. */
+function leerEntrevistaEnPantalla(estado){
+  const valor = id => document.getElementById(id)?.value || '';
+  const psico = {}, valoresFicha = {};
+  PSICO_IMGS.forEach(img=>{ psico[img.id] = document.querySelector(`[data-psico="${img.id}"]`)?.value || ''; });
+  camposFichaEntrevista(estado.fichaOrigen||{}).forEach(f=>{
+    const val = valor(`ent-nota-${f.key}`).trim();
+    if(val) valoresFicha[f.key] = val;
+  });
+  return {
+    contacto: { telefono: valor('f-telefono'), zona: leerZonasChecklist('f'), fecha_nacimiento: valor('f-fecha-nac') || null },
+    origen: valor('f-origen'),
+    // "Experiencia previa (resumen)" de arriba manda; si quedó vacía, la del bloque del form.
+    experiencia: valor('f-exp-previa') || valoresFicha.experiencia || null,
+    zonaSitting: leerZonasChecklist('ent-zonasitting') || null,
+    valoresFicha,
+    capacitacion: valor('f-capacitacion'),
+    entrevista: structuredClone({
+      fecha: valor('f-fecha') || null, entrevisto: valor('f-entrevisto'), rol: valor('f-rol'),
+      puntajes: estado.competencias, redflags: estado.redflags, referencias: estado.refs,
+      psico, explicacion_juegos: estado.explicacionJuegos, notas: valor('f-notas'),
+    }),
+  };
+}
+// Un guardado por vez, y abrir, seguir o vaciar una entrevista espera a que termine: así nunca hay dos
+// candidatas en juego. Devuelve lo guardado ({candidataId, entrevistaId si quedó a medias}) o null.
+let guardadoEntrevista = null;
+function guardarDeAUna(guardar){
+  if(guardadoEntrevista){ toast('Esperá, todavía se está guardando la entrevista.'); return guardadoEntrevista; }
+  guardadoEntrevista = guardar().finally(()=>{ guardadoEntrevista = null; });
+  return guardadoEntrevista;
+}
+async function esperarGuardadoEntrevista(){
+  try{ return guardadoEntrevista ? await guardadoEntrevista : null; }catch(e){ return null; }
+}
+function guardarCandidata(){ return guardarDeAUna(guardarEntrevistaCompleta); }
+function guardarEntrevistaEnCurso(){ return guardarDeAUna(guardarEntrevistaAMedias); }
+// Un aviso de un guardado: en el formulario si sigue en pantalla, y si no como toast.
+function avisarGuardadoEntrevista(nombre, html){
   const warnArea = document.getElementById('warnArea');
-  warnArea.innerHTML='';
-  if(!nombre){ warnArea.innerHTML='<div class="warnbox">Falta el nombre.</div>'; return; }
+  if(warnArea){ warnArea.innerHTML = html; return; }
+  const texto = document.createElement('div');
+  texto.innerHTML = html;
+  toast(`No se guardó la entrevista de ${nombre}. ${texto.textContent.trim()}`, 'bad');
+}
+async function guardarEntrevistaCompleta(){
+  const estado = entrevistaState;
+  const nombre = document.getElementById('f-nombre').value.trim();
+  const avisar = html => avisarGuardadoEntrevista(nombre, html);
+  document.getElementById('warnArea').innerHTML = '';
+  if(!nombre){ avisar('<div class="warnbox">Falta el nombre.</div>'); return; }
   const {total, completo, recomendacion} = calcular();
-  if(!completo){ warnArea.innerHTML='<div class="warnbox">Faltan puntajes en algún bloque.</div>'; return; }
-  if(!(await entrevistaSePuedeGuardar(warnArea))) return;
-  const psico = {};
-  PSICO_IMGS.forEach(img=>{ const el = document.querySelector(`[data-psico="${img.id}"]`); psico[img.id]= el?el.value:''; });
+  if(!completo){ avisar('<div class="warnbox">Faltan puntajes en algún bloque.</div>'); return; }
+  const datos = leerEntrevistaEnPantalla(estado);
+  if(!(await entrevistaSePuedeGuardar(estado, avisar))) return;
 
-  let candidataId = entrevistaState.candidataId;
+  let candidataId = estado.candidataId;
   // Ficha del formulario: la zona de sitting (checklist) y lo que se escribió en cada campo.
   // Si la candidata ya existía (formulario o carga a mano), lo editado va a notas_ficha y su
   // respuesta original queda intacta. Si la entrevista arrancó de cero, no hay respuesta
   // original: los valores van directo a sus campos.
-  const nuevaZonaSitting = leerZonasChecklist('ent-zonasitting');
-  const valoresFicha = {};
-  camposFichaEntrevista(entrevistaState.fichaOrigen||{}).forEach(f=>{
-    const val = document.getElementById(`ent-nota-${f.key}`)?.value.trim();
-    if(val) valoresFicha[f.key] = val;
-  });
-  const extraFicha = candidataId
-    ? { zona_sitting: nuevaZonaSitting || null, notas_ficha: valoresFicha }
-    : { ...valoresFicha, zona_sitting: nuevaZonaSitting || null };
   if(candidataId){
-    const { error } = await sb.from('candidatas').update({ estado:'entrevistada', telefono:document.getElementById('f-telefono').value, zona:leerZonasChecklist('f'), fecha_nacimiento: document.getElementById('f-fecha-nac').value || null, ...extraFicha }).eq('id', candidataId);
-    if(error){ warnArea.innerHTML = errBox(error); return; }
+    const { error } = await sb.from('candidatas').update({ estado:'entrevistada', ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
+    if(error){ avisar(errBox(error)); return; }
   } else {
     if(!(await confirmarNombreNuevo(nombre, [...intakeItems, ...candidatasItems], 'niñera'))) return;
     const { data, error } = await sb.from('candidatas').insert({
-      nombre, telefono:document.getElementById('f-telefono').value, zona:leerZonasChecklist('f'),
-      origen:document.getElementById('f-origen').value,
-      fecha_nacimiento: document.getElementById('f-fecha-nac').value || null,
-      tipo: entrevistaState.tipo || 'Niñera', estado:'entrevistada', ...extraFicha,
-      // "Experiencia previa (resumen)" de arriba manda; si quedó vacía, la del bloque del form.
-      experiencia: document.getElementById('f-exp-previa').value || valoresFicha.experiencia || null,
+      nombre, ...datos.contacto, origen: datos.origen, tipo: estado.tipo || 'Niñera', estado:'entrevistada',
+      ...datos.valoresFicha, zona_sitting: datos.zonaSitting, experiencia: datos.experiencia,
     }).select().single();
-    if(error){ warnArea.innerHTML = errBox(error); return; }
+    if(error){ avisar(errBox(error)); return; }
     candidataId = data.id;
   }
 
-  const filaEntrevista = {
-    candidata_id: candidataId,
-    fecha: document.getElementById('f-fecha').value || null,
-    entrevisto: document.getElementById('f-entrevisto').value,
-    rol: document.getElementById('f-rol').value,
-    puntajes: entrevistaState.competencias,
-    redflags: entrevistaState.redflags,
-    referencias: entrevistaState.refs,
-    psico,
-    explicacion_juegos: entrevistaState.explicacionJuegos,
-    notas: document.getElementById('f-notas').value,
-    total: Number(total.toFixed(2)),
-    recomendacion,
-  };
+  const filaEntrevista = { candidata_id: candidataId, ...datos.entrevista, total: Number(total.toFixed(2)), recomendacion };
   // Si venía de una entrevista guardada a medias, se completa esa misma fila (09/10/2026).
-  const { error: e2 } = entrevistaState.entrevistaId
-    ? await sb.from('entrevistas').update({ ...filaEntrevista, estado:'completa', borrador:{}, actualizado_at: new Date().toISOString() }).eq('id', entrevistaState.entrevistaId).eq('estado', 'en_curso').select('id').single()
+  const { error: e2 } = estado.entrevistaId
+    ? await sb.from('entrevistas').update({ ...filaEntrevista, estado:'completa', borrador:{}, actualizado_at: new Date().toISOString() }).eq('id', estado.entrevistaId).eq('estado', 'en_curso').select('id').single()
     : await sb.from('entrevistas').insert(filaEntrevista);
-  if(e2){ warnArea.innerHTML = e2.code==='PGRST116' ? AVISO_ENTREVISTA_YA_COMPLETA : errBox(e2); return; }
+  if(e2){ avisar(e2.code==='PGRST116' ? AVISO_ENTREVISTA_YA_COMPLETA : errBox(e2)); return; }
   toast('Candidata guardada — está en "Candidatas guardadas".');
   borrarBorrador(claveBorradorEntrevista());
   borrarBorrador('entrevista:nueva');
-  limpiarForm();
+  if(document.getElementById('f-nombre')) limpiarForm();
+  else dejarEntrevistaVacia(); // se cambió de pestaña mientras guardaba
+  return { candidataId };
 }
+function dejarEntrevistaVacia(){ entrevistaState = estadoEntrevistaVacio(); marcarSinCambios('entrevista'); }
 /* ---- Entrevista a medias (09/10/2026) ----
    "Guardar y seguir después" guarda lo que haya (sin pedir todos los puntajes) con estado
    'en_curso'. La candidata sigue "a entrevistar" hasta completarla. Se retoma desde
@@ -591,13 +644,13 @@ async function guardarCandidata(){
    recomendación. Antes de escribir se mira cómo está en la base: completa no se toca más, y
    si alguien guardó después de abrirla se pregunta. Devuelve true si se puede guardar. */
 const AVISO_ENTREVISTA_YA_COMPLETA = '<div class="warnbox">Esta entrevista ya la completó alguien más (o vos desde otro aparato): está en "Candidatas guardadas". No se guardó para no pisarla; lo escrito sigue en pantalla.</div>';
-async function entrevistaSePuedeGuardar(warnArea){
-  if(!entrevistaState.entrevistaId) return true;
-  const { data, error } = await sb.from('entrevistas').select('estado,actualizado_at').eq('id', entrevistaState.entrevistaId).maybeSingle();
-  if(error){ warnArea.innerHTML = errBox(error); return false; }
-  if(!data){ warnArea.innerHTML = '<div class="warnbox">Esta entrevista ya no está en la base (la borraron desde otro lado). No se guardó; lo escrito sigue en pantalla.</div>'; return false; }
-  if(data.estado==='completa'){ warnArea.innerHTML = AVISO_ENTREVISTA_YA_COMPLETA; return false; }
-  const antes = entrevistaState.actualizadoAt ? new Date(entrevistaState.actualizadoAt).getTime() : null;
+async function entrevistaSePuedeGuardar(estado, avisar){
+  if(!estado.entrevistaId) return true;
+  const { data, error } = await sb.from('entrevistas').select('estado,actualizado_at').eq('id', estado.entrevistaId).maybeSingle();
+  if(error){ avisar(errBox(error)); return false; }
+  if(!data){ avisar('<div class="warnbox">Esta entrevista ya no está en la base (la borraron desde otro lado). No se guardó; lo escrito sigue en pantalla.</div>'); return false; }
+  if(data.estado==='completa'){ avisar(AVISO_ENTREVISTA_YA_COMPLETA); return false; }
+  const antes = estado.actualizadoAt ? new Date(estado.actualizadoAt).getTime() : null;
   const ahora = data.actualizado_at ? new Date(data.actualizado_at).getTime() : null;
   if(antes && ahora && ahora !== antes){
     const hora = new Date(data.actualizado_at).toLocaleTimeString('es-UY', {hour:'2-digit', minute:'2-digit', timeZone:ZONA_NEGOCIO});
@@ -605,81 +658,73 @@ async function entrevistaSePuedeGuardar(warnArea){
   }
   return true;
 }
-async function guardarEntrevistaEnCurso(){
+async function guardarEntrevistaAMedias(){
+  const estado = entrevistaState, cambiosAlEmpezar = cambiosEntrevista;
   const nombre = document.getElementById('f-nombre').value.trim();
-  const warnArea = document.getElementById('warnArea');
-  warnArea.innerHTML = '';
-  if(!nombre){ warnArea.innerHTML = '<div class="warnbox">Falta el nombre.</div>'; return; }
-  if(!(await entrevistaSePuedeGuardar(warnArea))) return;
-  const psico = {};
-  PSICO_IMGS.forEach(img=>{ const el = document.querySelector(`[data-psico="${img.id}"]`); psico[img.id] = el ? el.value : ''; });
-  const nuevaZonaSitting = leerZonasChecklist('ent-zonasitting');
-  const valoresFicha = {};
-  camposFichaEntrevista(entrevistaState.fichaOrigen||{}).forEach(f=>{
-    const val = document.getElementById(`ent-nota-${f.key}`)?.value.trim();
-    if(val) valoresFicha[f.key] = val;
-  });
-  let candidataId = entrevistaState.candidataId;
+  const avisar = html => avisarGuardadoEntrevista(nombre, html);
+  document.getElementById('warnArea').innerHTML = '';
+  if(!nombre){ avisar('<div class="warnbox">Falta el nombre.</div>'); return; }
+  const datos = leerEntrevistaEnPantalla(estado);
+  if(!(await entrevistaSePuedeGuardar(estado, avisar))) return;
+  let candidataId = estado.candidataId;
   if(candidataId){
     // Sin tocar el estado: sigue "a entrevistar" hasta que la entrevista esté completa.
-    const { error } = await sb.from('candidatas').update({ telefono:document.getElementById('f-telefono').value, zona:leerZonasChecklist('f'),
-      fecha_nacimiento: document.getElementById('f-fecha-nac').value || null, zona_sitting: nuevaZonaSitting || null, notas_ficha: valoresFicha }).eq('id', candidataId);
-    if(error){ warnArea.innerHTML = errBox(error); return; }
+    const { error } = await sb.from('candidatas').update({ ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
+    if(error){ avisar(errBox(error)); return; }
   } else {
     if(!(await confirmarNombreNuevo(nombre, [...intakeItems, ...candidatasItems], 'niñera'))) return;
     const { data, error } = await sb.from('candidatas').insert({
-      nombre, telefono:document.getElementById('f-telefono').value, zona:leerZonasChecklist('f'),
-      origen:document.getElementById('f-origen').value, fecha_nacimiento: document.getElementById('f-fecha-nac').value || null,
-      tipo: entrevistaState.tipo || 'Niñera', estado:'intake', ...valoresFicha, zona_sitting: nuevaZonaSitting || null,
-      experiencia: document.getElementById('f-exp-previa').value || valoresFicha.experiencia || null,
+      nombre, ...datos.contacto, origen: datos.origen, tipo: estado.tipo || 'Niñera', estado:'intake',
+      ...datos.valoresFicha, zona_sitting: datos.zonaSitting, experiencia: datos.experiencia,
     }).select().single();
-    if(error){ warnArea.innerHTML = errBox(error); return; }
+    if(error){ avisar(errBox(error)); return; }
     candidataId = data.id;
-    entrevistaState.candidataId = data.id;
-    entrevistaState.fichaOrigen = data;
+    estado.candidataId = data.id;
+    estado.fichaOrigen = data;
+    // Lo escrito pasa a ser de esta candidata: si falla lo que sigue, se retoma sin crearla de nuevo.
+    guardarBorradoresPendientes();
+    const deCero = leerBorrador('entrevista:nueva');
+    if(deCero) guardarBorradorTal('entrevista:'+data.id, { ...deCero, estado: { ...deCero.estado, candidataId: data.id, fichaOrigen: data } });
+    borrarBorrador('entrevista:nueva');
   }
-  const fila = {
-    candidata_id: candidataId,
-    fecha: document.getElementById('f-fecha').value || null,
-    entrevisto: document.getElementById('f-entrevisto').value,
-    rol: document.getElementById('f-rol').value,
-    puntajes: entrevistaState.competencias,
-    redflags: entrevistaState.redflags,
-    referencias: entrevistaState.refs,
-    psico,
-    explicacion_juegos: entrevistaState.explicacionJuegos,
-    notas: document.getElementById('f-notas').value,
-    total: null, recomendacion: null,
-    estado: 'en_curso',
-    borrador: { capacitacion: document.getElementById('f-capacitacion')?.value || '' },
-    actualizado_at: new Date().toISOString(),
-  };
-  const res = entrevistaState.entrevistaId
-    ? await sb.from('entrevistas').update(fila).eq('id', entrevistaState.entrevistaId).eq('estado', 'en_curso').select('id,actualizado_at').single()
+  const fila = { candidata_id: candidataId, ...datos.entrevista, total: null, recomendacion: null, estado: 'en_curso',
+    borrador: { capacitacion: datos.capacitacion }, actualizado_at: new Date().toISOString() };
+  const res = estado.entrevistaId
+    ? await sb.from('entrevistas').update(fila).eq('id', estado.entrevistaId).eq('estado', 'en_curso').select('id,actualizado_at').single()
     : await sb.from('entrevistas').insert(fila).select('id,actualizado_at').single();
-  if(res.error && res.error.code==='PGRST116' && entrevistaState.entrevistaId){ warnArea.innerHTML = AVISO_ENTREVISTA_YA_COMPLETA; return; }
+  if(res.error && res.error.code==='PGRST116' && estado.entrevistaId){ avisar(AVISO_ENTREVISTA_YA_COMPLETA); return; }
   if(res.error){
     const faltaMigracion = res.error.code==='PGRST204' || /estado|borrador|actualizado_at/.test(res.error.message||'');
-    warnArea.innerHTML = faltaMigracion
+    avisar(faltaMigracion
       ? '<div class="warnbox">Para guardar a medias falta un cambio en la base (migración). Avisale a Diego. Lo escrito sigue en pantalla.</div>'
-      : errBox(res.error);
+      : errBox(res.error));
     return;
   }
-  entrevistaState.entrevistaId = res.data.id;
-  entrevistaState.actualizadoAt = res.data.actualizado_at || fila.actualizado_at;
-  // Ya está en la base: el borrador del dispositivo no hace falta (si era una entrevista de
-  // cero, ahora tiene candidata y su borrador pasa a ser el de esa candidata).
-  borrarBorrador(claveBorradorEntrevista());
-  borrarBorrador('entrevista:nueva');
-  marcarSinCambios('entrevista');
+  estado.entrevistaId = res.data.id;
+  estado.actualizadoAt = res.data.actualizado_at || fila.actualizado_at;
   toast('Entrevista guardada a medias. La seguís desde "Candidatas guardadas".');
+  // Ya está en la base: el borrador del dispositivo no hace falta (si era una entrevista de
+  // cero, ahora tiene candidata y su borrador pasa a ser el de esa candidata). Lo que se escribió
+  // mientras guardaba sí: queda en el borrador, con la fila donde seguir.
+  const enPantalla = !!document.getElementById('f-nombre'), clave = 'entrevista:'+candidataId;
+  if(cambiosEntrevista!==cambiosAlEmpezar) guardarBorradoresPendientes();
+  const sinGuardar = cambiosEntrevista===cambiosAlEmpezar ? null : enPantalla ? armarBorradorEntrevista() : leerBorrador(clave);
+  if(sinGuardar){
+    const datos = { ...sinGuardar, estado: { ...sinGuardar.estado, candidataId, fichaOrigen: estado.fichaOrigen, entrevistaId: estado.entrevistaId, actualizadoAt: estado.actualizadoAt } };
+    escribirBorrador(clave, datos);
+    programarBorradorEnBase(clave, ()=>datos, true);
+  } else borrarBorrador(clave);
+  if(!enPantalla) dejarEntrevistaVacia(); // se cambió de pestaña mientras guardaba
+  else if(!sinGuardar) marcarSinCambios('entrevista');
+  return { candidataId, entrevistaId: estado.entrevistaId };
 }
 async function seguirEntrevista(entrevistaId){
-  guardarBorradoresPendientes(); // lo que se estaba escribiendo queda en su borrador
+  await esperarGuardadoEntrevista();
   const { data: e, error } = await sb.from('entrevistas').select('*, candidatas(*)').eq('id', entrevistaId).single();
   if(error || !e){ toast('No se pudo abrir la entrevista: '+(error?.message||'no existe'), 'bad'); return; }
   if(document.getElementById('editmodal')) cerrarModal();
   const cd = e.candidatas || {};
+  dejarEntrevistaEnPantalla(); // lo que se estaba escribiendo queda en su borrador
   entrevistaState = { competencias: e.puntajes||{}, redflags: e.redflags||{}, refs: e.referencias||[], candidataId: e.candidata_id,
     fichaOrigen: cd, tipo: cd.tipo || 'Niñera', explicacionJuegos: e.explicacion_juegos || null, entrevistaId: e.id,
     actualizadoAt: e.actualizado_at || null };
@@ -710,6 +755,7 @@ function limpiarForm(){
 // lado de "Guardar candidata" y borraba todo sin confirmar.
 async function vaciarFormularioEntrevista(){
   if(!(await confirmarAccion('¿Vaciar la entrevista? Se borra todo lo que escribiste y no guardaste.', 'Vaciar'))) return;
+  await esperarGuardadoEntrevista();
   borrarBorrador(claveBorradorEntrevista());
   await limpiarForm();
 }
