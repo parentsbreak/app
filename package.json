@@ -5,7 +5,9 @@
   "scripts": {
     "test": "playwright test",
     "test:static": "playwright test tests/estatico.spec.js",
-    "test:report": "playwright show-report"
+    "test:report": "playwright show-report",
+    "beta": "node beta/levantar.mjs && node beta/servidor.js",
+    "test:beta": "node beta/levantar.mjs && playwright test -c beta/playwright.config.js"
   },
   "devDependencies": {
     "@playwright/test": "1.56.1"
