@@ -46,8 +46,12 @@ function pintar(html){
     alSalirDePantallaNinera = null;
     try{ salir(); }catch(e){ console.error('[pantalla] al salir', e); }
   }
+  // Si el cuadro del chat tenía el foco, al irse de la pantalla no siempre llega el focusout (chat.js).
+  document.body.classList.remove('escribiendo');
   const app = document.getElementById('app');
   if(app) app.innerHTML = html;
+  // Toda pantalla empieza desde arriba (26/12/2026): la Guía abría por la mitad si se venía de más abajo en otra pestaña.
+  window.scrollTo(0, 0);
 }
 
 // La misma pantalla de carga de index.html (el símbolo latiendo). Si ya está, solo cambia el texto.
@@ -82,21 +86,46 @@ function pintarMensajeNinera(texto, acciones = ''){
   </main>`);
 }
 
-/* ---- Navegación por hash: #inicio, #login, #invitacion, #instalar, #avisos, #perfil, #chat, #mis-avisos, #temporada, #guia, #carsitting, #pedido/<id>, #sitting/<id>/cierre, #sitting/<id>/ficha, #sitting/<id>/guia, #cambio/<id>, #no-puedo, #inactiva, #error ----
+/* ---- Navegación por hash: #inicio, #login, #invitacion, #instalar, #avisos, #perfil, #perfil/<parte>, #chat, #mis-avisos, #temporada, #guia, #carsitting, #pedido/<id>, #sitting/<id>/cierre, #sitting/<id>/ficha, #sitting/<id>/guia, #cambio/<id>, #no-puedo, #inactiva, #error ----
    La URL dice en qué pantalla está. Se cambia con replaceState, sin sumar pasos al historial:
    "Atrás" en el celular no tiene que volver a una pantalla vieja (el login después de entrar). */
 function marcarRuta(hash){
+  turnoPantallaNinera++;
   if(location.hash !== hash) history.replaceState(history.state, '', location.pathname + location.search + hash);
+  actualizarBarraNinera();
 }
 function rutaActual(){ return location.hash; }
+// Con la barra a la vista se puede tocar otra pestaña mientras una todavía carga (26/12/2026): la que terminaba después
+// le pisaba la pantalla a la última que tocó. Una pantalla que lee antes de pintar pide su turno al empezar y, después
+// de cada lectura, sigue solo si nadie abrió otra: `const vigente = tomarTurnoNinera(); ... if(!vigente()) return;`.
+let turnoPantallaNinera = 0;
+function tomarTurnoNinera(){
+  const turno = ++turnoPantallaNinera;
+  return () => turno === turnoPantallaNinera;
+}
+// Al terminar de guardar un formulario que pidió su turno (26/12/2026): con internet lenta se puede tocar "Volver" y
+// ponerse a escribir en el chat; la pantalla que venía después de guardar se la sacaba y borraba lo escrito. Si ya está
+// en otra pantalla, solo se avisa; si esa pantalla es la que muestra lo guardado, se vuelve a cargar.
+function terminarGuardadoNinera(vigente, texto, rutaQueLoMuestra, seguir){
+  if(vigente()) return seguir();
+  toast(texto);
+  if(rutaActual() === rutaQueLoMuestra) return irA(rutaQueLoMuestra);
+}
+// El error va en el formulario; si ya salió de ahí, también en un aviso (si no, creería que se guardó).
+function avisarFallaGuardadoNinera(vigente, aviso, texto){
+  if(aviso) aviso.textContent = texto;
+  if(!vigente()) toast(texto, 'bad');
+}
 function irA(hash){
   // #avisos es la pantalla para activar los avisos del celular; #mis-avisos, la lista (etapa 3).
-  const pantallas = { '#inicio': renderInicio, '#login': pantallaLogin, '#instalar': pantallaInstalar, '#avisos': pantallaAvisos, '#perfil': abrirMiPerfil,
+  const pantallas = { '#inicio': renderInicio, '#login': pantallaLogin, '#instalar': pantallaInstalar, '#avisos': pantallaAvisos, '#perfil': pantallaPerfilNinera,
     '#chat': pantallaChatNinera, '#mis-avisos': pantallaAvisosNinera, '#temporada': pantallaTemporadaNinera, '#guia': pantallaGuiaNinera, '#carsitting': pantallaCarsitting };
   // #pedido/<id>: el link de un push de pedido nuevo (pedido.js).
   if(typeof hash === 'string' && hash.startsWith('#pedido/')) return abrirPedidoNinera(hash.slice('#pedido/'.length));
   // #sitting/<id>/cierre: el cierre del sitting (dia.js, etapa 7), el link de los avisos de fin.
   if(typeof hash === 'string' && hash.startsWith('#sitting/')) return abrirRutaSittingNinera(hash);
+  // #perfil/<parte>: una parte del Perfil (perfil.js, rediseño 23/11/2026).
+  if(typeof hash === 'string' && hash.startsWith('#perfil/')) return pantallaEditarPerfilNinera(hash.slice('#perfil/'.length));
   // #cambio/<id>: el link del aviso de un cambio de horario (ficha.js, etapa 8).
   if(typeof hash === 'string' && hash.startsWith('#cambio/')) return abrirCambioNinera(hash.slice('#cambio/'.length));
   return pantallas[hash] ? pantallas[hash]() : undefined;
@@ -108,7 +137,7 @@ function esErrorDeRedAuth(error){
   return !error || !error.status || error.status >= 500 || error.name === 'AuthRetryableFetchError';
 }
 
-/* ---- Modal mínimo (copiar a mano, Mi cuenta) ----
+/* ---- Modal mínimo (copiar a mano, el detalle de un sitting) ----
    copiarAlPortapapeles (js/comun.js) lo usa cuando el navegador no deja copiar. Mismo aspecto que
    el del panel (confirmoverlay / confirmbox), sin borradores: acá no hay formularios largos. */
 function abrirModalNinera(html){
@@ -126,4 +155,59 @@ function abrirModalNinera(html){
 function cerrarModalNinera(){
   const overlay = document.getElementById('modal-ninera');
   if(overlay) overlay.remove();
+}
+
+/* ---- La barra de abajo (rediseño, 23/11/2026; maqueta docs/maquetas/app-ninera.html) ----
+   Una sola, fuera de #app: pintar() no la toca, así no parpadea ni pierde el número de Mensajes al cambiar de pantalla.
+   Se ve en las pantallas de cada pestaña (RUTAS_CON_BARRA) y solo después de las puertas del arranque (login,
+   instalar, avisos, el perfil de la primera vez). Se esconde en todo lo demás: los formularios con su "Guardar"
+   (cierre, ficha, temporada, carsitting, editar el perfil) y las rutas de una pantalla que va sola. La firma vive
+   en #guia y se esconde a mano (ocultarBarraNinera). */
+const RUTAS_CON_BARRA = { '#inicio': 'inicio', '#mis-avisos': 'inicio', '#chat': 'mensajes', '#guia': 'guia', '#perfil': 'perfil' };
+// Íconos de línea propios (los de la maqueta), sin relleno: toman el color del texto.
+const ICONOS_BARRA_NINERA = {
+  inicio: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
+  mensajes: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/>',
+  guia: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/>',
+  perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+};
+function iconoNinera(trazos, clase = 'icono'){
+  return `<svg class="${clase}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${trazos}</svg>`;
+}
+function crearBarraNinera(){
+  let nav = document.getElementById('barra-ninera');
+  if(nav) return nav;
+  const pestanas = [['inicio', 'Inicio', '#inicio'], ['mensajes', 'Mensajes', '#chat'], ['guia', 'Guía', '#guia'], ['perfil', 'Perfil', '#perfil']];
+  nav = document.createElement('nav');
+  nav.id = 'barra-ninera';
+  nav.className = 'barra-ninera';
+  nav.setAttribute('aria-label', 'Secciones');
+  nav.hidden = true;
+  // El número de Mensajes lo pone cargarContadoresNinera (chat.js).
+  nav.innerHTML = pestanas.map(([clave, texto, hash]) => `<button type="button" class="tab" data-tab="${clave}" onclick="irA(${argJs(hash)})">
+      ${iconoNinera(ICONOS_BARRA_NINERA[clave])}<span class="tab-texto">${texto}</span>${clave === 'mensajes' ? '<span class="tab-numero" hidden></span>' : ''}
+    </button>`).join('');
+  document.body.appendChild(nav);
+  return nav;
+}
+// La muestra o la esconde según la ruta, marca la pestaña y saca las que la base todavía no tiene (sin la migración del
+// chat no hay Mensajes; sin la de la guía, no hay Guía). Se llama en cada marcarRuta y cuando se sabe qué falta migrar.
+function actualizarBarraNinera(){
+  const tab = puertasPasadasNinera ? RUTAS_CON_BARRA[location.hash] : null;
+  if(!tab && !document.getElementById('barra-ninera')) return;
+  const nav = crearBarraNinera();
+  nav.hidden = !tab;
+  document.body.classList.toggle('con-barra', !!tab);
+  nav.querySelectorAll('.tab').forEach(b => {
+    if(b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  nav.querySelector('[data-tab="mensajes"]').hidden = chatNineraSinMigrar === true;
+  nav.querySelector('[data-tab="guia"]').hidden = guiaNineraSinMigrar === true;
+}
+// Para una pantalla que vive en la ruta de una pestaña pero va sola (la firma, en #guia).
+function ocultarBarraNinera(){
+  const nav = document.getElementById('barra-ninera');
+  if(nav) nav.hidden = true;
+  document.body.classList.remove('con-barra');
 }

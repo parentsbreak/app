@@ -1,7 +1,7 @@
 // App de niñeras (fase 1, etapa 10, 02/11/2026): el carsitting (decisiones.md 6.7). La tarjeta del inicio (sin completar,
 // para corregir con el comentario, en revisión, aprobada), la pantalla #carsitting (los campos y las 7 fotos, lo que falta
 // sin subir nada, las fotos a su carpeta con 8 hex, el cuerpo exacto de ninera_guardar_carsitting, "¡Listo! Gracias."),
-// corregir solo una foto, "Actualizar los datos del auto" en "Mi perfil" (sigue aprobada), errores (subir, la base, sin
+// corregir solo una foto, la fila Carsitting del Perfil (sigue aprobada), errores (subir, la base, sin
 // conexión, reintento sin volver a subir), doble toque, #carsitting desde un push, base sin migrar y 390 px. Contra el
 // simulador (tests/support/rpc-carsitting.js, la misma regla que la base). Bruno hace solo traslados; Ana, solo sittings.
 // Datos inventados.
@@ -44,6 +44,7 @@ async function elegirFotos(page, claves = FOTOS) {
   for (const k of claves) await page.setInputFiles(`#cs-foto-${k}`, { name: `${k}.png`, mimeType: 'image/png', buffer: PNG });
 }
 
+const filaCarsitting = page => page.locator('.fila-perfil', { has: page.locator('.fila-titulo', { hasText: /^Carsitting$/ }) });
 test.describe('la tarjeta del inicio', () => {
   test('sin completar: "Completa tus datos de carsitting" con "Completar", que abre la pantalla', async ({ page }) => {
     const e = await abrir(page);
@@ -146,10 +147,12 @@ test.describe('la pantalla', () => {
     verificarLimpio(e);
   });
 
-  test('aprobada: "Actualizar los datos del auto" en Mi perfil; al mandar sigue aprobada y el equipo lo revisa', async ({ page }) => {
+  // Desde el rediseño (23/11/2026) "Actualizar los datos del auto" es la fila Carsitting de Papeles, en el Perfil.
+  test('aprobada: la fila Carsitting del Perfil dice "Aprobado"; al mandar sigue aprobada y el equipo lo revisa', async ({ page }) => {
     const e = await abrir(page, { filas: [filaBruno({ revision: 'aprobado', aprobado_en: '2026-10-03T13:00:00Z', aprobado_por: 'Paula Prueba' })] });
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await page.locator('#perfil-carsitting').click();
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(filaCarsitting(page).locator('small')).toHaveText('Aprobado');
+    await filaCarsitting(page).click();
     await expect(page.locator('h1')).toHaveText('Datos del auto');
     await expect(page.locator('main > .helper').first()).toHaveText('Si cambiaste de auto o se te venció la licencia, actualízalos: el equipo los vuelve a revisar.');
     await page.fill('#cs-modelo_auto', 'Otro Auto Inventado');
@@ -161,11 +164,11 @@ test.describe('la pantalla', () => {
     verificarLimpio(e);
   });
 
-  test('Mi perfil de una niñera que solo hace sittings no tiene "Actualizar los datos del auto"', async ({ page }) => {
+  test('el Perfil de una niñera que solo hace sittings no tiene la fila Carsitting', async ({ page }) => {
     const e = await abrir(page, { ninera: ID.nAna });
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await expect(page.locator('#perfil-guardar')).toBeVisible();
-    await expect(page.locator('#perfil-carsitting')).toHaveCount(0);
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Mi trabajo', 'Papeles', 'Cuenta']);
+    await expect(filaCarsitting(page)).toHaveCount(0);
     verificarLimpio(e);
   });
 });

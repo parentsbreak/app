@@ -61,10 +61,10 @@ test.describe('próximos sittings en el inicio', () => {
 
     // El de 70 días (13/12) no sale.
     await expect(seccion(page)).not.toContainText('13/12');
-    // Una sola lectura, y el inicio de siempre sigue arriba con su pie.
+    // Una sola lectura, y el inicio de siempre sigue arriba con la barra de abajo (rediseño, 23/11/2026: Perfil
+    // reemplaza "Mi perfil" y "Mi cuenta").
     expect(llamadas(e)).toHaveLength(1);
-    await expect(page.getByRole('button', { name: 'Mi perfil' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mi cuenta' })).toBeVisible();
+    await expect(page.locator('#barra-ninera [data-tab="perfil"]')).toBeVisible();
     verificarLimpio(e);
   });
 
@@ -171,7 +171,7 @@ test.describe('próximos sittings en el inicio', () => {
     await expect(tarjetas(page)).toHaveCount(0);
     // El resto del inicio sigue.
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await expect(page.getByRole('button', { name: 'Mi perfil' })).toBeVisible();
+    await expect(page.locator('#barra-ninera [data-tab="perfil"]')).toBeVisible();
 
     // Sin conexión, también.
     e.fallar = p => p.tabla === 'rpc/ninera_mis_sittings' ? 'red' : undefined;
@@ -190,7 +190,7 @@ test.describe('próximos sittings en el inicio', () => {
   test('base sin la migración de la etapa 2: sin la sección y el inicio de siempre', async ({ page }) => {
     const e = await abrir(page, { baseSinMigrar: true });
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await expect(page.getByRole('button', { name: 'Mi cuenta' })).toBeVisible();
+    await expect(page.locator('#barra-ninera [data-tab="perfil"]')).toBeVisible();
     await expect(seccion(page)).toHaveCount(0);
     await expect(page.locator('#app')).not.toContainText('Próximos sittings');
     verificarLimpio(e, { ignorar: RUIDO });
@@ -202,7 +202,7 @@ test.describe('próximos sittings en el inicio', () => {
     await page.evaluate(() => renderInicio());
     await expect(seccion(page)).toHaveCount(0);
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await expect(page.getByRole('button', { name: 'Mi perfil' })).toBeVisible();
+    await expect(page.locator('#barra-ninera [data-tab="perfil"]')).toBeVisible();
     verificarLimpio(e, { ignorar: RUIDO });
   });
 

@@ -249,8 +249,9 @@ test.describe('"Ya se cubrió" y "Se canceló"', () => {
     await expect(page.locator('.aviso-pedido')).toHaveCount(1);
     await expect(page.locator('.aviso-pedido')).toContainText('Este pedido ya se cubrió');
     expect(rpcs(e, 'ninera_marcar_pedido_visto')).toHaveLength(1);
-    await page.getByRole('button', { name: 'Mi cuenta' }).click();
-    await modal(page).getByRole('button', { name: 'Cerrar sesión' }).click();
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await page.locator('.fila-perfil', { hasText: 'Cerrar sesión' }).click();
+    await expect(page.locator('#login-celular')).toBeVisible();
     await expect(page.locator('#inicio-pedidos')).toHaveCount(0);
     expect(await page.evaluate(() => avisosCierreNinera.size)).toBe(0);
     verificarLimpio(e, { ignorar: RUIDO });

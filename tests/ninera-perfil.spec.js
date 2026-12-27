@@ -1,5 +1,5 @@
-// App de niñeras (fase 1, etapa 2, 27/10/2026): "Completa esto una sola vez" y "Mi perfil"
-// (ninera/js/perfil.js). La niñera elige qué servicios hace, sus zonas, sus datos bancarios y,
+// App de niñeras (fase 1, etapa 2, 27/10/2026): "Completa esto una sola vez" y el Perfil
+// (ninera/js/perfil.js; antes "Mi perfil", desde el rediseño del 23/11/2026 una pantalla por parte). La niñera elige qué servicios hace, sus zonas, sus datos bancarios y,
 // si quiere, una foto que queda como "foto propuesta" (la aprueba una admin). Todo contra el
 // simulador (tests/support/app.js y rpc-ninera.js): Ana (la niñera por defecto) todavía no lo
 // completó; Carla ya lo completó y mandó una foto.
@@ -274,73 +274,167 @@ test.describe('primer ingreso: "Completa esto una sola vez"', () => {
   });
 });
 
-test.describe('"Mi perfil": editar desde el inicio', () => {
+// Desde el rediseño (23/11/2026), "Mi perfil" es la pestaña Perfil: cada fila abre una pantalla chica que guarda solo
+// lo suyo con ninera_guardar_perfil y manda lo demás como estaba.
+const filaPerfil = (page, titulo) => page.locator('.fila-perfil', { has: page.locator('.fila-titulo', { hasText: new RegExp(`^${titulo}$`) }) });
+async function abrirEdicion(page, fila, opciones = {}) {
+  const e = await abrir(page, { ninera: ID.nCarla, ...opciones });
+  await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+  if (opciones.antes) opciones.antes(e);
+  await page.locator('#barra-ninera [data-tab="perfil"]').click();
+  await expect(page.locator('h1')).toHaveText('Perfil');
+  await filaPerfil(page, fila).click();
+  await expect(page.locator('#perfil-guardar')).toBeVisible();
+  return e;
+}
+const carla = e => e.db.ninieras.find(n => n.id === ID.nCarla);
+
+test.describe('Perfil: editar cada parte', () => {
   // Dos cuentas: un renglón cada una, de ida (textarea) y de vuelta (RPC).
   const CUENTAS_CARLA = ['Banco Ficticio caja de ahorro 0001234567', 'Banco Inventado cuenta corriente 0007654321'];
-  test('Carla (perfil completo) entra directo al inicio y "Mi perfil" abre la edición precargada', async ({ page }) => {
-    const e = await abrir(page, { ninera: ID.nCarla });
-    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    expect(new URL(page.url()).hash).toBe('#inicio');
-    e.db.ninieras.find(n => n.id === ID.nCarla).cuenta_bancaria = CUENTAS_CARLA;
+  const conCuentas = e => { carla(e).cuenta_bancaria = CUENTAS_CARLA; };
 
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await expect(page.locator('h1')).toHaveText('Mi perfil');
-    expect(new URL(page.url()).hash).toBe('#perfil');
+  test('Servicios: precargado; guardar manda las zonas y la cuenta como estaban y vuelve al Perfil', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Servicios', { antes: conCuentas });
+    await expect(page.locator('h1')).toHaveText('Servicios');
     await expect(radio(page, 'Ambos')).toBeChecked();
-    await expect(zona(page, 'Pocitos')).toBeChecked();
-    await expect(zona(page, 'Carrasco')).toBeChecked();
-    await expect(zona(page, 'Punta del Este')).not.toBeChecked();
-    await expect(page.locator('#perfil-cuenta')).toHaveValue(CUENTAS_CARLA.join('\n'));
-    await expect(page.locator('#app')).toContainText('Foto enviada el 02/10, el equipo la va a revisar.');
     await expect(page.getByText(AVISO_AUTO)).toBeVisible();
-
-    // "Volver" vuelve al inicio sin guardar nada.
-    await page.getByRole('button', { name: 'Volver' }).click();
-    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([]);
-
-    // Editar: saca Carrasco y guarda; sin foto nueva, la propuesta de antes queda.
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await zona(page, 'Carrasco').uncheck();
+    await radio(page, 'Sittings').check();
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.locator('.toast')).toHaveText(LISTO);
-    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await expect(page.locator('h1')).toHaveText('Perfil');
     expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([
-      { p_tipo: 'Ambas', p_zonas: ['Pocitos'], p_cuenta: CUENTAS_CARLA, p_foto_ruta: null },
+      { p_tipo: 'Niñera', p_zonas: ['Pocitos', 'Carrasco'], p_cuenta: CUENTAS_CARLA, p_foto_ruta: null },
     ]);
-    const carla = e.db.ninieras.find(n => n.id === ID.nCarla);
-    expect([carla.zona, carla.foto_propuesta_ruta]).toEqual(['Pocitos', `fotos/${ID.nCarla}/propuesta.jpg`]);
+    await expect(filaPerfil(page, 'Servicios').locator('small')).toHaveText('Sittings');
+    // Sin foto nueva, la propuesta de antes queda.
+    expect(carla(e).foto_propuesta_ruta).toBe(`fotos/${ID.nCarla}/propuesta.jpg`);
     verificarLimpio(e);
   });
 
-  test('una zona escrita a mano en el panel (sin tildes ni mayúsculas) igual sale marcada', async ({ page }) => {
-    const e = await abrir(page, { ninera: ID.nCarla });
-    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    e.db.ninieras.find(n => n.id === ID.nCarla).zona = 'pocitos/PUNTA DEL ESTE';
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await expect(page.locator('h1')).toHaveText('Mi perfil');
+  test('Zonas: una escrita a mano en el panel (sin tildes ni mayúsculas) sale marcada; sacar Carrasco guarda solo Pocitos', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Zonas', { antes: e => { carla(e).zona = 'pocitos/CARRASCO'; } });
+    await expect(page.locator('h1')).toHaveText('Zonas');
     expect(await page.locator('.perfil-zona').evaluateAll(cs => cs.map(c => [c.value, c.checked])))
-      .toEqual([['Pocitos', true], ['Carrasco', false], ['Punta del Este', true]]);
+      .toEqual([['Pocitos', true], ['Carrasco', true], ['Punta del Este', false]]);
+    await zona(page, 'Carrasco').uncheck();
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([{ p_tipo: 'Ambas', p_zonas: ['Pocitos'], p_cuenta: [], p_foto_ruta: null }]);
+    await expect(filaPerfil(page, 'Zonas').locator('small')).toHaveText('Pocitos');
     verificarLimpio(e);
   });
 
-  test('si no puede abrir "Mi perfil": avisa y se queda en el inicio', async ({ page }) => {
+  test('Zonas: sin ninguna marcada no guarda', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Zonas');
+    await zona(page, 'Pocitos').uncheck();
+    await zona(page, 'Carrasco').uncheck();
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#perfil-error')).toHaveText(SIN_ZONA);
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('una zona del panel que no es un grupo ("Centro viejo"): guardar Servicios manda solo los grupos y no falla', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Servicios', { antes: e => { carla(e).zona = 'Pocitos/Centro viejo/pocitos'; } });
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('.toast')).toHaveText(LISTO);
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([{ p_tipo: 'Ambas', p_zonas: ['Pocitos'], p_cuenta: [], p_foto_ruta: null }]);
+    verificarLimpio(e);
+  });
+
+  test('sin ninguna zona que sirva, Servicios avisa que elija una en Zonas y no llama a la base', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Servicios', { antes: e => { carla(e).zona = 'Centro viejo'; } });
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#perfil-error')).toHaveText('Antes elige al menos una zona en Zonas.');
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('zonasParaGuardarNinera: solo los grupos, con su nombre, sin repetir y en orden', async ({ page }) => {
     const e = await abrir(page, { ninera: ID.nCarla });
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    e.fallar = p => (p.tabla === 'rpc/ninera_mi_perfil' ? 'red' : undefined);
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await expect(page.locator('.toast')).toHaveText('No pudimos abrir tu perfil. Revisa tu conexión a internet y vuelve a intentar.');
-    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await expect(page.getByRole('button', { name: 'Mi perfil' })).toBeEnabled();
+    const grupos = [{ nombre: 'Pocitos' }, { nombre: 'Carrasco' }, { nombre: 'Punta del Este' }];
+    const casos = await page.evaluate(g => [
+      zonasParaGuardarNinera('Carrasco/Pocitos', g),
+      zonasParaGuardarNinera(' punta del este / POCITOS /pocitos', g),
+      zonasParaGuardarNinera('Centro viejo', g),
+      zonasParaGuardarNinera('', g),
+      zonasParaGuardarNinera(null, g),
+    ], grupos);
+    expect(casos).toEqual([['Carrasco', 'Pocitos'], ['Punta del Este', 'Pocitos'], [], [], []]);
+    verificarLimpio(e);
+  });
+
+  test('Cobro: una cuenta por renglón, sin blancos de más; manda servicios y zonas como estaban', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Cobro', { antes: conCuentas });
+    await expect(page.locator('h1')).toHaveText('Cobro');
+    await expect(page.locator('#perfil-cuenta')).toHaveValue(CUENTAS_CARLA.join('\n'));
+    await page.fill('#perfil-cuenta', CUENTA_ESCRITA);
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([{ p_tipo: 'Ambas', p_zonas: ['Pocitos', 'Carrasco'], p_cuenta: [CUENTA_ANA], p_foto_ruta: null }]);
+    expect(carla(e).cuenta_bancaria).toEqual([CUENTA_ANA]);
+    verificarLimpio(e);
+  });
+
+  test('Cobro: más de 10 cuentas lo dice; si la base falla, lo escrito queda para reintentar', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Cobro');
+    const once = Array.from({ length: 11 }, (_, i) => `Banco Ficticio ${i + 1}`).join('\n');
+    await page.fill('#perfil-cuenta', once);
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#perfil-error')).toHaveText(DEMASIADAS_CUENTAS);
+    e.fallar = p => (p.tabla === 'rpc/ninera_guardar_perfil' ? 'red' : undefined);
+    await page.fill('#perfil-cuenta', CUENTA_ANA);
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#perfil-error')).toHaveText(FALLA_GUARDAR);
+    await expect(page.locator('h1')).toHaveText('Cobro');
+    await expect(page.locator('#perfil-cuenta')).toHaveValue(CUENTA_ANA);
+    e.fallar = null;
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(carla(e).cuenta_bancaria).toEqual([CUENTA_ANA]);
     verificarLimpio(e, { ignorar: RUIDO });
   });
 
-  test('base sin la migración: el inicio de siempre, sin "Mi perfil" ni pantalla de perfil', async ({ page }) => {
+  test('doble toque en Guardar: una sola llamada', async ({ page }) => {
+    const e = await abrirEdicion(page, 'Cobro');
+    e.demoraEscrituras = 400;
+    await page.fill('#perfil-cuenta', CUENTA_ANA);
+    await page.getByRole('button', { name: 'Guardar' }).dblclick();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(rpcs(e, 'ninera_guardar_perfil')).toHaveLength(1);
+    verificarLimpio(e);
+  });
+
+  test('Tu foto: la sube a su ruta y la manda como propuesta; sin elegir, lo pide; si falla la subida, lo dice', async ({ page }) => {
+    const e = await abrir(page, { ninera: ID.nCarla });
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await page.locator('.perfil-yo').click();
+    await expect(page.locator('h1')).toHaveText('Tu foto');
+    await expect(page.locator('#app')).toContainText('Foto enviada el 02/10, el equipo la va a revisar.');
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#perfil-error')).toHaveText('Elige una foto.');
+    await page.setInputFiles('#perfil-foto', await pngFicticio(page));
+    await expect(page.locator('#perfil-foto-previa')).toBeVisible();
+    e.fallar = p => (p.tabla.startsWith('/storage/v1/') ? 'red' : undefined);
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('#perfil-error')).toHaveText(FALLA_FOTO);
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([]);
+    e.fallar = null;
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(subidas(e).map(s => s.tabla)).toEqual([`/storage/v1/object/ninieras-privado/fotos/${ID.nCarla}/propuesta.jpg`]);
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([{ p_tipo: 'Ambas', p_zonas: ['Pocitos', 'Carrasco'], p_cuenta: [], p_foto_ruta: `fotos/${ID.nCarla}/propuesta.jpg` }]);
+    verificarLimpio(e, { ignorar: RUIDO });
+  });
+
+  test('base sin la migración: el inicio de siempre, sin la pantalla de la primera vez', async ({ page }) => {
     const e = await abrir(page, { baseSinMigrar: true });
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     expect(new URL(page.url()).hash).toBe('#inicio');
-    await expect(page.getByRole('button', { name: 'Mi cuenta' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mi perfil' })).toHaveCount(0);
+    await expect(page.locator('#barra-ninera [data-tab="perfil"]')).toBeVisible();
     await expect(page.locator('#app')).not.toContainText(TITULO_PRIMERA);
     verificarLimpio(e, { ignorar: RUIDO });
   });
@@ -387,7 +481,7 @@ test.describe('perfil: datos raros, celular y textos', () => {
     verificarLimpio(e);
   });
 
-  test('ni la primera vez, ni el inicio, ni "Mi perfil" muestran montos ni "pago" / "pagos"', async ({ page }) => {
+  test('ni la primera vez, ni el inicio, ni el Perfil y sus pantallas muestran montos ni "pago" / "pagos"', async ({ page }) => {
     const e = await abrir(page);
     await expect(page.locator('h1')).toHaveText(TITULO_PRIMERA);
     const htmls = [await page.locator('#app').innerHTML()];
@@ -396,11 +490,18 @@ test.describe('perfil: datos raros, celular y textos', () => {
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     htmls.push(await page.locator('#app').innerHTML());
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    htmls.push(await page.locator('#app').innerHTML());
+    await filaPerfil(page, 'Cobro').click();
+    await expect(page.locator('#perfil-cuenta')).toBeVisible();
+    htmls.push(await page.locator('#app').innerHTML());
+    await page.getByRole('button', { name: 'Volver' }).click();
+    await page.locator('.perfil-yo').click();
     await expect(page.locator('#app')).toContainText('Foto enviada el');
     htmls.push(await page.locator('#app').innerHTML());
     expect(htmls[0]).toContain('Datos bancarios para pagarte');
-    expect(htmls[2]).toContain('Datos bancarios para pagarte');
+    expect(htmls[3]).toContain('Datos bancarios para pagarte');
     // Sin \b al final (27/10/2026): también agarra "pagos"; "pagarte" no tiene la "o".
     for (const h of htmls) {
       expect(h).not.toMatch(/\$\d/);

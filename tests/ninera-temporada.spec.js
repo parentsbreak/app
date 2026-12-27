@@ -414,7 +414,7 @@ test.describe('rutas de la temporada', () => {
     datos.avisos = [{ id: '94000000-0000-4000-8000-000000000001', clave: 'temporada:2026:ana', para_ninera_id: ID.nAna, para_admin: null, tipo: 'temporada',
       titulo: TITULO, cuerpo: 'Marca dónde vas a estar cada quincena.', url: '#temporada', creado_en: '2026-10-03T12:00:00+00:00', leido_en: null }];
     const e = await abrir(page, { datos });
-    await page.locator('#inicio-accesos button', { hasText: 'Avisos' }).click();
+    await page.locator('#inicio-campanita').click();
     await page.locator('#avisos-lista .aviso-item').first().click();
     await expect(page.locator('h1')).toHaveText(TITULO);
     verificarLimpio(e);
