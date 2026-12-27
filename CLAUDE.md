@@ -115,6 +115,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
 
 ## Agentes y skills del repo (27/12/2026)
 - Skills en `.claude/skills/`: `pantalla-app`, `puerta-segura`, `migracion`, `arreglar-bug` y `cerrar-tarea`. Usá la que toque antes de empezar.
+  Para diseñar, `frontend-design` (oficial de Anthropic, Apache 2.0, sin cambios: Diego la pidió el 27/12/2026); si choca con
+  nuestras reglas o la maqueta aprobada, mandan las nuestras.
 - Agentes en `.claude/agents/`, revisan y no editan: `revisor-codigo`, `revisor-permisos`, `probador`, `revisor-pantallas`
   (los que pida `cerrar-tarea`) y `control-final` (una vez por etapa, en beta). Diego aprobó que se usen (26/12/2026).
 - `.claude/hooks/guardia.py` frena los push a main, los forzados, `git add .` y los archivos con claves. Si frena algo, seguí el

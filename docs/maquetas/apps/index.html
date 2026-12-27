@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<title>Apps de Parents' Break</title>
+<meta name="claude:search" content="Maqueta que se puede tocar de dos apps de celular para un servicio de cuidado de niños: una para las niñeras y otra para las madres. Se navega como una app real, con pestañas, hojas que se arrastran y botones que se deslizan. Prototipo, mockup, rediseño de app móvil.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="intro">
+  <img src="logo-simbolo.png" alt="Parents' Break" width="38" height="59">
+  <div><h1>Las dos apps, para tocar</h1><p>Lo que se escriben en el chat se ve al instante en la otra app. Nombres y datos inventados.</p></div>
+</header>
+<nav class="cambio" aria-label="Elegir app">
+  <button type="button" data-ver="nin" aria-pressed="true">Niñeras</button>
+  <button type="button" data-ver="mad" aria-pressed="false">Madres</button>
+</nav>
+<div class="mesa" data-ver="nin">
+  <section class="tel" aria-label="App de niñeras"><div class="app" data-app="nin"></div></section>
+  <section class="tel" aria-label="App de madres"><div class="app" data-app="mad"></div></section>
+</div>
+<script src="motor.js"></script>
+<script src="dibujos.js"></script>
+<script src="ninera.js"></script>
+<script src="madre.js"></script>
+</body>
+</html>
