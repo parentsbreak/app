@@ -178,6 +178,22 @@ test('cerrar la ventana mientras se crea la familia: sin error, y dice que el fi
   verificarLimpio(e);
 });
 
+test('cancelar y volver a crear mientras se guarda: una sola familia', async ({ page }) => {
+  const e = await abrirApp(page);
+  await fijoACargar(page);
+  await crearBtn(page).click();
+  e.demoraEscrituras = 1200;
+  await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
+  await page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/familias'));
+  await ficha(page).locator('button', { hasText: 'Cancelar' }).click();
+  await crearBtn(page).click();
+  await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
+  await expect(page.locator('.toaststack')).toContainText('Familia creada');
+  await expect(ficha(page)).toBeEmpty();
+  expect(posts(e, 'familias')).toHaveLength(1);
+  verificarLimpio(e);
+});
+
 test('un nombre tramposo no ejecuta nada', async ({ page }) => {
   const e = await abrirApp(page);
   await fijoACargar(page, `X'"><img src=x onerror="window.__xss=1">`);

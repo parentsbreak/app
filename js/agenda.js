@@ -468,7 +468,13 @@ function cerrarFamiliaNuevaFijo(){
   panel.innerHTML = '';
   pintarCrearFamiliaFijo();
 }
+let creandoFamiliaFijo = false; // cancelar y abrir otra ficha durante el guardado trae un botón nuevo: conGuardado no lo frena
 async function crearFamiliaDesdeFijo(){
+  if(creandoFamiliaFijo) return;
+  creandoFamiliaFijo = true;
+  try{ await guardarFamiliaDesdeFijo(); } finally { creandoFamiliaFijo = false; }
+}
+async function guardarFamiliaDesdeFijo(){
   const input = document.getElementById('agenda-familia');
   // Se vuelve a leer la lista justo antes: otra admin la pudo crear mientras tanto, y dos familias con el
   // mismo nombre no se distinguen.
