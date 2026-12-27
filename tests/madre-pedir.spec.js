@@ -11,7 +11,6 @@ const seguir = page => boton(page, 'Seguir').click();
 const enviar = page => boton(page, 'Enviar pedido').click();
 const pregunta = (page, name) => expect(page.getByRole('heading', { name, level: 1 })).toBeFocused();
 const inicio = page => expect(boton(page, 'Pedir una niñera')).toBeVisible();
-const pregunta2 = (page, name) => expect(page.getByRole('heading', { name, level: 1 })).toBeVisible(); // sin exigir el foco
 const PEDIDO = { id: 'e1000000-0000-4000-8000-000000000001', tipo: 'puntual', fecha: '2026-10-10', dias: null, hora_inicio: '20:00', hora_fin: '01:00', origen: null, destino: null, estado: 'recibido' };
 const sitting = (n, cambios) => ({ id: `f1000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`, tipo: 'sitting', fecha: '2026-10-04', hora_inicio: '18:00', hora_fin: '22:00', ninera: 'Ana', fijo: false, ...cambios });
 // Hasta "¿Está bien así?" con un sitting del sábado 10.
@@ -334,30 +333,34 @@ test.describe('app de madres: lo que encontró la revisión', () => {
     verificarLimpio(e, RED);
   });
 
-  test('sale mientras se envía y empieza otro: el nuevo no se pisa', async ({ page }) => {
+  test('mientras se envía no se puede salir ni cambiar nada, tampoco con el gesto de volver', async ({ page }) => {
     const e = await abrirAppFamilia(page);
     await hastaRevisar(page);
-    e.demoraEscrituras = 1500;
+    e.demoraEscrituras = 1200;
     await enviar(page);
-    await boton(page, 'Cerrar').click();
-    await boton(page, 'Pedir una niñera').click();
-    await page.locator('#tipo-traslado').click();
-    await boton(page, 'lunes 5 de octubre').click();
-    await expect(page.locator('.toast')).toHaveText('Listo, recibimos tu pedido.');
-    await pregunta2(page, '¿Qué día?');
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pb-familia-pedido')).f)).toMatchObject({ tipo: 'traslado', fecha: '2026-10-05' });
+    expect(await page.evaluate(() => document.getElementById('app').inert)).toBe(true);
+    await page.evaluate(() => history.back());
+    await page.waitForTimeout(300);
+    await expect(page.locator('h1')).toHaveText('¿Está bien así?');
+    await expect(page.locator('.pasos')).toBeVisible();
+    expect(await page.evaluate(() => document.getElementById('app').inert)).toBe(false);
+    expect(de(e, PEDIR)).toHaveLength(1);
+    await page.goBack();
+    await inicio(page);
     verificarLimpio(e);
   });
 
-  test('sale mientras se envía y falla: se entera igual', async ({ page }) => {
+  test('si nadie contesta, deja de esperar, avisa y reintentar no duplica', async ({ page }) => {
     const e = await abrirAppFamilia(page);
     await hastaRevisar(page);
-    e.demoraEscrituras = 600;
-    e.rpc.familia_pedir = async () => { await new Promise(r => setTimeout(r, 800)); throw Object.assign(new Error('x'), { rpc: { status: 504, message: 'timeout' } }); };
+    await page.evaluate(() => { ESPERA_ENVIO_PEDIDO = 200; });
+    e.demoraEscrituras = 700;
     await enviar(page);
-    await boton(page, 'Cerrar').click();
-    await expect(page.locator('.toast.bad')).toContainText('No pudimos enviar tu pedido.');
-    await expect(page.locator('.rep')).toContainText('Seguir con el pedido');
+    await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar tu pedido.');
+    await page.evaluate(() => { ESPERA_ENVIO_PEDIDO = 20000; });
+    await enviar(page);
+    await expect(page.locator('.pasos')).toBeVisible();
+    expect(e.familia.pedidos).toHaveLength(1);
     verificarLimpio(e, RED);
   });
 

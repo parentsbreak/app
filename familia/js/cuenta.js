@@ -202,6 +202,8 @@ function sesionVencidaFamilia(){
   toast('Se venció tu sesión. Volvé a entrar.', 'bad');
 }
 function irAlIngresoFamilia(){
+  avisoFamilia = '';
+  verTodoFamilia = false;
   sesionFamilia = null;
   datosFamilia = null;
   history.replaceState(null, '', location.pathname);

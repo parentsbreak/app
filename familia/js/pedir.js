@@ -235,53 +235,55 @@ const ERRORES_PEDIDO = { fecha: 'Ese día u horario ya no se puede pedir. Elegí
   chicos: 'Elegí de nuevo con quién se queda.', ninera: 'Alguna de las que elegiste ya no está. Elegí de nuevo quién te gustaría.', largo: 'El texto es muy largo.',
   demasiados: 'Ya hiciste muchos pedidos hoy. Escribinos por WhatsApp y lo vemos.' };
 
+// Mientras se envía, la pantalla espera: salir o cambiar algo en el medio dejaría dudas de qué se mandó. Con un tope, para no
+// quedar trabada con mala conexión; si igual llegó, reintentar no lo duplica.
+let ESPERA_ENVIO_PEDIDO = 20000;
+let pasoEnviando = null; // el paso del historial que no se puede dejar
+async function mandarPedido(p_id, p_pedido){
+  const app = document.getElementById('app');
+  pasoEnviando = history.state.n;
+  app.inert = true;
+  try{
+    const { error } = await Promise.race([rpcFamilia('familia_pedir', { p_id, p_pedido }), new Promise(r => setTimeout(r, ESPERA_ENVIO_PEDIDO, { error: new Error('sin respuesta') }))]);
+    const leido = (!error || error.message === 'ya_enviado') && await Promise.race([actualizarDatosFamilia(), new Promise(r => setTimeout(r, ESPERA_ENVIO_PEDIDO, false))]);
+    return { error, leido };
+  }finally{
+    pasoEnviando = null;
+    app.inert = false;
+  }
+}
 async function enviarPedidoFamilia(){
   if(!PREGUNTAS_PEDIDO.revisar().listo){ pintarPasoPedir({ quieta: true }); return; } // la hora pudo pasar con la pantalla abierta
   const f = pedidoFamilia;
   avisarPedido('');
   const p_pedido = { tipo: f.tipo, fecha: f.fecha, hora_inicio: horaFamilia(f.ini), chicos: f.chicos, preferidas: f.preferidas, nota: f.nota,
     ...(f.tipo === 'traslado' ? { origen: f.origen, destino: f.destino, recibe: f.recibe } : { hora_fin: horaFamilia(f.fin) }), ...(f.tipo === 'fijo' ? { dias: f.dias } : {}) };
-  const { error } = await rpcFamilia('familia_pedir', { p_id: f.id, p_pedido });
+  const { error, leido } = await mandarPedido(f.id, p_pedido);
   if(!sesionFamilia) return; // se venció: ya está en el ingreso, con lo suyo guardado
   if(error?.message === 'no_autorizada'){ pantallaFamiliaInactiva(); return; }
   if(error?.message === 'cancelado'){
     // Un envío anterior llegó y después lo canceló: este es otro pedido.
-    if(pedidoFamilia?.id === f.id){ cambiarPedido({ id: crypto.randomUUID() }); return enviarPedidoFamilia(); }
-    return;
+    cambiarPedido({ id: crypto.randomUUID() });
+    return enviarPedidoFamilia();
   }
   const yaEnviado = error?.message === 'ya_enviado';
-  if(error && !yaEnviado){
+  if((error && !yaEnviado) || (yaEnviado && !leido)){
     // P0001: el raise de familia_pedir. Uno que no conocemos no es de la conexión.
-    avisarPedido(error.code !== 'P0001' ? `No pudimos enviar tu pedido. ${TEXTO_SIN_CONEXION_FAMILIA}`
+    avisarPedido(error.code !== 'P0001' || yaEnviado ? `No pudimos enviar tu pedido. ${TEXTO_SIN_CONEXION_FAMILIA}`
       : ERRORES_PEDIDO[error.message] || 'No pudimos enviar tu pedido. Escribinos por WhatsApp y lo vemos.');
     return;
   }
-  // Pudo salir de esta pantalla, y hasta empezar otro pedido, mientras se enviaba: eso no se pisa.
-  const sigueAca = () => history.state?.vista === 'pedir' && pedidoFamilia?.id === f.id;
-  const leido = await actualizarDatosFamilia();
-  if(!sesionFamilia) return;
+  guardarBorradorPedido(null);
   if(yaEnviado){
     // Llegó la primera vez y ahora dice otra cosa: el cambio no se guardó.
-    const abierto = datosFamilia.pedidos.some(p => p.id === f.id);
-    if(!leido){ avisarPedido(`No pudimos enviar tu pedido. ${TEXTO_SIN_CONEXION_FAMILIA}`); return; }
-    const aca = sigueAca();
-    if(pedidoFamilia?.id === f.id) guardarBorradorPedido(null);
-    if(aca && abierto) alInicioFamilia({ vista: 'pedido', datos: { id: f.id, sinElCambio: true } });
-    else if(aca) alInicioFamilia(null, 'Tu pedido ya nos había llegado, sin tu último cambio. Para cambiarlo, escribinos por WhatsApp.');
+    if(datosFamilia.pedidos.some(p => p.id === f.id)) alInicioFamilia({ vista: 'pedido', datos: { id: f.id, sinElCambio: true } });
+    else alInicioFamilia(null, 'Tu pedido ya nos había llegado, sin tu último cambio. Para cambiarlo, escribinos por WhatsApp.');
     return;
   }
   // El pedido ya entró: si la lectura falla, se muestra igual con lo que se mandó.
   if(!leido) datosFamilia.pedidos.push({ id: f.id, tipo: f.tipo, fecha: f.fecha, dias: f.dias, hora_inicio: p_pedido.hora_inicio, hora_fin: p_pedido.hora_fin || null,
     origen: f.origen, destino: f.destino, estado: 'recibido' });
-  const aca = sigueAca();
-  if(pedidoFamilia?.id === f.id) guardarBorradorPedido(null);
   toast('Listo, recibimos tu pedido.');
-  if(aca) alInicioFamilia({ vista: 'pedido', datos: { id: f.id } });
-  else if(!history.state?.vista) pantallaInicioFamilia();
+  alInicioFamilia({ vista: 'pedido', datos: { id: f.id } });
 }
-// Junto al botón; si ya salió de la pantalla, en un aviso.
-function avisarPedido(texto){
-  const aviso = document.getElementById('pedido-error');
-  if(aviso) aviso.textContent = texto;
-  else if(texto) toast(texto, 'bad');
-}
+function avisarPedido(texto){ document.getElementById('pedido-error').textContent = texto; }

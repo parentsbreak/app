@@ -126,7 +126,12 @@ function llegarFamilia(){
   else pintarVistaFamilia();
 }
 // Sin los datos del inicio (en el ingreso o en un aviso de error) no hay nada para pintar.
-window.addEventListener('popstate', () => { if(sesionFamilia && datosFamilia) llegarFamilia(); });
+window.addEventListener('popstate', () => {
+  if(!sesionFamilia || !datosFamilia) return;
+  const n = history.state?.n || 0;
+  if(pasoEnviando !== null){ if(n !== pasoEnviando) history.go(pasoEnviando - n); return; } // familia/js/pedir.js
+  llegarFamilia();
+});
 function pintarVistaFamilia(){
   const e = history.state || {};
   if(e.vista === 'pedir' && pedidoFamilia) pintarPasoPedir();
