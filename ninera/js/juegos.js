@@ -122,7 +122,7 @@ function armarLaberintoJuego(){
     }
     cx.fillStyle = color('--clay'); cx.font = "600 14px Inter, sans-serif";
     cx.textAlign = 'left'; cx.fillText('Perro', ox, oy - 10);
-    cx.textAlign = 'right'; cx.fillText('Hueso', ox + C * cs, oy + R * cs + 20);
+    cx.textAlign = 'right'; cx.fillText('Hueso', ox + C * cs, oy + R * cs + 15);
     cx.strokeStyle = color('--clay'); cx.lineWidth = 5;
     trazos.forEach(t => { cx.beginPath(); t.forEach((p, i) => i ? cx.lineTo(p[0], p[1]) : cx.moveTo(p[0], p[1])); cx.stroke(); });
   };

@@ -416,7 +416,11 @@ async function pantallaCierreSitting(id){
     <p class="helper">${escaparHtml(s.fecha < todayISO() ? 'Sitting de ayer' : 'Sitting de hoy')}${s.hora_inicio ? `, desde las ${escaparHtml(horaCortaNinera(s.hora_inicio))}` : ''}${s.zona ? `, en ${escaparHtml(s.zona)}` : ''}.</p>
     <div class="field">
       <label for="cierre-hora">Hora en que te fuiste</label>
-      <input type="time" id="cierre-hora" value="${escaparHtml(horaInicialCierre(s))}" oninput="pintarDiferenciaCierre(${argJs(id)})">
+      <div class="cierre-hora">
+        <button type="button" aria-label="5 minutos menos" onclick="moverHoraCierre(-5)">−</button>
+        <input type="time" id="cierre-hora" value="${escaparHtml(horaInicialCierre(s))}" oninput="pintarDiferenciaCierre(${argJs(id)})">
+        <button type="button" aria-label="5 minutos más" onclick="moverHoraCierre(5)">+</button>
+      </div>
       <p class="aviso-info" id="cierre-diferencia" aria-live="polite"></p>
     </div>
     <button type="button" class="btn ghost ancho" onclick="horaAhoraCierre()">Se extendió el sitting</button>
@@ -432,7 +436,7 @@ async function pantallaCierreSitting(id){
     </fieldset>
     <fieldset class="grupo">
       <legend>¿Te gustaría volver a esa casa?</legend>
-      ${radios('cierre-volver', [['si', 'Sí'], ['otros', 'Prefiero otros perfiles']])}
+      <div class="cierre-opciones">${radios('cierre-volver', [['si', 'Sí'], ['otros', 'Prefiero otros perfiles']])}</div>
     </fieldset>
     <div class="field">
       <label for="cierre-jugaron">¿A qué jugaron?</label>
@@ -456,7 +460,7 @@ async function pantallaCierreSitting(id){
 function htmlGastoCierre(pregunta, ejemplo = ''){
   return `<fieldset class="grupo">
       <legend>${escaparHtml(pregunta)}</legend>
-      ${[['no', 'No'], ['si', 'Sí']].map(([valor, texto]) => `<label class="radio"><input type="radio" name="cierre-gasto" value="${valor}" onchange="mostrarGastoCierre()"> ${texto}</label>`).join('')}
+      <div class="cierre-opciones">${[['no', 'No'], ['si', 'Sí']].map(([valor, texto]) => `<label class="radio"><input type="radio" name="cierre-gasto" value="${valor}" onchange="mostrarGastoCierre()"> ${texto}</label>`).join('')}</div>
       <div id="cierre-gasto-datos" hidden>
         <div class="field">
           <label for="cierre-gasto-monto">Monto</label>
@@ -527,10 +531,17 @@ function pintarDiferenciaCierre(id){
   if(s && caja) caja.textContent = textoDiferenciaCierre(s, horaElegidaCierre(s));
 }
 // "Se extendió el sitting": la hora de ahora.
-function horaAhoraCierre(){
+function horaAhoraCierre(){ ponerHoraCierre(horaMvdNinera(Date.now())); }
+// − y +: cinco minutos por toque. Pasa la medianoche sola.
+function moverHoraCierre(minutos){
+  const [h, m] = (document.getElementById('cierre-hora')?.value || horaMvdNinera(Date.now())).split(':').map(Number);
+  const total = (h * 60 + m + minutos + 1440) % 1440;
+  ponerHoraCierre(`${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`);
+}
+function ponerHoraCierre(hora){
   const input = document.getElementById('cierre-hora');
   if(!input) return;
-  input.value = horaMvdNinera(Date.now());
+  input.value = hora;
   input.dispatchEvent(new Event('input', { bubbles: true })); // como si la hubiera escrito: la diferencia y lo guardado
 }
 function mostrarGastoCierre(){

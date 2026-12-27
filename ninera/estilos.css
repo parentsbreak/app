@@ -4,7 +4,7 @@
 :root{
   color-scheme: only light;
   --bg:#FFFFFF; --suave:#F3F2F9; --paper:#FFFFFF; --ink:#312F45; --ink-soft:#6C6A84; --line:#E3E1EE;
-  --accent:#757CBB; --accent-fuerte:#565DA6; --accent-soft:#E7E8F5; --clay:#DF8386; --clay-soft:#FBE7E8; --clay-text:#B8555A;
+  --accent:#757CBB; --accent-fuerte:#565DA6; --accent-soft:#E7E8F5; --clay:#DF8386; --clay-soft:#FBE7E8; --clay-text:#A8434A;
   --good:#3E7D4F; --good-soft:#E3EFE3; --warn:#B9862E; --warn-soft:#F7EBD4; --bad:#AB4B41; --bad-soft:#F5E1DD;
   --shadow-sm: 0 1px 2px rgba(49,47,69,.05), 0 1px 4px rgba(49,47,69,.05);
   --shadow-md: 0 6px 20px rgba(49,47,69,.10);
@@ -28,7 +28,7 @@ h1{font-size:27px;font-weight:600;}
 .helper{color:var(--ink-soft);font-size:13px;margin:4px 0 12px;line-height:1.5;}
 label{display:block;font-size:12.5px;font-weight:600;color:var(--ink-soft);margin-bottom:5px;}
 input[type=text],input[type=tel],input[type=date],input[type=time],input[type=number],input[type=email],input[type=password],select,textarea{
-  width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:16px;background:#fff;color:var(--ink);font-family:'Inter',sans-serif;
+  width:100%;min-height:44px;padding:11px 14px;border:1px solid var(--line);border-radius:14px;font-size:16px;background:#fff;color:var(--ink);font-family:'Inter',sans-serif;
   transition:border-color var(--ease), box-shadow var(--ease);
 }
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
@@ -174,7 +174,7 @@ a.btn.primary:hover{text-decoration:none;}
 .chat-msg.mio{margin-left:auto;background:var(--accent-fuerte);color:#fff;border-bottom-right-radius:4px;}
 .chat-autor{font-size:13px;font-weight:700;color:var(--accent-fuerte);margin-bottom:2px;}
 .chat-texto{white-space:pre-wrap;}
-.chat-hora{font-size:12px;text-align:right;opacity:.75;margin-top:3px;}
+.chat-hora{font-size:12px;text-align:right;opacity:.85;margin-top:3px;}
 .chat-escribir{flex:none;padding-top:8px;border-top:1px solid var(--line);}
 .chat-escribir .error-form{margin:0 0 8px;}
 .chat-fila{display:flex;gap:8px;align-items:flex-end;}
@@ -273,14 +273,25 @@ button.aviso-item:hover{border-color:var(--accent);}
 .tarjeta-dia .dia-estado{font-size:15px;line-height:1.45;margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--accent-soft);}
 .tarjeta-dia .dia-botones{margin-top:12px;}
 .tarjeta-dia .dia-error{margin:10px 0 0;}
-.pantalla-cierre .grupo{margin:18px 0;}
+.pantalla-cierre .grupo{margin:22px 0;}
+/* Las preguntas de dos opciones, en píldoras una al lado de la otra. */
+.cierre-opciones{display:flex;flex-wrap:wrap;gap:8px;}
+.pantalla .cierre-opciones label.radio{position:relative;flex:1 1 auto;justify-content:center;margin:0;padding:10px 18px;border-radius:24px;font-size:15.5px;font-weight:600;}
+.pantalla .cierre-opciones label.radio:has(input:checked){background:var(--accent-fuerte);border-color:var(--accent-fuerte);color:#fff;}
+.pantalla .cierre-opciones label.radio input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.pantalla .cierre-opciones label.radio:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px;}
+.cierre-hora{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;gap:10px;margin-bottom:8px;}
+.cierre-hora button{width:48px;height:48px;border:none;border-radius:50%;background:var(--accent-soft);color:var(--accent-fuerte);font:600 24px/1 'Inter',sans-serif;cursor:pointer;}
+.pantalla-cierre .cierre-hora input[type=time]{min-height:60px;font:700 30px 'Baloo 2',sans-serif;text-align:center;}
+.cierre-hora input::-webkit-date-and-time-value{text-align:center;}
 .pantalla-cierre input[type=time],.pantalla-cierre input[type=number],.pantalla-cierre input[type=text]{padding:13px 14px;min-height:50px;border-radius:14px;}
 /* Las cinco estrellas en un renglón: se pintan hasta la elegida. El input queda encima, invisible, para el dedo y el teclado. */
 .pantalla-cierre .cierre-estrellas{display:flex;flex-wrap:wrap;}
 .cierre-estrellas legend{width:100%;}
 .pantalla-cierre .cierre-estrellas label.radio{position:relative;flex:1;max-width:64px;justify-content:center;min-height:56px;margin:0;padding:0;background:none;border:none;font-size:0;}
-.pantalla-cierre .cierre-estrellas label.radio::before{content:"★";font-size:38px;line-height:1;color:#D5D3E2;transition:color var(--ease);}
+.pantalla-cierre .cierre-estrellas label.radio::before{content:"★";font-size:38px;line-height:1;color:#A9A6BF;transition:color var(--ease);}
 .pantalla-cierre .cierre-estrellas label.radio:is(:has(input:checked),:has(~ label input:checked))::before{color:var(--clay);}
+.pantalla-cierre .cierre-estrellas label.radio:has(input:checked){background:none;border:none;}
 .pantalla-cierre .cierre-estrellas label.radio input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
 .pantalla-cierre .cierre-estrellas label.radio:has(input:focus-visible){outline:2px solid var(--accent);border-radius:12px;}
 .guia-estado{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:15px;line-height:1.45;}
@@ -473,7 +484,7 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .icono.chevron{width:18px;height:18px;color:#B9B7CB;}
 .marca-ok,.marca-pendiente{flex:none;font-size:12.5px;font-weight:600;}
 .marca-ok{color:var(--good);}
-.marca-pendiente{color:var(--warn);}
+.marca-pendiente{color:#8A5F12;}
 .fila-salir,.fila-salir > .icono{color:var(--clay-text);}
 .fila-salir .fila-titulo{font-weight:600;}
 .fila-salir .chevron{display:none;}
@@ -504,8 +515,8 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .bloque-hoy #inicio-avisos > *,.bloque-hoy #inicio-cambios > :last-child{margin-bottom:0;}
 .bloque-hoy .tarjeta-dia{color:var(--ink);}
 #inicio-dia .tarjeta-dia{margin:16px 0 0;}
-#inicio-dia .tarjeta-dia .vacio{padding:0;border:none;background:none;}
-#inicio-dia .vacio + .btn{margin-top:12px;}
+#inicio-dia .tarjeta-dia .vacio,#inicio-cambios .tarjeta-dia .vacio{padding:0;border:none;background:none;}
+#inicio-dia .vacio + .btn,#inicio-cambios .vacio + .btn{margin-top:12px;}
 #inicio-proximo:empty{display:none;}
 .dia-hoy{margin-top:18px;overflow-wrap:anywhere;}
 .dia-hoy + .dia-hoy{padding-top:6px;}
@@ -551,7 +562,7 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .semana button:not(:disabled) i{background:var(--clay);}
 @media (prefers-reduced-motion: reduce){ .desliza-perilla,.desliza-texto{transition:none;} }
 /* La hoja de "Algo pasó": pegada abajo en el celular; más ancho, el cuadro del modal de siempre. */
-.hoja-opciones .btn.ancho:not(.primary){color:var(--ink);}
+.hoja-opciones .btn.ghost.ancho{color:var(--ink);}
 .hoja-olvidos{margin-top:18px;}
 .hoja .error-form{margin:12px 0 0;}
 .hoja .confirmbox{max-height:100%;overflow-y:auto;}
