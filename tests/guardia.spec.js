@@ -24,6 +24,8 @@ test('frena lo que publica sin revisar o no tiene vuelta', () => {
     ['git push --all origin', enRama], ['git push --mirror', enRama], ['git push origin @', enMain], ['git push \\\n  origin main', enRama],
     ['git add ./', enRama], ['git add ..', enRama], ['git add -Av', enRama], ['git stage .', enRama],
     ['if true; then git push origin main; fi', enRama], ['sudo git add .', enRama], ['timeout 60 git push -f', enRama], ['{ git add -A; }', enRama],
+    ['git push -u origin 2>&1 | tail -3', enMain], ['git push origin 2>/dev/null', enMain], ['git push origin main>/dev/null', enRama], ["# it's\ngit push origin main", enRama],
+    [`git -C ${enMain} switch main && git -C ${enMain} commit -m x`, enRama], [`(cd ${enRama} && git status); git commit -m x`, enMain],
   ];
   for (const [comando, dir] of casos) {
     const r = correr(comando, dir);
@@ -33,14 +35,13 @@ test('frena lo que publica sin revisar o no tiene vuelta', () => {
 });
 
 test('deja pasar lo de todos los días', () => {
-  const enRama = repoEn('claude/tarea');
+  const enRama = repoEn('claude/tarea'), enMain = repoEn('main');
   for (const comando of [
     'git push -u origin claude/tarea', 'git push --force-with-lease origin claude/tarea', 'git push', 'git add js/core.js .env.example', 'git commit -m "no uses git add . ni git push --force"',
-    'git fetch origin main', 'git merge origin/main', 'npm test', 'echo "git push origin main"', "cat <<'E' > nota.txt\ngit push origin main\nE\ngit status", 'git log main..HEAD', 'comilla " sin cerrar',
+    'git fetch origin main', 'git merge origin/main', 'npm test', 'echo "git push origin main"', "cat <<'E' > nota.txt\ngit push origin main\nE\ngit status", 'git log main..HEAD', 'comilla " sin cerrar', 'git push -u origin claude/tarea 2>&1 | tail -3', 'git checkout main js/core.js && git commit -m x', 'git add tests/local/x.js', `git -C ${enMain} switch -c claude/n && git -C ${enMain} commit -m x`,
   ]) expect(correr(comando, enRama).status, comando).toBe(0);
-  const enMain = repoEn('main');
   for (const comando of ['git switch -c claude/nueva && git commit -m x && git push -u origin claude/nueva', 'git checkout -b claude/nueva origin/main; git push', `cd ${enRama} && git commit -m x`,
-    'git push --tags', 'git push --dry-run origin main', 'git commit --help', 'git add js/../js/core.js', 'git pull']) expect(correr(comando, enMain).status, comando).toBe(0);
+    'git push --tags', 'git push --dry-run origin main', 'git commit --help', 'git add js/../js/core.js', 'git pull', 'git switch - && git commit -m x', 'git checkout -t origin/claude/x && git commit -m x']) expect(correr(comando, enMain).status, comando).toBe(0);
 });
 
 test('los agentes que revisan no pueden editar, y todo agente y skill tiene nombre y descripción', () => {
