@@ -415,7 +415,8 @@ function crearEstado(datos) {
 async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahora, baseSinMigrar = false, sinEtapa5 = false, sinEtapa6 = false, sinEtapa4 = false, sinEtapa8 = false, sinEtapa10 = false, sinEtapa11 = false, sinEtapa11b = false, sinCv = false, sesionNinera = null, tablasSinMigrar = [] }) {
   const { db } = estado;
   const rls = reglasEtapa3(db, sesionNinera);
-  page.on('console', m => { if (m.type() === 'error') estado.errores.push('consola: ' + m.text()); });
+  // Safari anota el `preconnect` que corta la red de los tests; los pedidos de verdad se simulan igual. "Load failed" es su "Failed to fetch".
+  page.on('console', m => { if (m.type() === 'error' && !/^Failed to preconnect to /.test(m.text())) estado.errores.push('consola: ' + m.text().replace('Load failed', 'Failed to fetch')); });
   page.on('pageerror', e => estado.errores.push('excepción: ' + e.message));
 
   if (ahora) await page.clock.setFixedTime(new Date(ahora));
