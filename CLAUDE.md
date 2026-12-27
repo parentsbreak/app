@@ -206,6 +206,8 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   principales (verifica lo que se manda a la base).
 - `tests/fijos.spec.js`: vigencia de los fijos, cambio de niñera desde una fecha, registros
   vinculados a la asignación, historial de sittings, app nueva con base sin migrar.
+- `tests/horarios-medianoche.spec.js` (26/12/2026): fijos que pasan la medianoche (editar el horario, crearlo desde la ficha de la
+  familia, registrar un día) y el aviso de doble reserva con esos horarios y con los días de al lado, contra la cuenta minuto a minuto.
 - `tests/fechas.spec.js`: "hoy" a las 22:30, fin de mes y de año, semanas que cruzan de mes,
   celular con otra zona horaria.
 - `tests/finanzas.spec.js`: resumen del mes (facturado, cobrado, por cobrar, por pagar,
@@ -667,6 +669,9 @@ reporte.
 - "Termina al día siguiente" (21/10/2026): con la casilla, el fin va antes que el inicio (o igual:
   24 h). Si no, `cruceMedianocheMalMarcado()` (core.js) avisa y no deja guardar, y `horasSitting()`
   devuelve null; antes se sumaban 24 h y se cobraban 26 horas.
+- Fijos que pasan la medianoche (26/12/2026): el fijo no guarda la casilla; un fin igual o antes del inicio es del día siguiente
+  (`fijoCruzaMedianoche`, core.js; en la base, `generar_previstos_fijos`). La doble reserva (`rangosSolapan`) usa la misma regla y mira
+  también el día anterior y el siguiente.
 - Precio a mano con motivo (21/10/2026): si el precio de un sitting no es el de la tarifa, el
   registro pide por qué (`precio_motivo`: descuento, extra, sin_servicio, otro); "Editar
   movimiento" lo pide si se cambia el monto. Sin la columna se guarda igual y se avisa
@@ -1295,7 +1300,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   (fase 1, etapa 10).
 
 ### Errores encontrados en la auditoría (21/10/2026)
-- "Editar horarios futuros" (`guardarHorarioAsignacionFija`) no permite fijos que cruzan medianoche.
 - Finanzas: el balance termina siempre en el mes actual aunque se navegue a otro, y el subtítulo
   del margen no cambia de mes.
 - `chequearFijoNuevoContraTodo` corre dentro de un loop por día (fijo con horario por día);

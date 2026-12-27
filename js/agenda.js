@@ -199,7 +199,7 @@ async function cargarAgendaSolicitudes(){
         tipo: tipoAsignacion(a),
         hora_inicio: a.hora_inicio,
         hora_fin: a.hora_fin,
-        termina_dia_siguiente: false,
+        termina_dia_siguiente: fijoCruzaMedianoche(a),
         zona: null,
         cobro_familia: null,
         estado: 'confirmada',
@@ -777,7 +777,7 @@ async function guardarSolicitudPuntual(){
     }
     // La doble reserva y la familia ya cubierta, en la base (como "Asignar"), antes de crear el pedido.
     const choque = await chequearDobleReservaDB(ninera.nombre, fecha, horaInicio, horaFin || null, { familiaId: fam?.id || null });
-    if(!(await avisarSiDobleReserva(choque && { ...choque, fecha }, ninera.nombre, 'Asignar igual'))) return;
+    if(!(await avisarSiDobleReserva(choque && { fecha, ...choque }, ninera.nombre, 'Asignar igual'))) return;
     if(fam){
       const cubierta = await chequearFamiliaYaCubierta(fam.id, fecha, horaInicio, horaFin || null, ninera.nombre, null);
       if(!(await avisarSiFamiliaYaCubierta(cubierta, familiaTxt, 'Sí, van dos'))) return;
@@ -1022,7 +1022,7 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   // Este pedido no choca consigo mismo: todavía no tiene ninguna fila 'confirmada' ni registro.
   // yaChequeado: "+ Nueva solicitud" (etapa 8) ya lo miró antes de crear el pedido.
   const choque = yaChequeado ? null : await chequearDobleReservaDB(ninera.nombre, s.fecha, s.hora_inicio, s.hora_fin, { familiaId: familia?.id || s.familia_id || null });
-  if(!(await avisarSiDobleReserva(choque && { ...choque, fecha: s.fecha }, ninera.nombre, 'Asignar igual'))) return false;
+  if(!(await avisarSiDobleReserva(choque && { fecha: s.fecha, ...choque }, ninera.nombre, 'Asignar igual'))) return false;
   if(familia && s.hora_inicio && !yaChequeado){
     const choqueFamilia = await chequearFamiliaYaCubierta(familia.id, s.fecha, s.hora_inicio, s.hora_fin, ninera.nombre, null);
     if(!(await avisarSiFamiliaYaCubierta(choqueFamilia, s.familia_nombre, 'Sí, van dos'))) return false;
@@ -1262,6 +1262,7 @@ function abrirModalAsignacionFija(s){
         <div class="field"><label>Hora inicio</label>${selectHora('agenda-fija-edit-hi')}</div>
         <div class="field"><label>Hora fin</label>${selectHora('agenda-fija-edit-hf')}</div>
       </div>
+      <label class="chk" style="margin:-4px 0 10px;"><input type="checkbox" id="agenda-fija-edit-cruza"${fijoCruzaMedianoche(a)?' checked':''}> Termina al día siguiente</label>
       <div class="dayrow" id="agenda-fija-edit-dias" style="margin-bottom:8px;">
         ${['L','M','X','J','V','S','D'].map(d=>`<button type="button" class="daybtn ${(a.dias||[]).includes(d)?'selected':''}" data-dia="${d}" onclick="this.classList.toggle('selected')">${DIAS_CORTO[d]}</button>`).join('')}
       </div>
@@ -1302,7 +1303,7 @@ function abrirModalAsignacionFija(s){
   if(!s._yaRegistrado){
     setHoraSelect('agenda-fija-hi', (prev ? prev.hora_inicio : a.hora_inicio)||'');
     setHoraSelect('agenda-fija-hf', (prev ? prev.hora_fin : a.hora_fin)||'');
-    if(prev && prev.termina_dia_siguiente){ const c = document.getElementById('agenda-fija-cruza'); if(c) c.checked = true; }
+    document.getElementById('agenda-fija-cruza').checked = prev ? !!prev.termina_dia_siguiente : fijoCruzaMedianoche(a);
     pintarFinCobroAgenda();
   }
   attachAutocomplete('agenda-fija-ninera-'+asigId, 'agenda-fija-ninera-'+asigId+'-dropdown', ()=>agendaNinierasBase, ()=>{});
@@ -1361,7 +1362,9 @@ async function guardarHorarioAsignacionFija(asigId){
   const desde = document.getElementById('agenda-fija-edit-desde')?.value || todayISO();
   const dias = [...document.querySelectorAll('#agenda-fija-edit-dias .daybtn.selected')].map(b=>b.dataset.dia);
   if(!horaIni || !horaFin){ if(warn) warn.innerHTML = '<div class="warnbox">Completá las dos horas.</div>'; return; }
-  if(horaFin<=horaIni){ if(warn) warn.innerHTML = '<div class="warnbox">La hora de fin tiene que ser después de la de inicio.</div>'; return; }
+  const cruza = document.getElementById('agenda-fija-edit-cruza').checked;
+  if(!cruza && horaFin<=horaIni){ if(warn) warn.innerHTML = '<div class="warnbox">La hora de fin tiene que ser después de la de inicio (o marcá "Termina al día siguiente").</div>'; return; }
+  if(cruceMedianocheMalMarcado(horaIni, horaFin, cruza)){ if(warn) warn.innerHTML = `<div class="warnbox">${escaparHtml(AVISO_CRUCE_MEDIANOCHE)}</div>`; return; }
   if(!dias.length){ if(warn) warn.innerHTML = '<div class="warnbox">Elegí al menos un día.</div>'; return; }
   const item = agendaSolicitudes.find(s=>s._asigId===asigId);
   const a = item?._raw;
@@ -1409,7 +1412,7 @@ async function guardarHorarioAsignacionFija(asigId){
   if(desde <= todayISO()) await alinearRegistroDeHoy(asigId, aHoy, 'Cambió el horario del fijo: hoy no va');
   await cargarAgendaSolicitudes();
   const fechaTxt = new Date(desde+'T12:00:00').toLocaleDateString('es-UY',{day:'numeric',month:'long'});
-  toast(`Desde el ${fechaTxt} el fijo va de ${horaIni} a ${horaFin}. Lo anterior conserva su horario.`);
+  toast(`Desde el ${fechaTxt} el fijo va de ${horaIni} a ${horaFin}${cruza ? ' del día siguiente' : ''}. Lo anterior conserva su horario.`);
   await revisarPrevistosEditadosFueraDelFijo([asigId]);
 }
 /* Un solo flujo para registrar el sitting de hoy: el horario sale precargado
@@ -1580,6 +1583,7 @@ function mostrarReemplazoFijoHoy(id){
     <button class="btn primary" style="width:100%;" onclick="conGuardado(this, ()=>confirmarReemplazoFijoHoy(${argJs(id)}))">Registrar reemplazo</button>`;
   setHoraSelect('agenda-fija-rhi', a.hora_inicio||'');
   setHoraSelect('agenda-fija-rhf', a.hora_fin||'');
+  document.getElementById('agenda-fija-rcruza').checked = fijoCruzaMedianoche(a);
   pintarFinCobroAgenda();
   attachAutocomplete('agenda-fija-reemplazo-ninera', 'agenda-fija-reemplazo-ninera-dropdown', ()=>agendaNinierasBase, (o)=>{ agendaReemplazoNineraSel = o; });
 }
@@ -2250,7 +2254,7 @@ async function guardarCambioDeNinera(){
   if(!n){ aviso('<div class="warnbox">Elegí una niñera de la lista.</div>'); return; }
   const pago = redondearPago(Number(document.getElementById('cambio-ninera-pago')?.value)||0);
   const choque = await chequearDobleReservaDB(n.nombre, r.fecha, r.hora_inicio, r.hora_fin, { familiaId: r.familia_id || null });
-  if(!(await avisarSiDobleReserva(choque && { ...choque, fecha: r.fecha }, n.nombre, 'Cambiar igual'))) return;
+  if(!(await avisarSiDobleReserva(choque && { fecha: r.fecha, ...choque }, n.nombre, 'Cambiar igual'))) return;
   const { data: filas, error: eFilas } = await sb.from('solicitud_ninieras').select('id,ninera_id,ninera_nombre,estado,pago_ninera').eq('solicitud_id', r.solicitud_id);
   if(eFilas){ aviso(errBox(eFilas)); return; }
   const esLaAnterior = f => r.ninera_id ? f.ninera_id===r.ninera_id : normaliza(f.ninera_nombre||'')===normaliza(r.ninera_nombre||'');
