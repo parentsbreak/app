@@ -1329,6 +1329,7 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
 ### Encontrado en la revisión del 26/12/2026
 - Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
   Son lecturas rechazadas, pero hay que simular con `context.route`.
+- El aviso de doble reserva no ve los horarios que cruzan la medianoche (`rangosSolapan`, core.js: 20:00 a 03:00 nunca se pisa con nada).
 - "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
 - Los errores del navegador no quedan en ningún lado: guardarlos en una tabla y avisarle a Diego antes de que entren niñeras reales.
 - El respaldo diario no incluye los archivos de Storage (fotos, tickets, firmas).

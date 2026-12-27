@@ -48,6 +48,26 @@ test('al guardar avisa, abre la ficha, y con la familia creada el fijo se guarda
   verificarLimpio(e);
 });
 
+// El caso real del 25/12/2026: todos los días y cruzando la medianoche. La base calcula las horas de cada
+// día (supabase/pruebas/fijos_automaticos_bordes.sql, caso 7).
+test('un fijo de todos los días de 20:00 a 03:00 con familia nueva se guarda', async ({ page }) => {
+  const e = await abrirApp(page);
+  await fijoACargar(page);
+  for (const d of ['L', 'M', 'X', 'J', 'S', 'D']) await page.locator(`#agenda-repetir-dias .daybtn[data-dia="${d}"]`).click();
+  await hora(page, 'agenda-rep-hi', '20:00');
+  await hora(page, 'agenda-rep-hf', '03:00');
+  await crearBtn(page).click();
+  await page.fill('#agendafam-cobro', '400');
+  await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
+  await expect(ficha(page)).toBeEmpty();
+  await guardar(page).click();
+  await expect(page.locator('#editmodal')).toHaveCount(0);
+  const fila = [].concat(posts(e, 'asignaciones')[0].cuerpo)[0];
+  expect(fila).toMatchObject({ hora_inicio: '20:00', hora_fin: '03:00' });
+  expect([...fila.dias].sort()).toEqual(['D', 'J', 'L', 'M', 'S', 'V', 'X']);
+  verificarLimpio(e);
+});
+
 test('el botón sale solo en un fijo y con una familia que no existe', async ({ page }) => {
   const e = await abrirApp(page);
   await fijoACargar(page);
