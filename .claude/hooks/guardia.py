@@ -19,7 +19,11 @@ def rama_actual(carpeta):
 
 def existe_rama(carpeta, nombre):
     try:
-        return subprocess.run(["git", "show-ref", "-q", "refs/heads/" + nombre], cwd=carpeta, capture_output=True, timeout=5).returncode == 0
+        # También las que están solo en GitHub: `git checkout <rama>` crea la local.
+        return any(
+            subprocess.run(["git", "show-ref", "-q", ref + nombre], cwd=carpeta, capture_output=True, timeout=5).returncode == 0
+            for ref in ("refs/heads/", "refs/remotes/origin/")
+        )
     except Exception:
         return False
 
@@ -109,7 +113,7 @@ class Linea:
         if orden in ("add", "stage"):
             if any(re.match(r"^-[a-zA-Z]*A", a) or a in ("--all", "*", ":/") or re.fullmatch(r"\.{1,2}(/\.{0,2})*", a) for a in resto):
                 return "agregá los archivos por nombre: el repo es público y se puede colar un archivo con datos reales."
-            if any(re.search(r"(^|/)\.env(\.(?!example$)[^/]*)?$|^(\./)?local(/|$)", a) for a in resto):
+            if any(re.search(r"(^|/)[^/]*\.env(\*|\.(?!example$)[^/]*)?$|^(\./)?local(/|$)", a) for a in resto):
                 return "ese archivo puede tener claves o datos reales y el repo es público."
         return None
 

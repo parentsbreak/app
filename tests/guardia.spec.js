@@ -18,7 +18,7 @@ test('frena lo que publica sin revisar o no tiene vuelta', () => {
   const casos = [
     ['git push origin main', enRama], ['git push origin HEAD:main', enRama], ['git push origin claude/x:refs/heads/main', enRama],
     ['git push --force origin claude/x', enRama], ['git push -f', enRama], ['git push origin +claude/x', enRama],
-    ['git add .', enRama], ['git add -A && git commit -m x', enRama], ['cd js; git add --all', enRama], ['git add .env', enRama], ['git add local/extracto.csv', enRama],
+    ['git add .', enRama], ['git add -A && git commit -m x', enRama], ['cd js; git add --all', enRama], ['git add .env', enRama], ['git add -f .env*', enRama], ['git add -f prod.env', enRama], ['git add local/extracto.csv', enRama],
     ['git push', enMain], ['git push -u origin HEAD', enMain], ['git commit -m "algo"', enMain], [`git -C ${enMain} commit -m x`, enRama],
     [`cd ${enMain} && git commit -m x`, enRama], ['git switch main && git merge claude/x && git push', enRama], ['git checkout main; git commit -m x', enRama],
     ['git push --all origin', enRama], ['git push --mirror', enRama], ['git push origin @', enMain], ['git push \\\n  origin main', enRama],
@@ -42,6 +42,15 @@ test('deja pasar lo de todos los días', () => {
   ]) expect(correr(comando, enRama).status, comando).toBe(0);
   for (const comando of ['git switch -c claude/nueva && git commit -m x && git push -u origin claude/nueva', 'git checkout -b claude/nueva origin/main; git push', `cd ${enRama} && git commit -m x`,
     'git push --tags', 'git push --dry-run origin main', 'git commit --help', 'git add js/../js/core.js', 'git pull', 'git switch - && git commit -m x', 'git checkout -t origin/claude/x && git commit -m x']) expect(correr(comando, enMain).status, comando).toBe(0);
+});
+
+test('una rama que está solo en GitHub también cuenta al pasarse con checkout', () => {
+  const dir = repoEn('main');
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t.invalid', ...args], { cwd: dir });
+  git('commit', '-q', '--allow-empty', '-m', 'x');
+  git('update-ref', 'refs/remotes/origin/claude/remota', 'HEAD');
+  expect(correr('git checkout claude/remota && git commit -m x', dir).status).toBe(0);
+  expect(correr('git checkout no-existe && git commit -m x', dir).status).toBe(2);
 });
 
 test('los agentes que revisan no pueden editar, y todo agente y skill tiene nombre y descripción', () => {
