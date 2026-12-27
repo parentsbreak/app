@@ -141,17 +141,18 @@ textarea{resize:vertical;min-height:54px;}
 /* ---- Próximos sittings (etapa 2, 27/10/2026, inicio.js) ----
    Una tarjeta por sitting, a lo ancho y alta para el dedo: se toca entera para ver el detalle. */
 .proximos{margin-top:28px;}
-.proximos h2{font-size:21px;margin:0 0 4px;}
+.proximos h2{font-size:19px;margin:0 0 4px;}
 .proximos .vacio + .reintentar{margin-top:12px;}
-.sittings-dia{font-family:'Inter',sans-serif;font-size:15px;font-weight:700;color:var(--ink-soft);margin:18px 0 8px;}
+.sittings-dia{scroll-margin-top:calc(12px + var(--sa-top));font-family:'Inter',sans-serif;font-size:15px;font-weight:700;color:var(--ink-soft);margin:18px 0 8px;}
 .sitting-tarjeta{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;min-height:56px;margin:0 0 10px;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);font:400 15px/1.4 'Inter',sans-serif;color:var(--ink);text-align:left;cursor:pointer;overflow-wrap:anywhere;transition:border-color var(--ease);}
 .sitting-tarjeta:hover{border-color:var(--accent);}
 .sitting-tarjeta span{max-width:100%;}
-.sitting-horas{font-size:17px;font-weight:700;}
+.sitting-horas{font-size:16px;font-weight:700;}
 .sitting-tipo{font-weight:600;color:var(--accent);}
 .detalle-sitting{margin:0 0 16px;}
 .detalle-sitting p{margin:0 0 8px;font-size:16px;line-height:1.45;color:var(--ink);}
 .detalle-sitting .detalle-cuando{font-weight:700;font-size:17px;}
+.confirmbox .como-llegar + .btn.ancho{margin-top:10px;}
 .detalle-etiqueta{color:var(--ink-soft);font-weight:600;}
 a.btn.ancho{display:flex;align-items:center;justify-content:center;text-align:center;}
 a.btn.primary:hover{text-decoration:none;}
@@ -204,7 +205,7 @@ button.aviso-item:hover{border-color:var(--accent);}
    Una fila por quincena con cinco botones que se acomodan en dos renglones en el celular (tres y dos),
    de 48 px de alto como mínimo para el dedo. La elegida va llena; la que falta marcar, con borde rojo. */
 .tarjeta-temporada{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:16px;margin-bottom:18px;}
-.tarjeta-temporada h2{font-size:20px;margin:0 0 4px;}
+.tarjeta-temporada h2{font-size:18px;line-height:1.25;margin:0 0 4px;}
 .tarjeta-temporada .helper{font-size:15px;margin:4px 0 12px;}
 .temp-resumen{margin:6px 0 14px;padding-left:20px;font-size:15.5px;line-height:1.5;overflow-wrap:anywhere;}
 .pantalla-temporada .helper{font-size:15px;}
@@ -230,7 +231,7 @@ button.aviso-item:hover{border-color:var(--accent);}
 #inicio-pedidos .aviso-info{margin:0 0 14px;}
 #pedidos-lista .vacio + .reintentar{margin-top:12px;}
 .pedidos{margin:0 0 22px;}
-.pedidos h2{font-size:21px;margin:0 0 8px;}
+.pedidos h2{font-size:19px;margin:0 0 8px;}
 .pedido-tarjeta{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-sm);padding:16px;margin:0 0 12px;overflow-wrap:anywhere;scroll-margin-top:16px;}
 .pedido-seleccionada{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft), var(--shadow-sm);}
 .aviso-pedido{margin:0 0 12px;}
@@ -239,7 +240,7 @@ button.aviso-item:hover{border-color:var(--accent);}
 .como-llegar .btn.ancho + .btn.ancho{margin-top:10px;}
 .pedido-destacado{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft), var(--shadow-sm);}
 .pedido-limite{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--clay-text);}
-.pedido-dia{font-size:21px;font-weight:700;line-height:1.2;margin:0 0 6px;}
+.pedido-dia{font-size:19px;font-weight:700;line-height:1.2;margin:0 0 6px;}
 .pedido-datos p{margin:0 0 2px;font-size:15px;line-height:1.45;color:var(--ink-soft);}
 .pedido-datos b{color:var(--ink);font-weight:600;}
 .pedido-datos + .btn{margin-top:14px;}
@@ -261,11 +262,11 @@ button.aviso-item:hover{border-color:var(--accent);}
 
 /* ---- Guía (etapa 4, 02/11/2026) ---- */
 .tarjeta-guia{background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;padding:16px;margin-bottom:18px;}
-.tarjeta-guia h2{font-size:20px;margin:0 0 4px;}
+.tarjeta-guia h2{font-size:18px;line-height:1.25;margin:0 0 4px;}
 .tarjeta-guia p{font-size:15px;margin:4px 0 12px;line-height:1.45;}
 /* El día del sitting (etapa 7): la tarjeta del inicio y el cierre. */
 .tarjeta-dia{background:var(--paper);border:1px solid var(--accent);border-radius:12px;padding:16px;margin-bottom:18px;}
-.tarjeta-dia h2{font-size:20px;margin:0 0 4px;}
+.tarjeta-dia h2{font-size:18px;line-height:1.25;margin:0 0 4px;}
 .tarjeta-dia .dia-cuando{font-size:16px;font-weight:600;margin:0 0 2px;}
 .tarjeta-dia .dia-estado{font-size:15px;line-height:1.45;margin:6px 0;padding:8px 12px;border-radius:10px;background:var(--accent-soft);}
 .tarjeta-dia .dia-botones{margin-top:12px;}
@@ -463,34 +464,70 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
    carga (50) y de los toasts y modales. */
 .franja-notch{position:fixed;top:0;left:0;right:0;height:var(--sa-top);background:var(--bg);z-index:45;}
 
-/* ---- La tarjeta de hoy (rediseño, 27/12/2026, dia.js; maqueta docs/maquetas/app-ninera.html) ----
-   La hora grande, el recorrido y un solo botón. La línea entre dos pasos la dibuja el segundo, de centro a centro. */
-.dia-hoy{margin-bottom:22px;overflow-wrap:anywhere;}
-.dia-caja{background:var(--paper);border:1.5px solid var(--clay);border-radius:22px;padding:18px;}
-.dia-hoy .dia-cuando{font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-.01em;}
-.dia-donde{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--ink-soft);}
-.dia-donde b{color:var(--ink);font-weight:600;}
-.recorrido{display:flex;list-style:none;margin:18px 0 16px;padding:0;}
-.paso{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.3;color:var(--ink-soft);text-align:center;}
-.paso + .paso::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line);}
-.paso.hecho + .paso::before{background:var(--good);}
-.paso-marca{position:relative;z-index:1;display:grid;place-items:center;width:28px;height:28px;margin-bottom:8px;border:2px solid var(--line);border-radius:50%;background:var(--paper);font-size:13px;font-weight:600;}
-.paso.hecho .paso-marca{background:var(--good);border-color:var(--good);color:#fff;}
-.paso.ahora .paso-marca{border-color:var(--clay);box-shadow:0 0 0 5px var(--clay-soft);color:var(--ink);}
-.paso.ahora{color:var(--ink);font-weight:600;}
-.paso-hora{font-variant-numeric:tabular-nums;font-size:12.5px;}
-.dia-hoy .dia-estado{margin:0 0 12px;padding:9px 12px;border-radius:12px;background:var(--accent-soft);font-size:14.5px;line-height:1.45;}
-.dia-hoy .dia-botones .helper{margin:0;text-align:center;font-size:14.5px;}
+/* ---- El inicio (diseño nuevo, 27/12/2026; maqueta aprobada docs/maquetas/apps/) ----
+   Un bloque de color arriba con el saludo y lo de hoy: qué está pasando, el dibujo y un solo botón, que se desliza (base.js).
+   Blanco sobre #565DA6 da 6:1. La línea entre dos pasos del recorrido la dibuja el segundo, de centro a centro. */
+.pantalla-inicio{padding-top:0;}
+.bloque-hoy{--col:16px;margin:0 -16px 24px;padding:calc(18px + var(--sa-top)) var(--col) 22px;background:#565DA6;color:#fff;border-radius:0 0 30px 30px;overflow:hidden;}
+/* El color llega a los bordes también en la tablet y la compu; el contenido queda en su columna. */
+@media (min-width:460px){ .bloque-hoy{--col:calc(50vw - 214px);margin-inline:calc(214px - 50vw);} }
+.bloque-hoy .cabecera-inicio{margin-bottom:0;}
+.pantalla .bloque-hoy h1{font-size:18px;font-weight:600;line-height:1.3;}
+.bloque-hoy .fecha-hoy{margin:0;color:#E1E2F6;}
+.bloque-hoy .campanita{background:rgba(255,255,255,.14);border-color:transparent;color:#fff;}
+.bloque-hoy .campanita-punto{border-color:#565DA6;}
+.bloque-hoy :is(button,a):focus-visible{outline-color:#fff;}
+.bloque-hoy :is(.aviso-apagado,.tarjeta-dia,.confirmbox) :is(button,a):focus-visible{outline-color:var(--accent);}
+.bloque-hoy #inicio-avisos:not(:empty),.bloque-hoy #inicio-cambios:not(:empty){margin-top:16px;color:var(--ink);}
+.bloque-hoy #inicio-avisos > *,.bloque-hoy #inicio-cambios > :last-child{margin-bottom:0;}
+.bloque-hoy .tarjeta-dia{color:var(--ink);}
+#inicio-dia .tarjeta-dia{margin:16px 0 0;}
+#inicio-proximo:empty{display:none;}
+.dia-hoy{margin-top:18px;overflow-wrap:anywhere;}
+.dia-hoy + .dia-hoy{margin-top:26px;padding-top:24px;border-top:1px solid rgba(255,255,255,.25);}
+.dia-hoy .dia-cuando{font-size:clamp(28px,8vw,34px);font-weight:700;line-height:1.05;letter-spacing:-.01em;text-wrap:balance;}
+.dia-donde{margin:6px 0 0;font-size:15px;line-height:1.45;color:#E1E2F6;}
+.dia-donde b,.dia-horario{color:#fff;font-weight:600;}
+.escena{display:block;width:min(62%,270px);height:auto;margin:10px auto 0;overflow:visible;}
+.dia-pie{position:relative;margin:-1px calc(var(--col)*-1) 0;padding:16px var(--col) 0;background:#3B4184;}
+.bloque-hoy:has(.dia-hoy:last-child .dia-pie){padding-bottom:0;}
+.dia-hoy:last-child .dia-pie{padding-bottom:18px;}
+.recorrido{display:flex;list-style:none;margin:0 0 16px;padding:0;}
+.paso{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;font-size:12.5px;line-height:1.3;color:#D5D7F0;text-align:center;}
+.paso + .paso::before{content:"";position:absolute;top:10px;right:50%;width:100%;height:2px;background:#656CB0;}
+.paso.hecho + .paso::before{background:#fff;}
+.paso-marca{position:relative;z-index:1;display:grid;place-items:center;width:22px;height:22px;margin-bottom:5px;border:2px solid #7F86C6;border-radius:50%;background:#3B4184;font-size:11px;font-weight:700;}
+.paso.hecho .paso-marca{background:#fff;border-color:#fff;color:#3B4184;}
+.paso.ahora .paso-marca{border-color:#F2A5A7;color:#fff;}
+.paso.ahora{color:#fff;font-weight:600;}
+.paso-hora{font-variant-numeric:tabular-nums;}
+.dia-hoy .dia-estado{margin:0 0 12px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.12);font-size:14px;line-height:1.45;}
+.dia-hoy .dia-botones .helper{margin:0;text-align:center;font-size:14.5px;color:#E1E2F6;}
+.dia-llegar .btn.ancho{min-height:48px;background:rgba(255,255,255,.12);border-color:transparent;color:#fff;}
 .dia-hoy .btn.ancho,.pedido-tarjeta .btn.ancho{border-radius:14px;}
 .dia-llegar:not(:empty){margin-top:10px;}
 .dia-llegar .como-llegar{margin:10px 0 0;}
 .dia-hoy .dia-error{margin:12px 0 0;}
-.dia-algo{display:block;margin:6px auto -8px;padding:8px 18px;min-height:44px;background:none;border:none;color:var(--clay-text);font:600 15px 'Inter',sans-serif;cursor:pointer;}
-.dia-atajos{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin-top:12px;}
-.dia-atajo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:16px;color:var(--ink);font:600 14.5px/1.3 'Inter',sans-serif;text-align:left;cursor:pointer;transition:border-color var(--ease);}
-.dia-atajo:hover{border-color:var(--accent);}
-.dia-atajo .icono{color:var(--accent);margin-bottom:6px;}
-.dia-atajo small{font-weight:400;font-size:13px;color:var(--ink-soft);}
+.dia-hoy .dia-error:empty{display:none;}
+.desliza{position:relative;display:block;width:100%;min-height:56px;padding:0 24px 0 62px;border:none;border-radius:28px;background:#fff;color:#3B4184;font:600 16px 'Inter',sans-serif;text-align:center;overflow:hidden;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
+.desliza:focus-visible{border-radius:28px;}
+.desliza[aria-busy]{padding:0 24px;cursor:default;}
+.desliza-perilla{position:absolute;left:4px;top:4px;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--clay);color:#3A1517;transition:transform .34s cubic-bezier(.32,.72,0,1);}
+.desliza.arrastrando .desliza-perilla{transition:none;}
+.desliza-perilla .icono{width:20px;height:20px;stroke-width:2.4;}
+.desliza-texto{display:block;transition:opacity .16s ease;}
+.dia-atajos{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;margin-top:12px;}
+.dia-atajo{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:60px;padding:8px 2px;background:none;border:none;border-radius:14px;color:#fff;font:500 12.5px/1.25 'Inter',sans-serif;text-align:center;overflow-wrap:break-word;cursor:pointer;}
+.dia-atajo:hover{background:rgba(255,255,255,.1);}
+/* La semana de un vistazo: arriba de la lista de próximos sittings. */
+.semana{display:grid;grid-template-columns:repeat(7,1fr);list-style:none;margin:10px 0 4px;padding:8px 4px;background:var(--paper);border:1px solid var(--line);border-radius:18px;}
+.semana button{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;min-height:64px;padding:6px 0;background:none;border:none;border-radius:12px;color:var(--ink-soft);font:500 12px 'Inter',sans-serif;cursor:pointer;}
+.semana button:disabled{cursor:default;}
+.semana b{font:600 17px 'Baloo 2',sans-serif;}
+.semana i{width:6px;height:6px;border-radius:50%;}
+.semana button:not(:disabled) b{color:var(--ink);font-weight:700;}
+.semana button:not(:disabled) i{background:var(--clay);}
+@media (prefers-reduced-motion: reduce){ .desliza-perilla,.desliza-texto{transition:none;} }
 /* La hoja de "Algo pasó": pegada abajo en el celular; más ancho, el cuadro del modal de siempre. */
 .hoja-opciones .btn.ancho{border-radius:14px;color:var(--ink);}
 .hoja-olvidos{margin-top:18px;}
