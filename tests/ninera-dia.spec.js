@@ -6,7 +6,7 @@
 // Ana tiene un sitting hoy, domingo 04/10/2026, de 18:00 a 22:00 en lo de Familia Prueba Uno (Pocitos). Datos
 // inventados.
 const { test, expect } = require('@playwright/test');
-const { abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
 const { errorRpc } = require('./support/rpc-ninera');
 const { ID, datosBase } = require('./support/datos');
 
@@ -73,6 +73,7 @@ test.describe('la tarjeta del día', () => {
     await expect(botones(page)).toHaveClass(/primary/);
     await algoPaso(page);
     await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Ya entré']);
+    await expect.poll(() => bajosParaElDedo(page, '#modal-ninera button')).toEqual([]); // la hoja entra agrandándose
     await cerrarHoja(page);
     // La tarjeta va arriba de todo, antes de los pedidos y los sittings.
     const orden = await page.evaluate(() => [...document.querySelectorAll('main > *')].map(x => x.id).filter(Boolean));

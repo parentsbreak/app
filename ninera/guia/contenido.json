@@ -204,14 +204,14 @@
           "e": "Agua fresca corriendo y tapar con algo limpio. Nunca hielo ni remedios caseros."
         },
         {
-          "q": "Un chico convulsiona con fiebre. ¿Qué no hacés?",
+          "q": "Un chico convulsiona con fiebre. ¿Qué hacés?",
           "o": [
-            "Ponerlo de costado",
-            "Mirar cuánto dura",
-            "Meterle algo en la boca"
+            "Le ponés algo en la boca para que no se muerda",
+            "Lo ponés de costado, lo protegés y mirás cuánto dura",
+            "Lo metés en la ducha fría"
           ],
-          "a": 2,
-          "e": "Nunca nada en la boca. De costado, proteger y mirar el reloj."
+          "a": 1,
+          "e": "De costado, proteger la cabeza y mirar el reloj. Nunca nada en la boca."
         },
         {
           "q": "Un bebé de 8 meses se atraganta, no llora ni tose.",

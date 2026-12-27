@@ -266,7 +266,7 @@ test.describe('Pegar WhatsApp: del mensaje al ticket', () => {
     await page.fill('#pedido-hijo-edad', '6');
     e.fallar = ({ tabla, metodo }) => (tabla === 'hijos_familia' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined);
     await page.locator('#pedido-chicos button', { hasText: 'Guardar' }).click();
-    await expect(page.locator('#pedido-chicos')).toContainText('falla simulada');
+    await expect(page.locator('#pedido-chicos')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#pedido-chicos')).toContainText('Faltan los chicos');
     await expect(page.locator('#pedido-hijo-edad')).toHaveValue('6');
     verificarLimpio(e, { ignorar: [/status of 500/] });
@@ -348,7 +348,7 @@ test.describe('Pegar WhatsApp: dudas, horarios y traslados', () => {
     await armar(page);
     e.fallar = ({ tabla, metodo }) => (tabla === 'pedidos_whatsapp' && metodo === 'PATCH' ? { status: 500, message: 'falla simulada' } : undefined);
     await page.locator('#pedido-ticket-dudas button', { hasText: 'Ya lo confirmé' }).click();
-    await expect(page.locator('#pedido-ticket-dudas')).toContainText('No se guardó: falla simulada');
+    await expect(page.locator('#pedido-ticket-dudas')).toContainText('No se guardó: probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#pedido-ticket-dudas .pedido-duda')).toHaveCount(1);
     verificarLimpio(e, { ignorar: [/status of 500/] });
   });
@@ -476,7 +476,7 @@ test.describe('Pegar WhatsApp: fallas y dos admins', () => {
     [422, 'El asistente no devolvió un ticket válido. Probá de nuevo o cargalo a mano.'],
     [429, 'Llegaste al máximo de pedidos de hoy, avisale a Diego'],
     [502, 'No se pudo hablar con el asistente: probá de nuevo'],
-    [503, 'La clave de Anthropic no es válida: avisale a Diego'],
+    [503, 'no está disponible en este momento: avisale a Diego'],
   ];
   for (const [status, mensaje] of CASOS) {
     test(`la función responde ${status}: se ve su mensaje y el texto pegado sigue ahí`, async ({ page }) => {
@@ -504,7 +504,7 @@ test.describe('Pegar WhatsApp: fallas y dos admins', () => {
     await page.unroute('**/functions/v1/pedido-whatsapp');
     await page.route('**/functions/v1/pedido-whatsapp', r => r.fulfill({ status: 504, contentType: 'text/plain', body: 'upstream timeout' }));
     await boton(page, 'Armar pedido').click();
-    await expect(page.locator('#pedido-pegar-warn')).toContainText('El asistente no respondió (error 504): probá de nuevo.');
+    await expect(page.locator('#pedido-pegar-warn')).toContainText('El asistente no respondió, probá de nuevo.');
     await expect(page.locator('#pedido-texto')).toHaveValue(TEXTO);
     verificarLimpio(e, { ignorar: [/Failed to load resource/, /status of 504/] });
   });
@@ -558,7 +558,7 @@ test.describe('Pegar WhatsApp: fallas y dos admins', () => {
     await esEsta(page);
     e.fallar = ({ tabla, metodo }) => (tabla === 'solicitudes' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined);
     await boton(page, 'Revisar y elegir niñeras').click();
-    await expect(warnTicket(page)).toContainText('falla simulada');
+    await expect(warnTicket(page)).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     expect(e.db.pedidos_whatsapp[0].estado).toBe('borrador');
     expect(e.db.pedidos_whatsapp[0].solicitud_id).toBeNull();
     e.fallar = null;
@@ -742,7 +742,7 @@ test.describe('Pegar WhatsApp: pedido repetido (06/11/2026)', () => {
     e.fallar = ({ tabla, metodo }) => (tabla === 'pedidos_whatsapp' && metodo === 'PATCH' ? { status: 500, message: 'falla simulada' } : undefined);
     await avisoRepetido(page).locator('button', { hasText: 'Ver el que ya está' }).click();
     await expect(modal(page).locator('h2')).toHaveText('Familia Prueba Uno');
-    await expect(toastCon(page, 'No se pudo descartar el mensaje pegado', '.bad')).toContainText('falla simulada');
+    await expect(toastCon(page, 'No se pudo descartar el mensaje pegado', '.bad')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     expect(e.db.pedidos_whatsapp.find(p => p.texto !== 'otro mensaje').estado).toBe('borrador');
     expect(escrituras(e, 'solicitudes', 'POST')).toHaveLength(0);
     verificarLimpio(e, { ignorar: [/status of 500/] });

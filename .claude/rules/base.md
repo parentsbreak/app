@@ -51,6 +51,8 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
   niñera, `generar_previstos_fijos` solo para admins y el cron, e ida y vuelta de la migración
   (aplicar, deshacer, aplicar). `supabase/pruebas/catalogo_seguridad.sql`: la lista permitida de
   funciones `security definer` que pueden ejecutar `authenticated` y `anon`.
+- `supabase/pruebas/cuentas_sueltas.sql` (27/12/2026): qué cuenta se puede borrar para liberar un celular, soltar el link que no se pudo usar y
+  la cuenta que se va al eliminar la niñera. Contra Auth de verdad, en `beta/permisos.spec.js`.
 - `supabase/pruebas/limpiar_registros.sql` (28/12/2026): la limpieza de cada noche (`limpiar_registros`: el registro del cron a los 7 días, los
   avisos a los 180). Un tipo de aviso cuya clave evita repetirlo para siempre se suma a los que no se borran (hoy `guia` y `carsitting`).
 - `supabase/pruebas/cuentas_familias.sql` (27/12/2026): los adultos de dos familias, una niñera, una admin y cuentas cruzadas por error; qué
@@ -107,7 +109,7 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
   enmascarado, `es_reset`); `POST {token, password}` → crea o resetea la cuenta con la clave de
   servicio y la vincula. Errores: 400 `token`, 404 `no_existe`, 410 `vencido`, 403 `inactiva`, 400
   `password_corta` (también si Auth no acepta la contraseña, `weak_password`), 409
-  `celular_invalido`. Si vincular la cuenta nueva falla, la borra de Auth (sin huérfanas) y da 500.
+  `celular_invalido` o `celular_en_uso`. Si vincular la cuenta nueva falla, la borra de Auth (sin huérfanas) y da 500.
   Nunca devuelve el celular entero ni loguea la contraseña. La lógica en `cuenta.ts`, con tests de
   Deno (`cuenta_test.ts`).
 - `enviar-push-urgentes` V11 (26/10/2026) manda solo a `push_subscriptions` con `user_id` nulo

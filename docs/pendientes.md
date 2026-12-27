@@ -115,12 +115,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Perfil de la niñera (27/10/2026): un segmento de zona que no es un grupo de `zona_grupos` se pierde cuando
   ella guarda desde la app. Pregunta de producto para Diego: ¿se conserva o se descarta?
 - `.ics` de "Próximos sittings" (27/10/2026): falta probar la descarga en la app instalada en un iPhone real.
-- `ninera-cuenta`: con `email_exists` (cuenta huérfana de un alta anterior, por ejemplo si falló
-  borrarla) buscar el usuario por mail y vincularlo; hoy da 500 en cada reintento.
-- `ninera-cuenta`: en un reset con dos pedidos en paralelo gana el último `updateUserById`; conviene
-  marcar el link usado antes de actuar y liberarlo si falla.
-- Un reset de contraseña no cierra las sesiones viejas de la niñera en otros dispositivos.
-- `eliminarNinera` con cuenta deja el usuario de Auth y sus suscripciones push.
+- Al eliminar una niñera quedan sus archivos de `ninieras-privado` (firma, certificado, fotos del auto): borrarlos también (27/12/2026).
 - Simulador: las llamadas de auth (`/auth/v1/token`, `/logout`) van a `estado.escrituras` y pasan
   por `estado.fallar`; separarlas en `estado.auth` cuando moleste.
 - Los textos provisorios de `textos-provisorios.md` esperan la confirmación de las dueñas.

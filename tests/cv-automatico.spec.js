@@ -349,7 +349,7 @@ test.describe('"Guardar y generar CV"', () => {
     const e = await abrirCv(page);
     e.fallar = ({ tabla, metodo }) => tabla === 'ninieras' && metodo === 'PATCH' ? { status: 500, message: 'se cayó' } : null;
     await botonGenerar(page).click();
-    await expect(toasts(page).last()).toContainText('No se pudo guardar el CV: se cayó. No se guardó nada.');
+    await expect(toasts(page).last()).toContainText('No se pudo guardar el CV: probá de nuevo y avisale a Diego si sigue pasando. No se guardó nada.');
     expect(subidas(e)).toHaveLength(1);
     const subida = subidas(e)[0].tabla.split('/ninieras-fotos/')[1];
     expect(borradosFotos(e).map(w => JSON.parse(w.cuerpo))).toEqual([{ prefixes: [subida] }]);

@@ -226,7 +226,7 @@ test.describe('ficha de la niñera: fila "App" e "Invitar a la app"', () => {
     const casos = [
       ['celular_invalido', 'No se pudo crear el link: el celular no es válido'],
       ['no_autorizada', 'No se pudo crear el link: tu cuenta no tiene permiso'],
-      ['otra cosa rara', 'No se pudo crear el link: otra cosa rara'],
+      ['otra cosa rara', 'No se pudo crear el link: probá de nuevo y avisale a Diego si sigue pasando'],
     ];
     for (const [mensaje, aviso] of casos) {
       await page.unroute(/rest\/v1\/rpc\/crear_invitacion_ninera/);

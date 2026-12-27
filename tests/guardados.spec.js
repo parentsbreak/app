@@ -110,7 +110,7 @@ test.describe('doble toque en Guardar', () => {
     e.fallar = ({ tabla }) => tabla === 'gastos_generales' ? { message: 'se cayó la base' } : undefined;
     const boton = page.locator('#editmodal button', { hasText: 'Agregar gasto' });
     await boton.click();
-    await expect(toasts(page).last()).toContainText('se cayó la base');
+    await expect(toasts(page).last()).toContainText('avisale a Diego si sigue pasando');
     await expect(boton).toBeEnabled();
     await expect(boton).toHaveText('Agregar gasto');
     e.fallar = null;
@@ -178,7 +178,8 @@ test.describe('si la base falla, nunca se muestra éxito', () => {
         await expect(page.locator('#editmodal')).toHaveCount(1);
         const textos = await toasts(page).allInnerTexts();
         const avisos = textos.join(' | ') + ' ' + (await page.locator('#editmodal .warnbox').allInnerTexts()).join(' | ');
-        expect(avisos).toMatch(/No se pudo|Error|falla simulada|conexión/i);
+        expect(avisos).toMatch(/No se pudo|conexión/i);
+        expect(avisos, 'el mensaje técnico no se muestra').not.toMatch(/falla simulada|fetch/i);
         expect(await page.locator('.toaststack .toast.good').count(), 'ningún aviso de éxito').toBe(0);
         verificarLimpio(e, { ignorar: IGNORAR_RED });
       });
@@ -300,7 +301,7 @@ test.describe('terminar un fijo desde una fecha (antes "Quitar" lo borraba)', ()
     await page.evaluate(id => verFamilia(id), ID.fUno);
     await page.locator('#editmodal button', { hasText: 'Terminar' }).click();
     await page.locator('#editmodal button', { hasText: 'Terminar el fijo' }).click();
-    await expect(page.locator('#terminar-warn')).toContainText('falta la migración');
+    await expect(page.locator('#terminar-warn')).toContainText('no tiene vigencia de los fijos');
     expect(e.escrituras).toEqual([]);
     // 404: tablas nuevas (saldo a favor) que la base sin migrar todavía no tiene. La lectura de "Pedidos en curso" de
     // Hoy pide columnas de la etapa 5 y la base sin migrar responde 400 (sin ellas no muestra nada, 01/11/2026). La
