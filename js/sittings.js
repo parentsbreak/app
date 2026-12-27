@@ -675,7 +675,7 @@ async function verHistorialSitting(id){
   if(!document.getElementById('sit-historial-box')) return;
   if(error){
     const sinTabla = error.code==='PGRST205' || error.code==='42P01' || /sittings_historial/.test(error.message||'');
-    box.innerHTML = `<div class="helper">${sinTabla ? 'El historial de cambios todavía no está activado en la base.' : 'No se pudo cargar el historial: '+escaparHtml(error.message)}</div>`;
+    box.innerHTML = `<div class="helper">${sinTabla ? 'El historial de cambios todavía no está activado en la base.' : 'No se pudo cargar el historial: '+escaparHtml(motivoError(error))}</div>`;
     return;
   }
   if(!data || !data.length){ box.innerHTML = '<div class="helper">Sin cambios registrados desde que se activó el historial.</div>'; return; }
@@ -740,7 +740,7 @@ async function abrirModalSitForm(id=null){
   // que se escribiera. Ahora, si no está en la lista, se trae de la base.
   if(id && !r){
     const { data, error } = await sb.from('sittings_traslados').select('*').eq('id', id).maybeSingle();
-    if(error || !data){ toast('No se pudo abrir ese registro'+(error ? ': '+error.message : ': ya no existe.'), 'bad'); return; }
+    if(error || !data){ toast('No se pudo abrir ese registro'+(error ? ': '+motivoError(error) : ': ya no existe.'), 'bad'); return; }
     r = data;
   }
   sitEditId = id;
@@ -1092,7 +1092,7 @@ async function crearNineraRapida(){
   const val = document.getElementById('sit-ninera').value.trim();
   if(!val) return;
   const { data, error } = await sb.from('ninieras').insert({nombre:val, activa:true}).select().single();
-  if(error){ toast('No se pudo crear la niñera: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo crear la niñera: '+motivoError(error), 'bad'); return; }
   sitNinieras.push(data);
   sitNineraSel = data;
   document.getElementById('sit-ninera-create').innerHTML = '<div style="font-size:11.5px;color:var(--good);font-weight:600;">Niñera creada.</div>';
@@ -1287,7 +1287,7 @@ async function eliminarIncidente(id){
   const ok = await confirmarAccion('¿Eliminar este incidente? No se puede deshacer.');
   if(!ok) return;
   const { error } = await sb.from('incidentes').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   toast('Incidente eliminado.');
   cargarIncidentes();
 }
@@ -1333,7 +1333,7 @@ async function eliminarIncidenteFicha(incId, containerId, tipo, id, nombre){
   const ok = await confirmarAccion('¿Eliminar este incidente? No se puede deshacer.');
   if(!ok) return;
   const { error } = await sb.from('incidentes').delete().eq('id', incId);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   toast('Incidente eliminado.');
   renderIncidentesEnFicha(containerId, tipo, id||null, nombre);
   cargarIncidentes(); // por si el panel general de Sittings también está montado detrás del modal
@@ -1824,7 +1824,7 @@ async function guardarTarifaFamiliaDesdeSitting(){
   const pagoH = pagoInputEl ? (Number(pagoInputEl.value)||0) : (Number(sitFamiliaSel.pago_hora)||0);
   if(!cobroH && !pagoH){ toast('Cargá al menos uno de los dos valores.', 'bad'); return; }
   const { error } = await sb.from('familias').update({cobro_hora:cobroH||null, pago_hora:pagoH||null}).eq('id', sitFamiliaSel.id);
-  if(error){ toast('No se pudo guardar la tarifa: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar la tarifa: '+motivoError(error), 'bad'); return; }
   sitFamiliaSel.cobro_hora = cobroH||null;
   sitFamiliaSel.pago_hora = pagoH||null;
   const enLista = sitFamilias.find(f=>f.id===sitFamiliaSel.id);
@@ -1968,7 +1968,7 @@ async function guardarSitting(){
   if(esFaltaColumnaVariantes(res.error)){ sinMotivo = true; delete registro.precio_variantes; res = await escribir(); }
   const error = res.error;
   if(!sitEditId) sitGuardadoId = res.data?.id || null;
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   if(sinMotivo) toast('Se guardó, pero sin el motivo del precio: falta actualizar la base. Avisale a Diego.', 'bad');
   // Si falla un gasto, el registro ya está guardado: se dice qué faltó y no se muestra
   // además el "Registro guardado" en verde (06/10/2026).
@@ -1999,7 +1999,7 @@ async function guardarSitting(){
         toast('Registro guardado, la asignación fija no se creó.');
       } else {
       const { error: errAsig } = await escribirAsignacion(p=>sb.from('asignaciones').insert(p), nuevoFijo);
-      if(errAsig) toast('El registro se guardó, pero la asignación fija falló: '+errAsig.message, 'bad');
+      if(errAsig) toast('El registro se guardó, pero la asignación fija falló: '+motivoError(errAsig), 'bad');
       else { await sincronizarPrevistosFijos(); toast(falloGastos ? 'La asignación fija se creó.' : 'Registro guardado y asignación fija creada.'); }
       }
     }
@@ -2134,7 +2134,7 @@ async function aplicarEdicionGastoExtra(g, { concepto, monto, archivo }){
   const avisos = [];
   if(cambiaMonto && g.ajuste_id){
     const { error: eAj } = await sb.from('ajustes_saldo').update({ monto: -monto }).eq('id', g.ajuste_id);
-    if(eAj) avisos.push('el saldo a favor no se actualizó ('+eAj.message+')');
+    if(eAj) avisos.push('el saldo a favor no se actualizó ('+motivoError(eAj)+')');
   }
   if(rutaNueva && g.comprobante){
     const { error: eRm } = await sb.storage.from('comprobantes').remove([g.comprobante]);
@@ -2194,7 +2194,7 @@ async function guardarGastosExtra(sitId, lista, registro){
     const ext = (g.archivo.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,'') || 'jpg';
     const ruta = `${sitId}/${crypto.randomUUID()}.${ext}`;
     const { error: eUp } = await sb.storage.from('comprobantes').upload(ruta, g.archivo, { upsert:false });
-    if(eUp) return fallo(i, `no se pudo subir el ticket de "${g.concepto}" (${eUp.message}).`);
+    if(eUp) return fallo(i, `no se pudo subir el ticket de "${g.concepto}" (${motivoError(eUp)}).`);
     let ajusteId = null;
     if(g.pagado_por==='familia'){
       const fechaTxt = new Date(registro.fecha+'T12:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'2-digit'});
@@ -2202,7 +2202,7 @@ async function guardarGastosExtra(sitId, lista, registro){
         sujeto:'familia', familia_id: registro.familia_id, ninera_id:null, nombre: registro.familia_nombre,
         monto: -g.monto, motivo: `Gasto extra que pagó la familia: ${g.concepto} (${fechaTxt})`, creado_por: registradoPorUsuario() || null,
       }).select('id').single();
-      if(eAj){ await sb.storage.from('comprobantes').remove([ruta]); return fallo(i, `no se pudo cargar el saldo a favor de "${g.concepto}" (${eAj.message}).`); }
+      if(eAj){ await sb.storage.from('comprobantes').remove([ruta]); return fallo(i, `no se pudo cargar el saldo a favor de "${g.concepto}" (${motivoError(eAj)}).`); }
       ajusteId = aj.id;
     }
     const { error: eG } = await sb.from('gastos_extra').insert({
@@ -2212,19 +2212,19 @@ async function guardarGastosExtra(sitId, lista, registro){
     });
     if(eG && g.absorbe_pb && /absorbe_pb/.test(eG.message||'')){
       await sb.storage.from('comprobantes').remove([ruta]);
-      return fallo(i, `"${g.concepto}" no se guardó: la base todavía no tiene "lo absorbe Parents Break" (falta la migración, avisale a Diego).`);
+      return fallo(i, `"${g.concepto}" no se guardó: la base todavía no tiene "lo absorbe Parents Break" (avisale a Diego).`);
     }
     if(eG){
       if(ajusteId) await sb.from('ajustes_saldo').delete().eq('id', ajusteId);
       await sb.storage.from('comprobantes').remove([ruta]);
-      return fallo(i, `no se pudo guardar el gasto "${g.concepto}" (${eG.message}).`);
+      return fallo(i, `no se pudo guardar el gasto "${g.concepto}" (${motivoError(eG)}).`);
     }
   }
   return null;
 }
 async function verComprobanteGasto(ruta){
   const { data, error } = await sb.storage.from('comprobantes').createSignedUrl(ruta, 600);
-  if(error || !data?.signedUrl){ toast('No se pudo abrir el ticket'+(error?': '+error.message:'.'), 'bad'); return; }
+  if(error || !data?.signedUrl){ toast('No se pudo abrir el ticket'+(error?': '+motivoError(error):'.'), 'bad'); return; }
   window.open(data.signedUrl, '_blank', 'noopener');
 }
 async function quitarGastoExtra(gastoId, sitId){
@@ -2237,7 +2237,7 @@ async function quitarGastoExtra(gastoId, sitId){
     if(aj && Number(aj.aplicado)){ toast('El saldo a favor de ese gasto ya se usó en un cobro: no se puede quitar.', 'bad'); return; }
   }
   const { error } = await sb.from('gastos_extra').delete().eq('id', gastoId);
-  if(error){ toast('No se pudo quitar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo quitar: '+motivoError(error), 'bad'); return; }
   const avisos = [];
   if(g.ajuste_id){ const { error: e2 } = await sb.from('ajustes_saldo').delete().eq('id', g.ajuste_id); if(e2) avisos.push('el saldo a favor'); }
   const { error: e3 } = await sb.storage.from('comprobantes').remove([g.comprobante]); if(e3) avisos.push('el ticket');
@@ -2256,14 +2256,14 @@ async function gastosDelRegistroABorrar(sitId){
   const { data: gastos, error } = await sb.from('gastos_extra').select('*').eq('sitting_id', sitId);
   if(error){
     if(esFaltaTabla(error)){ gastosExtraDisponible = false; return nada; }
-    toast('No se pudieron revisar los gastos extra del registro: '+error.message, 'bad'); return null;
+    toast('No se pudieron revisar los gastos extra del registro: '+motivoError(error), 'bad'); return null;
   }
   if(!gastos || !gastos.length) return nada;
   if(gastos.some(g=>g.cobrado || g.reintegrado)){ toast('Este registro tiene gastos extra que ya se cobraron o se reintegraron: no se puede eliminar.', 'bad'); return null; }
   const ajustes = gastos.map(g=>g.ajuste_id).filter(Boolean);
   if(ajustes.length){
     const { data: ajs, error: eA } = await sb.from('ajustes_saldo').select('id,aplicado').in('id', ajustes);
-    if(eA){ toast('No se pudo revisar el saldo a favor de sus gastos: '+eA.message, 'bad'); return null; }
+    if(eA){ toast('No se pudo revisar el saldo a favor de sus gastos: '+motivoError(eA), 'bad'); return null; }
     if((ajs||[]).some(a=>Number(a.aplicado))){ toast('El saldo a favor de un gasto de este registro ya se usó en un cobro: no se puede eliminar.', 'bad'); return null; }
   }
   return { gastos, ajustes };
@@ -2293,7 +2293,7 @@ async function eliminarSitting(id){
   if(!gastos) return;
   if(!(await confirmarAccion('¿Eliminar este registro? No se puede deshacer.'+textoGastosAlBorrar(gastos)))) return;
   const { error } = await sb.from('sittings_traslados').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   const faltas = await limpiarGastosDeRegistroBorrado(gastos);
   if(faltas.length) toast('Registro eliminado, pero no se pudo borrar '+faltas.join(' ni ')+'.', 'bad');
   else toast('Registro eliminado.');

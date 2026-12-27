@@ -6,7 +6,7 @@
 // Contra el simulador (tests/support/rpc-ficha.js, la misma regla que la base). Ana tiene un sitting hoy, domingo
 // 04/10/2026, de 18:00 a 22:00 en lo de Familia Prueba Uno (Pocitos). Datos inventados.
 const { test, expect } = require('@playwright/test');
-const { abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
 const { errorRpc } = require('./support/rpc-ninera');
 const { ID, datosBase } = require('./support/datos');
 
@@ -192,6 +192,7 @@ test.describe('la ficha de la familia', () => {
     const e = await abrir(page);
     await abrirFicha(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await bajosParaElDedo(page)).toEqual([]);
     await page.screenshot({ path: 'test-results/ninera-ficha-390.png', fullPage: true });
     verificarLimpio(e);
   });

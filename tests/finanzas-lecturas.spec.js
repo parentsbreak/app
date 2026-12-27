@@ -37,7 +37,7 @@ for (const [que, re] of [
     const arreglar = await fallarLecturas(page, re);
     await irAModulo(page, 'finanzas');
     for (const lista of [cobrar(page), pagar(page)]) {
-      await expect(lista).toContainText('falla simulada');
+      await expect(lista).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
       await expect(lista).not.toContainText('$');
     }
     arreglar();
@@ -53,7 +53,7 @@ test('si fallan los fijos, el resumen del mes tampoco muestra cifras', async ({ 
   const e = await abrirApp(page);
   await fallarLecturas(page, /\/rest\/v1\/asignaciones\?/);
   await irAModulo(page, 'finanzas');
-  await expect(page.locator('#fin-movs')).toContainText('falla simulada');
+  await expect(page.locator('#fin-movs')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
   await expect(page.locator('#fin-resultado')).toHaveCount(0);
   verificarLimpio(e, RUIDO);
 });

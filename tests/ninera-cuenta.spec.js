@@ -286,6 +286,7 @@ test.describe('invitación: crear la contraseña desde el link', () => {
       [400, { error: 'token' }, 'Este link no es válido. Pídele uno nuevo al equipo por WhatsApp.'],
       [403, { error: 'inactiva' }, 'Tu cuenta no está activa. Escríbenos por WhatsApp.'],
       [409, { error: 'celular_invalido' }, 'Tu número de celular no es válido. Avísale al equipo para corregirlo.'],
+      [409, { error: 'celular_en_uso' }, 'Ya hay otra cuenta con tu número de celular. Avísale al equipo para corregirlo.'],
       // Error interno (26/10/2026): el texto de la función, que no nombra a nadie; sin texto, el mismo.
       [500, { error: "No pudimos crear tu cuenta. Avisa al equipo de Parents' Break." }, "No pudimos crear tu cuenta. Avisa al equipo de Parents' Break."],
       [502, {}, "No pudimos crear tu cuenta. Avisa al equipo de Parents' Break."],
@@ -376,7 +377,10 @@ test.describe('invitación: crear la contraseña desde el link', () => {
     await page.fill('#inv-pass', 'clave-ficticia-9');
     await page.fill('#inv-pass2', 'clave-ficticia-9');
     await page.click('#inv-btn');
+    // Cambiar la contraseña saca los avisos de todos los celulares de la cuenta (27/12/2026): este los vuelve a guardar.
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions')).toHaveLength(1);
     expect(llamadasFuncion(e)).toEqual([{ token: TOKEN }, { token: TOKEN, password: 'clave-ficticia-9' }]);
     verificarLimpio(e);
   });
@@ -387,17 +391,14 @@ test.describe('login con el celular', () => {
     const e = await abrir(page, { sesion: false });
     await expect(page.locator('#login-celular')).toBeVisible();
     expect(new URL(page.url()).hash).toBe('#login');
-    for (const [i, celular] of ['+598 99 000 001', '099000001', '99 000 001'].entries()) {
+    for (const celular of ['+598 99 000 001', '099000001', '99 000 001']) {
       await page.fill('#login-celular', celular);
       await page.fill('#login-pass', 'clave-ficticia-1');
       await page.click('#login-btn');
-      // Cerrar sesión desuscribe este celular (30/10/2026): al volver a entrar, los avisos están
-      // apagados y se la ofrece cada vez (los avisos son obligatorios, etapa 9; cerrar sesión borra el "Seguir
-      // sin avisos"). La primera entra directo: la suscripción de partida está activa.
-      if (i >= 1) {
-        await expect(page.locator('h1')).toHaveText('Activa los avisos');
-        await omitirAvisos(page, e);
-      }
+      // Al entrar siempre pide activar los avisos (obligatorios, etapa 9): cerrar sesión desuscribe este celular
+      // y borra el "Seguir sin avisos" (30/10/2026), y una marca que haya quedado no vale (27/12/2026).
+      await expect(page.locator('h1')).toHaveText('Activa los avisos');
+      await omitirAvisos(page, e);
       await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
       // El nombre viene en la cuenta: saluda también después de un login sin invitación.
       await expect(page.locator('h1')).toHaveText('Hola, Ana');
@@ -442,6 +443,7 @@ test.describe('login con el celular', () => {
 
     e.fallar = null;
     await page.click('#login-btn');
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     verificarLimpio(e, { ignorar: [RUIDO_4XX, RUIDO_RED] });
   });
@@ -452,6 +454,7 @@ test.describe('login con el celular', () => {
     await page.fill('#login-celular', '099000001');
     await page.fill('#login-pass', 'clave-ficticia-1');
     await page.locator('#login-btn').dblclick();
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     expect(loginsPedidos(e)).toHaveLength(1);
     verificarLimpio(e);
@@ -730,6 +733,22 @@ test.describe('avisos', () => {
     verificarLimpio(e);
   });
 
+  // Con la marca vieja, la app daba los avisos por activos y no le llegaba nada (27/12/2026).
+  test('si la sesión se cerró desde otro lado, al volver a entrar los avisos se vuelven a guardar', async ({ page }) => {
+    const e = await abrir(page, {}, { suscripta: true });
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    // Así queda cuando la sesión se vence con la app cerrada: sin sesión y con la marca puesta.
+    await page.evaluate(() => localStorage.removeItem('sb-ninera-auth'));
+    await page.reload();
+    await page.fill('#login-celular', '099 000 001');
+    await page.fill('#login-pass', 'clave-ficticia-1');
+    await page.click('#login-btn');
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions')).toHaveLength(1);
+    verificarLimpio(e);
+  });
+
   for (const [caso, falla] of [['la base falla', { status: 500, message: 'falla simulada' }], ['sin conexión', 'red']]) {
     test(`si borrar la suscripción no anda (${caso}), la sesión se cierra igual`, async ({ page }) => {
       const e = await abrir(page, {}, { suscripta: true });
@@ -841,6 +860,7 @@ test.describe('arranque con sesión', () => {
     await page.fill('#login-celular', '099000001');
     await page.fill('#login-pass', 'clave-ficticia-1');
     await page.click('#login-btn');
+    await page.getByRole('button', { name: 'Activar avisos' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await esperarSittings(page);
     expect(rpcSecuencia(e)).toEqual(['ninera_actual', 'ninera_mi_perfil', 'ninera_mis_pedidos', 'ninera_mis_sittings']); // la que falló no llegó al simulador

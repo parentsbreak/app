@@ -99,7 +99,7 @@ test.describe('colocación de Enrique: persona externa', () => {
     await escribirPersona(page, 'Marta Externa');
     e.fallar = ({ tabla }) => tabla === 'intermediaciones_enrique' ? { message: 'permiso denegado' } : undefined;
     await boton(page).click();
-    await expect(page.locator('#inter-enrique-warn')).toContainText('permiso denegado');
+    await expect(page.locator('#inter-enrique-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('.toaststack .toast.good')).toHaveCount(0);
     expect(e.db.intermediaciones_enrique).toEqual([]);
     await expect(boton(page)).toBeEnabled();

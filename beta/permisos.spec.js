@@ -144,6 +144,27 @@ test('una niñera sube su foto propuesta y no puede tocar la de otra', async () 
   expect((await practica(`/storage/v1/object/authenticated/ninieras-privado/fotos/${ID.nCarla}/propuesta.jpg`)).status).toBeGreaterThanOrEqual(400);
 });
 
+// Contra Auth de verdad (27/12/2026): acá se ve si la base puede borrar una cuenta y qué se va con ella.
+test('eliminar una niñera borra su cuenta y sus avisos, y nadie más que el servidor puede liberar un celular', async () => {
+  const mail = '59899555001@ninieras.parentsbreak.invalid';
+  const crear = () => exigir(beta, '/auth/v1/admin/users', { metodo: 'POST', cuerpo: { email: mail, password: CLAVE_CUENTAS, email_confirm: true } });
+  const liberar = quien => quien('/rest/v1/rpc/liberar_mail_ninera', { metodo: 'POST', cuerpo: { p_mail: mail, p_cuenta: null } });
+  const ficha = { id: crypto.randomUUID(), nombre: 'Prueba Ficticia', telefono: '099 555 001', activa: true, user_id: (await crear()).id };
+  await exigir(beta, '/rest/v1/ninieras', { metodo: 'POST', cuerpo: ficha });
+  await exigir(beta, '/rest/v1/push_subscriptions', { metodo: 'POST', cuerpo: { usuario: mail, endpoint: 'https://push.invalid/prueba', p256dh: 'x', auth_key: 'x', user_id: ficha.user_id } });
+  const sesion = await entrar(beta, { email: mail });
+  const admin = await como(CUENTAS.admin);
+  for (const quien of [await como(null), await como(CUENTAS.carla), admin]) expect([401, 403]).toContain((await liberar(quien)).status);
+  expect((await admin(`/rest/v1/ninieras?id=eq.${ficha.id}`, { metodo: 'DELETE' })).status).toBe(204);
+  const renovar = await pedir(beta, '/auth/v1/token?grant_type=refresh_token', { metodo: 'POST', clave: beta.clave, cuerpo: { refresh_token: sesion.refresh_token } });
+  expect(renovar.status).toBe(400);
+  expect(await exigir(beta, `/rest/v1/push_subscriptions?user_id=eq.${ficha.user_id}`)).toEqual([]);
+  // El celular queda libre, y el servidor también libera una cuenta que quedó sin ficha.
+  await crear();
+  expect(await exigir(beta, '/rest/v1/rpc/liberar_mail_ninera', { metodo: 'POST', cuerpo: { p_mail: mail, p_cuenta: null } })).toBe(true);
+  expect((await pedir(beta, '/auth/v1/token?grant_type=password', { metodo: 'POST', clave: beta.clave, cuerpo: { email: mail, password: CLAVE_CUENTAS } })).status).toBe(400);
+});
+
 // Prueba la configuración de la beta (beta/config.jsonc). En producción se apaga en el panel de Supabase.
 test('nadie se puede registrar por su cuenta', async () => {
   const r = await pedir(beta, '/auth/v1/signup', { metodo: 'POST', clave: beta.clave, cuerpo: { email: 'nueva@ejemplo.test', password: 'otra-clave-1' } });

@@ -65,7 +65,7 @@ test.describe('editar el horario de un fijo', () => {
     await page.locator('#agenda-fija-edit-cruza').check();
     e.fallar = ({ tabla, metodo }) => (tabla === 'asignaciones' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined);
     await guardarHorario(page).click();
-    await expect(page.locator('#agenda-fija-edit-warn .warnbox')).toContainText('falla simulada');
+    await expect(page.locator('#agenda-fija-edit-warn .warnbox')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('.toaststack .toast', { hasText: 'el fijo va de' })).toHaveCount(0);
     expect(escrituras(e, 'asignaciones', 'PATCH')).toEqual([]);
   });
