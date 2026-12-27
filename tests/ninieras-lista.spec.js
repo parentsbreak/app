@@ -107,6 +107,7 @@ test('eliminar una niñera: cartel importante, y sin confirmar no se borra nada'
   await expect(cartel.locator('h2')).toHaveText('¿Eliminar a Ana Ficticia para siempre?');
   await expect(cartel).toContainText('También se borra para siempre su cuenta de la app: no va a poder entrar más.');
   await expect(cartel).toContainText('No se puede deshacer.');
+  await expect(page.locator('.confirmoverlay')).toHaveCSS('opacity', '1');
   await page.screenshot({ path: 'test-results/eliminar-ninera-390.png' });
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await expect(cartel).toHaveCount(0);
