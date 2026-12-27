@@ -182,4 +182,75 @@ test.describe('cambiar de candidata mientras se escribe', () => {
     expect(await page.evaluate(x => leerBorrador('entrevista:' + x), OTRA)).toBeNull();
     verificarLimpio(e);
   });
+
+  test('tocar "Seguir" enseguida de escribir una entrevista de cero no pisa lo escrito', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Notas de Lucía');
+    await page.waitForTimeout(600);
+    await page.evaluate(async () => { dejarEntrevistaEnPantalla(); await limpiarForm(); });
+    await expect(aviso(page)).toBeVisible();
+    await page.evaluate(() => {
+      const campo = document.getElementById('f-nombre');
+      campo.value = 'Nueva Inventada';
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#entrevista-borrador-aviso .btn.primary').click();
+    });
+    await expect(page.locator('#f-notas')).toHaveValue('Notas de Lucía');
+    await page.waitForTimeout(1000);
+    expect(await page.evaluate(() => leerBorrador('entrevista:nueva')?.nombre)).toBe('Nueva Inventada');
+    verificarLimpio(e);
+  });
+
+  for (const falla of [false, true]) {
+    test(`abrir otra mientras se guarda a medias: cada una con lo suyo${falla ? ' (falla el guardado)' : ''}`, async ({ page }) => {
+      const e = await dosCandidatas(page);
+      await page.fill('#f-notas', 'Notas de Lucía');
+      e.demoraEscrituras = 1200;
+      if (falla) e.fallar = ({ tabla, metodo }) => (tabla === 'entrevistas' && metodo !== 'GET' ? { status: 500, message: 'falla simulada' } : undefined);
+      await page.locator('#btnGuardarEnCurso').click();
+      await abrirCandidata(page, OTRA);
+      await expect(page.locator('#f-nombre')).toHaveValue('Paula Otra');
+      await page.fill('#f-notas', 'Notas de Paula');
+      await expect(page.locator('.toaststack')).toContainText(falla ? 'No se guardó la entrevista de Lucía Muestra' : 'Entrevista guardada a medias');
+      const filas = e.escrituras.filter(w => w.tabla === 'entrevistas' && w.metodo === 'POST').map(w => [].concat(w.cuerpo)[0]);
+      if (!falla) expect(filas.map(f => [f.candidata_id, f.notas])).toEqual([[ID.cIntake, 'Notas de Lucía']]);
+      const contacto = e.escrituras.filter(w => w.tabla === 'candidatas' && w.metodo === 'PATCH');
+      expect(contacto).toHaveLength(1);
+      expect(contacto[0].cuerpo.telefono).not.toBe('097000002');
+      expect(await page.evaluate(() => [entrevistaState.candidataId, entrevistaState.entrevistaId ?? null, document.getElementById('warnArea').textContent])).toEqual([OTRA, null, '']);
+      await page.waitForTimeout(600);
+      expect(await page.evaluate(x => leerBorrador('entrevista:' + x)?.campos['f-notas'], OTRA)).toBe('Notas de Paula');
+      expect(await page.evaluate(x => leerBorrador('entrevista:' + x)?.campos['f-notas'] ?? null, ID.cIntake)).toBe(falla ? 'Notas de Lucía' : null);
+      if (!falla) verificarLimpio(e);
+    });
+  }
+
+  test('abrir otra mientras se guarda la entrevista completa: no se vacía la que se abrió', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.evaluate(() => COMPETENCIAS.forEach(c => document.querySelector(`[data-score="${c.key}:4"]`).click()));
+    await page.fill('#f-notas', 'Notas de Lucía');
+    e.demoraEscrituras = 1200;
+    await page.locator('#btnGuardar').click();
+    await abrirCandidata(page, OTRA);
+    await page.fill('#f-notas', 'Notas de Paula');
+    await expect(page.locator('.toaststack')).toContainText('Candidata guardada');
+    const fila = [].concat(e.escrituras.find(w => w.tabla === 'entrevistas' && w.metodo === 'POST').cuerpo)[0];
+    expect(fila).toMatchObject({ candidata_id: ID.cIntake, notas: 'Notas de Lucía', total: 4 });
+    await expect(page.locator('#f-nombre')).toHaveValue('Paula Otra');
+    await expect(page.locator('#f-notas')).toHaveValue('Notas de Paula');
+    verificarLimpio(e);
+  });
+
+  test('lo que se escribe mientras guarda a medias sigue en su borrador', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Primera parte');
+    e.demoraEscrituras = 1000;
+    await page.locator('#btnGuardarEnCurso').click();
+    await page.fill('#f-notas', 'Primera parte y segunda');
+    await expect(page.locator('.toaststack')).toContainText('Entrevista guardada a medias');
+    await page.waitForTimeout(600);
+    expect(await page.evaluate(x => leerBorrador('entrevista:' + x)?.campos['f-notas'], ID.cIntake)).toBe('Primera parte y segunda');
+    expect(await page.evaluate(() => hayCambiosSinGuardar())).toBe(true);
+    verificarLimpio(e);
+  });
 });
