@@ -253,11 +253,12 @@ document.addEventListener('click', e => {
    cualquier botón (el click llega sin dedo). Un toque lo mueve un poco para mostrar cómo es; al segundo toque pregunta, así
    nadie queda sin poder avisar. */
 let arrastreNinera = null;
-let toquesDesliza = { nombre: '', veces: 0 };
+let gestoDesliza = null; // el último, para saber en el click si fue un toque o un deslizamiento
+let toquesDesliza = { accion: '', veces: 0 };
 document.addEventListener('pointerdown', e => {
   const boton = e.target.closest?.('.desliza');
   if(!boton || boton.disabled || (e.pointerType === 'mouse' && e.button)) return;
-  arrastreNinera = { boton, id: e.pointerId, x0: e.clientX, x: 0, movido: false };
+  arrastreNinera = gestoDesliza = { boton, id: e.pointerId, x0: e.clientX, x: 0, movido: false };
   boton.classList.add('arrastrando');
   try{ boton.setPointerCapture(e.pointerId); }catch(_){ /* el dedo ya se levantó */ }
 });
@@ -282,24 +283,39 @@ function soltarDesliza(e){
   correrPerilla(a.boton, 0);
   // Pudo volver a pintarse la tarjeta mientras deslizaba: el botón viejo no avisa nada.
   if(!a.boton.isConnected || a.boton.disabled) return;
-  if(llego){ toquesDesliza.veces = 0; a.boton.click(); return; }
-  if(a.movido || e.type !== 'pointerup') return;
-  const nombre = a.boton.getAttribute('aria-label');
-  toquesDesliza = { nombre, veces: toquesDesliza.nombre === nombre ? toquesDesliza.veces + 1 : 1 };
-  if(toquesDesliza.veces < 2){ correrPerilla(a.boton, 46); setTimeout(() => correrPerilla(a.boton, 0), 240); return; }
-  toquesDesliza.veces = 0;
-  const { boton } = a;
-  abrirModalNinera(`<h2 class="modal-titulo">¿Avisamos?</h2>
-    <p class="helper">También puedes deslizar el botón hasta el final.</p>
-    <div class="hoja-opciones"><button type="button" class="btn primary ancho" id="desliza-si">${escaparHtml(nombre)}</button></div>`, { hoja: true });
-  document.getElementById('desliza-si').onclick = () => { cerrarModalNinera(); if(boton.isConnected) boton.click(); };
+  if(llego){ toquesDesliza.veces = 0; a.boton.click(); }
 }
 document.addEventListener('pointerup', soltarDesliza);
 document.addEventListener('pointercancel', soltarDesliza);
-// El toque del dedo nunca activa: solo el deslizamiento o el teclado (sin detail).
+
+// El toque se atiende en el click y no al levantar el dedo: ese mismo click caía en el fondo de la hoja y la cerraba.
 document.addEventListener('click', e => {
-  if(e.detail && e.target.closest('.desliza')){ e.preventDefault(); e.stopPropagation(); }
+  const boton = e.target.closest('.desliza');
+  if(!boton || !e.detail) return; // sin detail: el final del deslizamiento, el teclado o la hoja de abajo
+  e.preventDefault();
+  e.stopPropagation();
+  const gesto = gestoDesliza;
+  gestoDesliza = null;
+  if(gesto && gesto.movido) return;
+  const accion = boton.getAttribute('onclick');
+  toquesDesliza = { accion, veces: toquesDesliza.accion === accion ? toquesDesliza.veces + 1 : 1 };
+  // Un click sin dedo antes lo manda un lector de pantalla: no puede deslizar, se le pregunta directo.
+  if(gesto && toquesDesliza.veces < 2){ correrPerilla(boton, 46); setTimeout(() => correrPerilla(boton, 0), 240); return; }
+  toquesDesliza.veces = 0;
+  preguntarDesliza(accion, boton.getAttribute('aria-label'));
 }, true);
+function preguntarDesliza(accion, nombre){
+  abrirModalNinera(`<h2 class="modal-titulo">¿Lo marcamos?</h2>
+    <p class="helper">También puedes deslizar el botón hasta el final.</p>
+    <div class="hoja-opciones"><button type="button" class="btn primary ancho" id="desliza-si">${escaparHtml(nombre)}</button></div>`, { hoja: true });
+  document.getElementById('desliza-si').onclick = () => {
+    cerrarModalNinera();
+    // La tarjeta pudo pintarse de nuevo con la hoja abierta: se busca el botón de ahora, y si ya no está, se dice.
+    const actual = [...document.querySelectorAll('.desliza')].find(b => b.getAttribute('onclick') === accion);
+    if(actual) actual.click();
+    else toast('No se marcó: cambió lo que toca ahora. Míralo en el inicio.', 'bad');
+  };
+}
 
 /* ---- La barra de abajo (rediseño, 23/11/2026; maqueta docs/maquetas/app-ninera.html) ----
    Una sola, fuera de #app: pintar() no la toca, así no parpadea ni pierde el número de Mensajes al cambiar de pantalla.

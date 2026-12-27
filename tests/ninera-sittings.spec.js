@@ -93,6 +93,12 @@ test.describe('próximos sittings en el inicio', () => {
     verificarLimpio(e);
   });
 
+  test('más temprano el mismo día: lo próximo es lo de hoy', async ({ page }) => {
+    const e = await abrir(page, { ahora: '2026-10-04T10:00:00-03:00' });
+    await expect(page.locator('#inicio-proximo')).toHaveText(/^Lo próximo: hoy, 18:00 a 22:00/);
+    verificarLimpio(e);
+  });
+
   test('tocar el de hoy (confirmado): la dirección y "Cómo llegar"; el de mañana (previsto): sin dirección ni botón', async ({ page }) => {
     const e = await abrir(page);
     await tarjetas(page).nth(0).click();

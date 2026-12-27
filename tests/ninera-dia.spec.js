@@ -296,7 +296,7 @@ test.describe('la tarjeta del día', () => {
     await expect(page.locator('#modal-ninera')).toHaveCount(0);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([]);
     await boton.click();
-    await expect(hoja(page).locator('h2')).toHaveText('¿Avisamos?');
+    await expect(hoja(page).locator('h2')).toHaveText('¿Lo marcamos?');
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([]);
     await page.waitForTimeout(700);
     await hoja(page).getByRole('button', { name: 'Estoy saliendo' }).click();
@@ -304,6 +304,34 @@ test.describe('la tarjeta del día', () => {
     await expect(tarjeta(page).locator('h2')).toHaveText('Vas en camino');
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'saliendo' }]);
     verificarLimpio(e);
+  });
+
+  test('con el dedo, dos toques en puntas distintas: la pregunta queda abierta; si cambió lo que toca, lo dice', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await ctx.newPage();
+    const e = await abrir(page, { hora: '17:00' });
+    const boton = tarjeta(page).getByRole('button', { name: 'Estoy saliendo' });
+    await boton.tap({ position: { x: 40, y: 28 } });
+    await page.waitForTimeout(400);
+    await boton.tap({ position: { x: 280, y: 28 } });
+    await page.waitForTimeout(900);
+    await expect(hoja(page).locator('h2')).toHaveText('¿Lo marcamos?');
+    // Con la hoja abierta la tarjeta se pintó de nuevo: igual se marca.
+    await page.evaluate(() => pintarTarjetasDia());
+    await hoja(page).getByRole('button', { name: 'Estoy saliendo' }).tap();
+    await verAcciones(page, ['Ya entré']);
+    expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(1);
+    // Un lector de pantalla puede mandar solo el click: pregunta directo. Y si el botón ya no está, no se calla.
+    await page.waitForTimeout(700);
+    await page.evaluate(() => document.querySelector('.desliza').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
+    await expect(hoja(page).locator('h2')).toHaveText('¿Lo marcamos?');
+    await page.evaluate(() => document.querySelector('.desliza').remove());
+    await page.waitForTimeout(700);
+    await hoja(page).getByRole('button', { name: 'Ya entré' }).tap();
+    await expect(page.locator('.toaststack')).toContainText('No se marcó');
+    expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(1);
+    verificarLimpio(e);
+    await ctx.close();
   });
 
   test('el botón grande con el teclado: Enter avisa', async ({ page }) => {

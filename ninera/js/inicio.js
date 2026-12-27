@@ -144,7 +144,10 @@ function pintarProximoNinera(){
   const p = document.getElementById('inicio-proximo');
   if(!p) return;
   const hoyISO = todayISO();
-  const prox = document.querySelector('#inicio-dia[data-cargada]:empty') && sittingsNineraCargados.find(s => s.fecha > hoyISO);
+  // Lo de hoy que todavía no empezó también: la tarjeta recién sale tres horas antes.
+  const ahora = horaMvdNinera(Date.now());
+  const prox = document.querySelector('#inicio-dia[data-cargada]:empty')
+    && sittingsNineraCargados.find(s => s.fecha > hoyISO || (s.fecha === hoyISO && (!s.hora_inicio || horaCortaNinera(s.hora_inicio) > ahora)));
   p.textContent = prox ? `Lo próximo: ${textoDiaNinera(prox.fecha, hoyISO).toLowerCase()}, ${horasSittingNinera(prox)}${prox.zona ? `, en ${prox.zona}` : ''}.` : '';
 }
 
