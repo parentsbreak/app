@@ -374,6 +374,7 @@ function verFamilia(id){
       <div class="field"><label>Hora inicio</label>${selectHora('asig-horaini-'+f.id)}</div>
       <div class="field"><label>Hora fin</label>${selectHora('asig-horafin-'+f.id)}</div>
     </div>
+    <label class="chk" style="margin:-4px 0 10px;"><input type="checkbox" id="asig-cruza-${f.id}"> Termina al día siguiente</label>
     <div class="grid3">
       <div class="field"><label>Tipo</label><select id="asig-tipo-${f.id}"><option value="sitting">Sitting</option><option value="traslado">Traslado</option></select></div>
       <div class="field"><label>Desde</label><input type="date" id="asig-desde-${f.id}" value="${hoyFam}"></div>
@@ -578,7 +579,9 @@ async function addAsignacion(famId){
   const precio = tipoNuevo==='traslado' ? { cobro_traslado: Number(document.getElementById('asig-cobro-'+famId)?.value)||null, pago_traslado: Number(document.getElementById('asig-pago-'+famId)?.value)||null } : {};
   const problema = problemaFijoNuevo({ dias, hora_inicio: hi, tipo: tipoNuevo, ...precio });
   if(problema){ toast(problema,'bad'); return; }
-  if(hi && hf && hf <= hi){ toast('La hora de fin tiene que ser después de la de inicio.','bad'); return; }
+  const cruza = document.getElementById('asig-cruza-'+famId).checked;
+  if(!cruza && hi && hf && hf <= hi){ toast('La hora de fin tiene que ser después de la de inicio (o marcá "Termina al día siguiente").','bad'); return; }
+  if(cruceMedianocheMalMarcado(hi, hf, cruza)){ toast(AVISO_CRUCE_MEDIANOCHE,'bad'); return; }
   if(!(await avisarSiFijoDuplicado({ familia_id: famId, ninera_nombre: nombre, dias, vigente_desde: document.getElementById('asig-desde-'+famId)?.value || todayISO() }))) return;
   const choque = await chequearFijoNuevoContraTodo(nombre, dias, hi||null, hf||null);
   if(!(await avisarSiDobleReserva(choque, nombre, 'Asignar igual'))) return;
