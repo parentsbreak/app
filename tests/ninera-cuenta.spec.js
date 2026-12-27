@@ -514,7 +514,7 @@ test.describe('instalar la app', () => {
 
     await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('sin permiso')); });
     await page.getByRole('button', { name: 'Copiar el link' }).click();
-    const modal = page.locator('#modal-ninera');
+    const modal = page.locator('#copia-a-mano');
     await expect(modal).toBeVisible();
     await expect(modal).toContainText('Cópialo de aquí');
     await expect(modal.locator('#copiar-a-mano')).toHaveValue(base);

@@ -596,6 +596,16 @@ function avisarGuardadoEntrevista(nombre, html){
   texto.innerHTML = html;
   toast(`No se guardó la entrevista de ${nombre}. ${texto.textContent.trim()}`, 'bad');
 }
+// Entrevista de cero cuya candidata ya se creó: lo escrito pasa a ser de ella. Si falla lo que sigue, se retoma
+// sin crearla de nuevo.
+function pasarEntrevistaACandidata(estado, candidata){
+  estado.candidataId = candidata.id;
+  estado.fichaOrigen = candidata;
+  guardarBorradoresPendientes();
+  const deCero = leerBorrador('entrevista:nueva');
+  if(deCero) guardarBorradorTal('entrevista:'+candidata.id, { ...deCero, estado: { ...deCero.estado, candidataId: candidata.id, fichaOrigen: candidata } });
+  borrarBorrador('entrevista:nueva');
+}
 async function guardarEntrevistaCompleta(){
   const estado = entrevistaState;
   const nombre = document.getElementById('f-nombre').value.trim();
@@ -623,6 +633,7 @@ async function guardarEntrevistaCompleta(){
     }).select().single();
     if(error){ avisar(errBox(error)); return; }
     candidataId = data.id;
+    pasarEntrevistaACandidata(estado, data); // sin esto, reintentar creaba otra candidata igual (27/12/2026)
   }
 
   const filaEntrevista = { candidata_id: candidataId, ...datos.entrevista, total: Number(total.toFixed(2)), recomendacion };
@@ -684,13 +695,7 @@ async function guardarEntrevistaAMedias(){
     }).select().single();
     if(error){ avisar(errBox(error)); return; }
     candidataId = data.id;
-    estado.candidataId = data.id;
-    estado.fichaOrigen = data;
-    // Lo escrito pasa a ser de esta candidata: si falla lo que sigue, se retoma sin crearla de nuevo.
-    guardarBorradoresPendientes();
-    const deCero = leerBorrador('entrevista:nueva');
-    if(deCero) guardarBorradorTal('entrevista:'+data.id, { ...deCero, estado: { ...deCero.estado, candidataId: data.id, fichaOrigen: data } });
-    borrarBorrador('entrevista:nueva');
+    pasarEntrevistaACandidata(estado, data);
   }
   const fila = { candidata_id: candidataId, ...datos.entrevista, total: null, recomendacion: null, estado: 'en_curso',
     borrador: { capacitacion: datos.capacitacion }, actualizado_at: new Date().toISOString() };

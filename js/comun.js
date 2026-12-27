@@ -285,9 +285,19 @@ async function sbGuardar(consulta, queCosa='los cambios'){
 async function copiarAlPortapapeles(texto, aviso='Copiado.'){
   try{ await navigator.clipboard.writeText(texto); toast(aviso); }
   catch(e){
+    // Encima de lo que esté abierto, sin reemplazarlo (27/12/2026: se perdía la ficha a medio llenar). En un
+    // textarea: los mensajes tienen varios renglones.
     const enPanel = typeof abrirModal === 'function';
-    (enPanel ? abrirModal : abrirModalNinera)(`<h2 style="margin:0 0 8px;">${enPanel ? 'Copialo de acá' : 'Cópialo de aquí'}</h2><input type="text" id="copiar-a-mano" readonly value="${escaparHtml(texto)}" style="font-family:'IBM Plex Mono',monospace;">`);
-    document.getElementById('copiar-a-mano')?.select();
+    document.getElementById('copia-a-mano')?.remove();
+    const overlay = document.createElement('div');
+    overlay.className = 'confirmoverlay show';
+    overlay.id = 'copia-a-mano';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.innerHTML = `<div class="confirmbox"><button type="button" class="modal-close" aria-label="Cerrar">×</button><h2 style="margin:0 0 8px;">${enPanel ? 'Copialo de acá' : 'Cópialo de aquí'}</h2><textarea id="copiar-a-mano" readonly rows="${Math.min(10, String(texto).split('\n').length + 1)}" style="width:100%;">${escaparHtml(texto)}</textarea></div>`;
+    overlay.addEventListener('click', ev=>{ if(ev.target===overlay || ev.target.closest('.modal-close')) overlay.remove(); });
+    document.body.appendChild(overlay);
+    document.getElementById('copiar-a-mano').select();
   }
 }
 

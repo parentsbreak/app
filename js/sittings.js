@@ -83,6 +83,12 @@ async function renderSittings(body){
   // Hoy) se encontraba con sitItems todavía vacío. Ahora se esperan las tres.
   await Promise.all([cargarSitLista(), cargarSitHistorial(), cargarIncidentes()]);
 }
+// Un cambio de otro lado (o el eco del propio guardado) trae los datos de nuevo sin rearmar la pantalla: los
+// filtros del historial, lo que ya se había cargado y "Mostrar más" quedan (27/12/2026).
+async function refrescarSittings(){
+  await cargarSitBase();
+  await Promise.all([cargarSitLista({ liviana: true }), cargarSitHistorial({ liviana: true }), cargarIncidentes()]);
+}
 let sitHistItems = [];
 let sitHistOffset = 0;
 let sitHistTotal = 0;
@@ -90,14 +96,14 @@ let sitHistLoadingMore = false;
 let sitHistMostrar = 10; // cuántas filas se ven de una — separado de cuántas se traen del servidor
 let sitListaMostrar = 15; // igual criterio para "Registros de [mes]", arriba del historial
 const SIT_HIST_PAGE = 200;
-async function cargarSitHistorial(){
+async function cargarSitHistorial({ liviana = false } = {}){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
   const [{data:pagina, count, error}, {data:resenas}, {data:soloFamilias}] = await Promise.all([
-    sinPrevistos(sb.from('sittings_traslados').select('*', {count:'exact'})).order('fecha', {ascending:false}).order('id').range(0, SIT_HIST_PAGE-1),
+    sinPrevistos(sb.from('sittings_traslados').select('*', {count:'exact'})).order('fecha', {ascending:false}).order('id').range(0, Math.max(SIT_HIST_PAGE, liviana ? sitHistItems.length : 0)-1),
     sb.from('resenas_ninieras').select('ninera_nombre,puntuacion'),
     leerTodasLasFilas(()=>sinPrevistos(sb.from('sittings_traslados').select('familia_nombre')).order('id')), // solo esta columna: liviano aunque la tabla crezca, así el filtro de familia siempre tiene todas las opciones
   ]);
-  if(error){ const cont = document.getElementById('sithist-lista'); if(cont) cont.innerHTML = errBox(error); return; }
+  if(error){ const cont = document.getElementById('sithist-lista'); if(cont && !liviana) cont.innerHTML = errBox(error); return; }
   sitHistItems = pagina || [];
   sitHistOffset = sitHistItems.length;
   sitHistTotal = count!=null ? count : sitHistItems.length;
@@ -110,8 +116,9 @@ async function cargarSitHistorial(){
     sitHistResenas[k].suma += Number(r.puntuacion);
     sitHistResenas[k].cant += 1;
   });
-  llenarSelectFamiliasHistorial(soloFamilias||[]);
-  renderSitHistorial();
+  if(soloFamilias || !liviana) llenarSelectFamiliasHistorial(soloFamilias||[]);
+  if(document.getElementById('sithist-periodo')?.value==='custom') await renderSitHistorialCustom({ liviana });
+  else renderSitHistorial();
 }
 function llenarSelectFamiliasHistorial(filas){
   // llenar desplegable de familias agrupando variantes de mayúsculas/tildes/espacios como la misma familia
@@ -211,7 +218,7 @@ function onSitHistFiltroChange(){
 /* Rango de fechas libre (ej. setiembre a noviembre 2025): consulta directa a la base,
    no depende de los 200 registros más recientes que se cachean para el resto de los filtros
    — así funciona bien incluso muy atrás en el histórico. */
-async function renderSitHistorialCustom(){
+async function renderSitHistorialCustom({ liviana = false } = {}){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
   const cont = document.getElementById('sithist-lista');
   if(!cont) return;
@@ -221,7 +228,7 @@ async function renderSitHistorialCustom(){
   if(hasta < desde){ cont.innerHTML = '<div class="empty">La fecha "hasta" tiene que ser posterior a la de "desde".</div>'; return; }
   const famF = document.getElementById('sithist-familia')?.value||'';
   const tipoF = document.getElementById('sithist-tipo')?.value||'';
-  cont.innerHTML = '<div class="empty"><span class="spinner dark"></span> Buscando…</div>';
+  if(!liviana) cont.innerHTML = '<div class="empty"><span class="spinner dark"></span> Buscando…</div>';
   const data = await sbLeer(
     sinPrevistos(sb.from('sittings_traslados').select('*')).gte('fecha', desde).lte('fecha', hasta).order('fecha', {ascending:false}),
     'los registros de ese período', []
@@ -557,8 +564,8 @@ async function cargarSitBase(){
     leerFamiliasConTerminos('id,nombre,direccion,cobro_hora,pago_hora', q=>q.order('nombre')),
     sb.from('ninieras').select('id,nombre').eq('activa', true).order('nombre'),
   ]);
-  sitFamilias = fams || [];
-  sitNinieras = nins || [];
+  sitFamilias = fams || sitFamilias;
+  sitNinieras = nins || sitNinieras;
   await cargarTarifaTrasladoConfig();
 }
 
@@ -2282,19 +2289,19 @@ function cambiarSitMesRel(delta){
   const lbl = document.getElementById('sit-mes-label'); if(lbl) lbl.textContent = monthLabel(sitMes);
   cargarSitLista();
 }
-async function cargarSitLista(){
+async function cargarSitLista({ liviana = false } = {}){
   await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
   const wrap = document.getElementById('sit-list-wrap');
   const summary = document.getElementById('sit-summary');
   if(!wrap) return;
-  wrap.innerHTML = '<div class="empty"><span class="spinner dark"></span> Cargando…</div>';
+  if(!liviana) wrap.innerHTML = '<div class="empty"><span class="spinner dark"></span> Cargando…</div>';
   const desde = `${sitMes}-01`;
   const hasta = shiftMes(sitMes, 1)+'-01';
   const { data, error } = await sinPrevistos(sb.from('sittings_traslados').select('*')).gte('fecha', desde).lt('fecha', hasta).order('fecha', {ascending:false});
-  if(error){ wrap.innerHTML = errBox(error); return; }
+  if(error){ if(!liviana) wrap.innerHTML = errBox(error); return; }
   sitItems = data || [];
   sitGastosFamiliaPorRegistro = await cargarGastosFamiliaPorRegistro(sitItems.map(r=>r.id));
-  sitListaMostrar = 15; // se resetea cada vez que se recarga el mes, para no arrastrar un "mostrar todo" al cambiar de mes
+  if(!liviana) sitListaMostrar = 15; // se resetea cada vez que se recarga el mes, para no arrastrar un "mostrar todo" al cambiar de mes
   const cobrado = sitItems.reduce((s,r)=>s+(Number(r.cobro_familia)||0), 0);
   const pagado = sitItems.reduce((s,r)=>s+(Number(r.pago_ninera)||0), 0);
   summary.innerHTML = `

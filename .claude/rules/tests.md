@@ -248,6 +248,8 @@ paths:
   día, y avisa si la tanda falla.
 - `tests/avisos-doble-reserva.spec.js` (27/12/2026): cuándo avisa y cuándo no la doble reserva y la familia ya cubierta (cancelados,
   pausas, reemplazantes, madrugada, la base que no contesta).
+- `tests/panel-lo-escrito.spec.js` (27/12/2026): que el panel no pierda ni pise lo escrito (mensaje de perfiles, dirección de otra admin,
+  copia a mano, chat de la ficha, filtros de Sittings, entrevista de cero que falla a la mitad).
 - `tests/sitting-ninera-inactiva.spec.js` (27/12/2026): editar un registro de una niñera de baja conserva su `ninera_id`.
 - `tests/borrador-fichas.spec.js` (27/12/2026): el borrador de las fichas de niñera y familia trae también cuentas, hijos, temporada,
   foto y categorías extra; lo que se cambia con un botón también pregunta al cerrar.
