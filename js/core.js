@@ -1087,20 +1087,27 @@ async function chequearDobleReservaDB(nineraNombre, fecha, horaInicio, horaFin, 
   const fechas = DIAS_VECINOS.map(n=>sumarDiasISO(fecha, n));
   const sePisa = (x, dia)=>rangosSolapan(horaInicio, horaFin, x.hora_inicio, x.hora_fin, DIAS_VECINOS[fechas.indexOf(dia)]);
   const choque = (x, familia, dia)=>({familia_nombre:familia, hora_inicio:x.hora_inicio, hora_fin:x.hora_fin, ...(dia===fecha ? {} : {fecha:dia})});
-  const [{data:regs}, {data:asigs}, {data:sols}] = await Promise.all([
-    sb.from('sittings_traslados').select('fecha,familia_id,familia_nombre,hora_inicio,hora_fin,ninera_nombre,asignacion_id').in('fecha', fechas),
+  const [pausas, ...lecturas] = await Promise.all([
+    cargarPausasFijos(), // sin leerlas se avisa igual (de más); sin lo demás no se sabe (27/12/2026)
+    sb.from('sittings_traslados').select('fecha,familia_id,familia_nombre,hora_inicio,hora_fin,ninera_nombre,asignacion_id,cancelado').in('fecha', fechas),
     sb.from('asignaciones').select('*, familias(nombre)'),
     sb.from('solicitudes').select('fecha,familia_nombre,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').in('fecha', fechas),
   ]);
+  const [{data:regs}, {data:asigs}, {data:sols}] = lecturas;
+  const sinLeer = lecturas.some(l=>l.error);
+  // Un día de un fijo que ya tiene su registro (hecho, cancelado o con una reemplazante) lo cuenta el registro.
+  const fijoCorre = (a, f)=> a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f)
+    && !(regs||[]).some(r=>r.asignacion_id===a.id && r.fecha===f)
+    && !fijoPausadoEn(pausas, a.id, f);
   const key = normaliza(nineraNombre);
   for(const r of (regs||[])){
-    if(normaliza(r.ninera_nombre)!==key || mismaFamilia(r) || (asignacionId && r.asignacion_id===asignacionId)) continue;
+    if(r.cancelado || normaliza(r.ninera_nombre)!==key || mismaFamilia(r) || (asignacionId && r.asignacion_id===asignacionId)) continue;
     if(sePisa(r, r.fecha)) return choque(r, r.familia_nombre, r.fecha);
   }
   for(const a of (asigs||[])){
     if(a.id===asignacionId || mismaFamilia(a)) continue;
     if(normaliza(a.ninera_nombre)!==key || !Array.isArray(a.dias)) continue;
-    const dia = fechas.find(f=>a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f) && sePisa(a, f));
+    const dia = fechas.find(f=>fijoCorre(a, f) && sePisa(a, f));
     if(dia) return choque(a, a.familias?.nombre||'(familia)', dia);
   }
   for(const s of (sols||[])){
@@ -1109,21 +1116,23 @@ async function chequearDobleReservaDB(nineraNombre, fecha, horaInicio, horaFin, 
     if(!comprometida) continue;
     if(sePisa(s, s.fecha)) return choque(s, s.familia_nombre, s.fecha);
   }
-  return null;
+  return sinLeer ? { sinLeer: true } : null;
 }
 /* Al crear/editar una asignación fija: chequea contra otros fijos de esa niñera (cualquier fecha, no vencen),
    y contra sittings ya registrados o solicitudes puntuales confirmadas DE HOY EN ADELANTE cuyo día de
    semana caiga en los días elegidos para el fijo. excluirAsigId es para cuando se está EDITANDO un fijo
-   existente -- si no, se autodetecta como conflicto contra sí mismo. */
-async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaFin, excluirAsigId=null){
+   existente -- si no, se autodetecta como conflicto contra sí mismo. excluirRegId, para el registro recién
+   guardado del que sale el fijo ("es fijo" en Sittings, 27/12/2026). */
+async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaFin, excluirAsigId=null, excluirRegId=null){
   if(!horaInicio) return null;
   const hoy = todayISO();
   const key = normaliza(nineraNombre);
-  const [{data:fijos}, {data:regs}, {data:sols}] = await Promise.all([
+  const lecturas = await Promise.all([
     sb.from('asignaciones').select('*, familias(nombre)'),
-    sb.from('sittings_traslados').select('familia_nombre,fecha,hora_inicio,hora_fin,ninera_nombre,asignacion_id').gte('fecha', hoy),
+    sb.from('sittings_traslados').select('id,familia_nombre,fecha,hora_inicio,hora_fin,ninera_nombre,asignacion_id,cancelado').gte('fecha', hoy),
     sb.from('solicitudes').select('familia_nombre,fecha,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').gte('fecha', hoy),
   ]);
+  const [{data:fijos}, {data:regs}, {data:sols}] = lecturas;
   const semana = ['L','M','X','J','V','S','D'];
   const correDia = (d, n)=>semana[(semana.indexOf(d)+n+7)%7];
   // Lo de una fecha contra el fijo: el mismo día o el de al lado, si uno de los dos pasa la medianoche.
@@ -1138,6 +1147,7 @@ async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaF
     if(sePisan) return {familia_nombre:ex.familias?.nombre||'(familia)', hora_inicio:ex.hora_inicio, hora_fin:ex.hora_fin};
   }
   for(const r of (regs||[])){
+    if(r.cancelado || (excluirRegId && r.id===excluirRegId)) continue;
     // Los días de este mismo fijo (por ejemplo sus previstos automáticos) no chocan con él.
     if(excluirAsigId && r.asignacion_id===excluirAsigId) continue;
     if(normaliza(r.ninera_nombre)!==key) continue;
@@ -1149,7 +1159,7 @@ async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaF
     if(!comprometida) continue;
     if(sePisaConElFijo(s)) return {familia_nombre:s.familia_nombre, hora_inicio:s.hora_inicio, hora_fin:s.hora_fin, fecha:s.fecha};
   }
-  return null;
+  return lecturas.some(l=>l.error) ? { sinLeer: true } : null;
 }
 function horaTxt(h){ return h ? h.slice(0,5) : '?'; }
 
@@ -1562,19 +1572,24 @@ function fijoPausadoEn(pausas, asigId, fechaISO){
    ============================================================ */
 async function chequearFamiliaYaCubierta(familiaId, fecha, horaInicio, horaFin, nineraNombre, excluirRegId){
   if(!familiaId || !fecha || !horaInicio) return null;
-  const { data } = await sb.from('sittings_traslados')
-    .select('id,ninera_nombre,hora_inicio,hora_fin')
-    .eq('familia_id', familiaId).eq('fecha', fecha);
+  const { data, error } = await sb.from('sittings_traslados')
+    .select('id,fecha,ninera_nombre,hora_inicio,hora_fin,cancelado')
+    .eq('familia_id', familiaId).in('fecha', DIAS_VECINOS.map(n=>sumarDiasISO(fecha, n)));
+  if(error) return { sinLeer: true };
   const key = normaliza(nineraNombre);
-  for(const r of (data||[])){
-    if(r.id===excluirRegId || normaliza(r.ninera_nombre||'')===key) continue;
-    if(rangosSolapan(horaInicio, horaFin, r.hora_inicio, r.hora_fin)) return r;
+  // El mismo día primero; los de al lado, por si uno de los dos pasa la medianoche (27/12/2026).
+  for(const n of DIAS_VECINOS){
+    const dia = sumarDiasISO(fecha, n);
+    const r = data.find(x=>x.fecha===dia && !x.cancelado && x.id!==excluirRegId && normaliza(x.ninera_nombre||'')!==key
+      && rangosSolapan(horaInicio, horaFin, x.hora_inicio, x.hora_fin, n));
+    if(r) return n ? r : { ...r, fecha: undefined }; // la fecha solo si es la de otro día
   }
   return null;
 }
 async function avisarSiFamiliaYaCubierta(match, familiaNombre, textoBoton){
   if(!match) return true;
-  return confirmarAccion(`${familiaNombre} ya tiene un sitting registrado ese horario con ${match.ninera_nombre} (${horaTxt(match.hora_inicio)}–${horaTxt(match.hora_fin)}). ¿Van dos niñeras a la vez, o es un error?`, textoBoton);
+  if(match.sinLeer) return confirmarAccion(`No se pudo revisar si ${familiaNombre} ya tiene otra niñera en ese horario. ¿Seguir igual?`, 'Seguir igual');
+  return confirmarAccion(`${familiaNombre} ya tiene un sitting registrado ese horario${match.fecha ? ` (el del ${fechaLargaAviso(match.fecha)})` : ''} con ${match.ninera_nombre} (${horaTxt(match.hora_inicio)}–${horaTxt(match.hora_fin)}). ¿Van dos niñeras a la vez, o es un error?`, textoBoton);
 }
 
 /* ============================================================
@@ -1620,9 +1635,11 @@ function confirmarAccionTresVias(mensaje, textoVer, textoContinuar){
     overlay.querySelector('#confirm3-continuar').addEventListener('click', ()=>cerrar('continuar'));
   });
 }
+function fechaLargaAviso(iso){ return new Date(iso+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'}); }
 async function avisarSiDobleReserva(choque, nineraNombre, textoBoton){
   if(!choque) return true;
-  const fechaTxt = choque.fecha ? ` el ${new Date(choque.fecha+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'})}` : '';
+  if(choque.sinLeer) return confirmarAccion(`No se pudo revisar si ${nineraNombre} ya está comprometida en ese horario. ¿Seguir igual?`, textoBoton);
+  const fechaTxt = choque.fecha ? ` el ${fechaLargaAviso(choque.fecha)}` : '';
   return confirmarAccion(`${nineraNombre} ya está comprometida con ${choque.familia_nombre}${fechaTxt} de ${horaTxt(choque.hora_inicio)} a ${horaTxt(choque.hora_fin)}, que se pisa con este horario. ¿Seguir igual?`, textoBoton);
 }
 

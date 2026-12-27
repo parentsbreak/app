@@ -1968,7 +1968,7 @@ async function guardarSitting(){
       };
       // Sin la familia cargada la base rechaza el fijo (26/12/2026): se dice antes, en vez de mostrar su error.
       const problema = nuevoFijo.familia_id ? problemaFijoNuevo(nuevoFijo) : `"${familiaNombre}" no está cargada en Familias. Cargala y creá el fijo desde la Agenda.`;
-      const choqueFijo = problema ? null : await chequearFijoNuevoContraTodo(nineraNombre, dias, registro.hora_inicio, registro.hora_fin);
+      const choqueFijo = problema ? null : await chequearFijoNuevoContraTodo(nineraNombre, dias, registro.hora_inicio, registro.hora_fin, null, sitGuardadoId);
       const seguirFijo = !problema && (await avisarSiFijoDuplicado(nuevoFijo)) && (await avisarSiDobleReserva(choqueFijo, nineraNombre, 'Crear igual'));
       if(problema) toast('Registro guardado, pero la asignación fija no se creó: '+problema, 'bad');
       else if(!seguirFijo){
