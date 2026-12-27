@@ -111,6 +111,7 @@ test.describe('próximos sittings en el inicio', () => {
 
   test('"Agregar al calendario": el .ics del de mañana termina al otro día y se descarga', async ({ page }) => {
     const e = await abrir(page);
+    await expect(tarjetas(page).nth(1)).toBeVisible(); // la lista tiene que haber llegado (en Safari tardaba más)
     const ics = await page.evaluate(id => armarIcsSitting(sittingsNineraCargados.find(s => s.id === id)), ID_MANANA);
     const lineas = ics.split('\r\n');
     expect(lineas[0]).toBe('BEGIN:VCALENDAR');

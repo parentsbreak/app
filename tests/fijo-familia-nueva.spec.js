@@ -170,10 +170,9 @@ test('cerrar la ventana mientras se crea la familia: sin error, y dice que el fi
   await fijoACargar(page);
   await crearBtn(page).click();
   e.demoraEscrituras = 600;
-  // La espera va antes del toque: en el CI el pedido salía antes de empezar a esperarlo (27/12/2026).
-  const pedido = page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/familias'));
+  const alta = page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/familias')); // antes del click: puede salir enseguida
   await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
-  await pedido;
+  await alta;
   await page.evaluate(() => cerrarModal());
   await expect(page.locator('.toaststack')).toContainText('El fijo no se guardó');
   await expect(page.locator('.toaststack')).not.toContainText('error inesperado');
@@ -185,10 +184,9 @@ test('cancelar y volver a crear mientras se guarda: una sola familia', async ({ 
   await fijoACargar(page);
   await crearBtn(page).click();
   e.demoraEscrituras = 1200;
-  // La espera va antes del toque: en el CI el pedido salía antes de empezar a esperarlo (27/12/2026).
-  const pedido = page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/familias'));
+  const alta = page.waitForRequest(r => r.method() === 'POST' && r.url().includes('/familias')); // antes del click: puede salir enseguida
   await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
-  await pedido;
+  await alta;
   await ficha(page).locator('button', { hasText: 'Cancelar' }).click();
   await crearBtn(page).click();
   await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
