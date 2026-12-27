@@ -119,6 +119,22 @@ test('dar de baja a un adulto o corregir su celular le corta el acceso con la se
   expect((await entrarConLaClave()).status).toBe(400);
 });
 
+test('solo el servidor libera el celular de una familia, y nunca el de quien ya tiene su ficha', async () => {
+  const mail = '59899100015@familias.parentsbreak.invalid';
+  const crear = () => pedir(beta, '/auth/v1/admin/users', { metodo: 'POST', cuerpo: { email: mail, password: CLAVE_CUENTAS, email_confirm: true } });
+  const liberar = (quien, p_mail) => quien('/rest/v1/rpc/liberar_mail_familia', { metodo: 'POST', cuerpo: { p_mail, p_cuenta: null } });
+  const servidor = (ruta, opciones) => pedir(beta, ruta, opciones);
+  expect((await crear()).status).toBe(200);
+  for (const cuenta of [null, CUENTAS.madreUno, CUENTAS.carla, CUENTAS.admin]) expect([401, 403]).toContain((await liberar(await como(cuenta), mail)).status);
+  expect((await crear()).status).toBe(422);
+  expect((await liberar(servidor, mail)).json).toBe(true);
+  // Quedó libre de verdad: Auth deja crearla otra vez.
+  expect((await crear()).status).toBe(200);
+  expect((await liberar(servidor, mail)).json).toBe(true);
+  expect((await liberar(servidor, CUENTAS.madreUno.email)).json).toBe(false);
+  await entrar(beta, CUENTAS.madreUno);
+});
+
 test('una niñera sube su foto propuesta y no puede tocar la de otra', async () => {
   const carla = await como(CUENTAS.carla);
   const subir = ruta => carla(`/storage/v1/object/ninieras-privado/${ruta}`, { metodo: 'POST', cuerpo: PNG, cabeceras: { 'Content-Type': 'image/png' } });
