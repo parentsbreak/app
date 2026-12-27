@@ -34,7 +34,9 @@ module.exports = defineConfig({
   },
   projects: [
     { name: 'escritorio', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },
-    { name: 'iphone', testMatch: EN_SAFARI, use: { ...devices['iPhone 13'] } },
+    { name: 'iphone', testMatch: EN_SAFARI,
+      // Con el service worker andando, en WebKit los pedidos no pasan por page.route y nada queda simulado.
+      use: { ...devices['iPhone 13'], serviceWorkers: 'block' } },
   ],
   webServer: {
     command: 'node tests/support/servidor.js',

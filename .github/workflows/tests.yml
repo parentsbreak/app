@@ -43,7 +43,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.navegador }}
-      - run: npx playwright test --project=${{ matrix.proyecto }} --shard=${{ matrix.tanda }}
+      - run: npx playwright test --project=${{ matrix.proyecto }} --shard=${{ matrix.tanda }} --max-failures=20
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
