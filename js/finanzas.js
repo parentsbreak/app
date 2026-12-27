@@ -428,8 +428,16 @@ async function marcarIntermediacionResuelta(inter){
   const { data, error } = await sb.from(inter.tabla).update({[campo]:true}).eq('id', inter.id).eq(campo, false).select('id');
   if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); return; }
   if(!(data||[]).length) toast(`Ya estaba marcado como ${campo}: lo marcó alguien más hace un momento. No se cambió nada.`, 'bad');
-  else toast(campo==='cobrado' ? 'Marcado como cobrado.' : 'Marcado como pagado.');
+  else toast(campo==='cobrado' ? 'Marcado como cobrado.' : 'Marcado como pagado.', 'good', { deshacer: ()=>deshacerIntermediacion(inter, campo) });
   refrescarFinanzasCompleto();
+}
+// "Deshacer" del aviso (27/12/2026), como en los sittings: si la otra admin ya la desmarcó, no se toca.
+async function deshacerIntermediacion(inter, campo){
+  const { data, error } = await sb.from(inter.tabla).update({[campo]:false}).eq('id', inter.id).eq(campo, true).select('id');
+  refrescarFinanzasCompleto();
+  if(error) toast(`No se pudo deshacer: ${error.message}`, 'bad');
+  else if(!(data||[]).length) toast(`Ya no estaba marcado como ${campo}: lo cambió alguien más. No se cambió nada.`, 'bad');
+  else toast(campo==='cobrado' ? 'Se deshizo: volvió a Por cobrar.' : 'Se deshizo: volvió a Por pagar.');
 }
 // El resumen es del mes y la lista de Por pagar junta todos los meses: en el mes actual se
 // avisa cuánto de la lista es de meses anteriores, para que se entienda por qué no coinciden.
