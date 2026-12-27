@@ -1847,7 +1847,7 @@ async function guardarSitting(){
   if(cambiaNineraDelPedidoSit(nineraNombre)){
     const regId = sitEditId;
     if(!(await confirmarAccion('Este registro salió de un pedido. Para que vaya otra niñera usá "Cambiar de niñera": así les llega el aviso a las dos. Lo demás que cambiaste acá no se guarda.', 'Cambiar de niñera'))) return;
-    if(!agendaNinierasBase.length) await cargarAgendaBase(); // la lista de niñeras es de la Agenda, que puede no haberse abierto
+    await cargarAgendaBase(); // niñeras y tarifas al día: la Agenda pudo no abrirse, o haberse leído hace rato
     await abrirCambiarNinera(regId);
     return;
   }

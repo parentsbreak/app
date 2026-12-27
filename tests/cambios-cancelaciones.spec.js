@@ -204,6 +204,8 @@ test.describe('Cambiar de niñera', () => {
 
   test('desde "Editar este registro": otra niñera va por "Cambiar de niñera"; sin tocarla, o si ya pasó, se guarda como siempre', async ({ page }) => {
     const e = await abrirApp(page, { datos: datos() });
+    await irAModulo(page, 'agenda'); // la Agenda se leyó antes de que cambiara la tarifa
+    e.db.familias.find(f => f.id === ID.fUno).pago_hora = 400;
     await irAModulo(page, 'sittings');
     const editar = async () => { await page.evaluate(id => abrirModalSitForm(id), REG); await expect(page.locator('#sit-ninera')).toHaveValue('Carla Ejemplo'); };
     const guardarRegistro = () => page.locator('#editmodal button', { hasText: 'Guardar cambios' }).click();
@@ -220,10 +222,12 @@ test.describe('Cambiar de niñera', () => {
     await expect(page.locator('#cambio-ninera')).toBeVisible();
     expect(e.escrituras).toEqual([]);
     await elegir(page, 'ana', 'Ana Ficticia');
+    await expect(page.locator('#cambio-ninera-pago-ayuda')).toHaveText('$400 por hora');
     await guardar(page);
     await expect(page.locator('#editmodal h2')).toHaveText('Confirmación para la madre');
     expect(e.db.solicitud_ninieras.find(f => f.id === SN_CARLA).estado).toBe('rechazada');
     expect(e.db.sittings_traslados.find(s => s.id === REG).ninera_id).toBe(ID.nAna);
+    expect(await page.evaluate(id => sitItems.find(s => s.id === id).ninera_nombre, REG)).toBe('Ana Ficticia'); // la lista de atrás
     // Un registro que ya pasó se corrige desde ahí mismo.
     Object.assign(e.db.sittings_traslados.find(s => s.id === REG), { ninera_id: ID.nCarla, ninera_nombre: 'Carla Ejemplo', fecha: '2026-10-01' });
     await page.evaluate(() => { cerrarModal(); return cargarSitLista(); });
