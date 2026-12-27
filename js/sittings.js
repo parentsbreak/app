@@ -1933,7 +1933,8 @@ async function guardarSitting(){
         // Un traslado fijo lleva su precio: el de este registro (sin los gastos extra).
         ...(registro.tipo==='traslado' ? { cobro_traslado: registro.cobro_familia || null, pago_traslado: registro.pago_ninera || null } : {}),
       };
-      const problema = problemaFijoNuevo(nuevoFijo);
+      // Sin la familia cargada la base rechaza el fijo (26/12/2026): se dice antes, en vez de mostrar su error.
+      const problema = nuevoFijo.familia_id ? problemaFijoNuevo(nuevoFijo) : `"${familiaNombre}" no está cargada en Familias. Cargala y creá el fijo desde la Agenda.`;
       const choqueFijo = problema ? null : await chequearFijoNuevoContraTodo(nineraNombre, dias, registro.hora_inicio, registro.hora_fin);
       const seguirFijo = !problema && (await avisarSiFijoDuplicado(nuevoFijo)) && (await avisarSiDobleReserva(choqueFijo, nineraNombre, 'Crear igual'));
       if(problema) toast('Registro guardado, pero la asignación fija no se creó: '+problema, 'bad');
