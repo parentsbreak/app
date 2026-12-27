@@ -20,21 +20,23 @@ const ORDEN_SCRIPTS_NINERA = [
   'ninera/js/temporada.js', 'ninera/js/pedido.js', 'ninera/js/guia.js', 'ninera/js/dia.js', 'ninera/js/ficha.js', 'ninera/js/carsitting.js',
   'ninera/js/juegos.js', 'ninera/js/para-sitting.js', 'ninera/js/arranque.js',
 ];
-// Todos los archivos de las dos puertas, sin repetir (comun.js una sola vez).
-const TODOS_LOS_SCRIPTS = [...new Set([...ORDEN_SCRIPTS, ...ORDEN_SCRIPTS_NINERA])];
+// La app de madres (familia/, 27/12/2026).
+const ORDEN_SCRIPTS_FAMILIA = ['js/comun.js', 'familia/js/base.js', 'familia/js/cuenta.js', 'familia/js/inicio.js', 'familia/js/arranque.js'];
+// Todos los archivos de las tres puertas, sin repetir (comun.js una sola vez).
+const TODOS_LOS_SCRIPTS = [...new Set([...ORDEN_SCRIPTS, ...ORDEN_SCRIPTS_NINERA, ...ORDEN_SCRIPTS_FAMILIA])];
 
 function scriptsDeIndex() {
   return [...leer('index.html').matchAll(/<script\s+src="(js\/[^"?]+)[^"]*"/g)].map(m => m[1]);
 }
 
-// ninera/index.html pide sus archivos relativos a su carpeta: "js/base.js" es ninera/js/base.js
+// ninera/index.html y familia/index.html piden sus archivos relativos a su carpeta: "js/base.js" es ninera/js/base.js
 // y "../js/comun.js" es el compartido. Se devuelven relativos a la raíz, como ORDEN_SCRIPTS_NINERA
 // (sin la librería de vendor/, que tiene su propio chequeo).
-function scriptsDeIndexNinera() {
-  return [...leer('ninera/index.html').matchAll(/<script\s+src="([^"?]+)[^"]*"/g)]
+function scriptsDeIndexPuerta(puerta) {
+  return [...leer(`${puerta}/index.html`).matchAll(/<script\s+src="([^"?]+)[^"]*"/g)]
     .map(m => m[1])
     .filter(src => !src.startsWith('../vendor/'))
-    .map(src => src.startsWith('../') ? src.slice(3) : `ninera/${src}`);
+    .map(src => src.startsWith('../') ? src.slice(3) : `${puerta}/${src}`);
 }
 
 // Declaraciones de nivel superior. El código de la app las escribe siempre en la columna 0
@@ -117,7 +119,8 @@ const RE_EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{2B50}
 const PERMITIDOS = new Set(['✕', '✓', '★']); // ✕ ✓ ★
 function emojisPorArchivo() {
   const archivos = [...TODOS_LOS_SCRIPTS, 'index.html', 'sw.js', 'manifest.json', 'temporada.html',
-    'ninera/index.html', 'ninera/sw.js', 'ninera/manifest.json', 'ninera/guia/contenido.json'];
+    'ninera/index.html', 'ninera/sw.js', 'ninera/manifest.json', 'ninera/guia/contenido.json',
+    'familia/index.html', 'familia/manifest.json'];
   const out = {};
   for (const a of archivos) {
     const lista = (leer(a).match(RE_EMOJI) || []).filter(c => !PERMITIDOS.has(c) && c !== '️');
@@ -126,4 +129,4 @@ function emojisPorArchivo() {
   return out;
 }
 
-module.exports = { RAIZ, leer, ORDEN_SCRIPTS, ORDEN_SCRIPTS_NINERA, TODOS_LOS_SCRIPTS, scriptsDeIndex, scriptsDeIndexNinera, declaracionesTopLevel, handlersInline, funcionesLlamadasPorHandlers, emojisPorArchivo };
+module.exports = { RAIZ, leer, ORDEN_SCRIPTS, ORDEN_SCRIPTS_NINERA, ORDEN_SCRIPTS_FAMILIA, TODOS_LOS_SCRIPTS, scriptsDeIndex, scriptsDeIndexPuerta, declaracionesTopLevel, handlersInline, funcionesLlamadasPorHandlers, emojisPorArchivo };

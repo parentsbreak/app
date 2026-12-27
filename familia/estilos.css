@@ -1,0 +1,64 @@
+/* App de madres (27/12/2026), de la maqueta aprobada por Diego ese día. Siempre clara (decisión de las dueñas, 21/10/2026).
+   Primero el celular; en tablet y compu, la misma columna centrada. */
+:root{color-scheme:only light;--ink:#2B2942;--soft:#615F7A;--line:#E4E2EE;--good:#2F7547;--bad:#A8433A;
+  --main:#AD474D;--dark:#8E363C;--tint:#FCEBEA;--salida:cubic-bezier(.23,1,.32,1);
+  --sa-top:env(safe-area-inset-top,0px);--sa-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.45 Inter,system-ui,sans-serif;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+h1,h2{font-family:"Baloo 2",Inter,sans-serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:28px}
+h1:focus{outline:0}
+h2{font-size:22px;margin:26px 0 10px}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.col{max-width:560px;margin-inline:auto;padding-inline:20px}
+.sub{color:var(--soft);font-size:15.5px}
+
+/* Botones: responden al dedo */
+.b{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;padding:8px 18px;border-radius:16px;font-weight:600;text-align:center;transition:transform .16s var(--salida),opacity .16s ease}
+.b.primary{background:var(--main);color:#fff}
+.b.bor{box-shadow:inset 0 0 0 2px var(--line)}
+.b[disabled]{opacity:.7;cursor:default}
+.b:active:not([disabled]){transform:scale(.97)}
+.b + .b{margin-top:12px}
+.link{display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-top:12px;font-weight:600;color:var(--dark)}
+
+/* Entrar y el link */
+.entrada{max-width:460px;padding-top:calc(36px + var(--sa-top));padding-bottom:calc(32px + var(--sa-bottom))}
+.logo{display:block;width:min(150px,44vw);height:auto;margin:0 auto 30px}
+.entrada h1 + p{margin-top:8px}
+.entrada label{display:block;font-weight:600;margin:20px 0 8px}
+.campo{width:100%;min-height:54px;padding:0 18px;border:2px solid var(--line);border-radius:16px;background:#fff}
+.campo::placeholder{color:#76748E}
+.campo:focus{outline:0;border-color:var(--main)}
+.clave{position:relative}
+.clave .campo{padding-right:92px}
+.clave button{position:absolute;right:4px;top:3px;min-width:48px;min-height:48px;padding:0 14px;font-size:15.5px;font-weight:600;color:var(--dark)}
+.clave + .sub{margin-top:8px}
+.error{color:var(--bad);font-weight:600;margin-top:12px}
+.error:empty{display:none}
+.entrada form .b{margin-top:20px}
+.mensaje{text-align:center}
+.mensaje p{margin-bottom:26px}
+
+/* Inicio */
+.casa{position:relative;overflow:hidden;background:var(--tint)}
+.casa .col{padding-top:calc(26px + var(--sa-top));padding-bottom:30px;position:relative;min-height:calc(150px + var(--sa-top))}
+.casa h1,.casa p{max-width:calc(100% - 100px)}
+.casa p{margin-top:4px;color:var(--soft)}
+.abrazo{position:absolute;right:max(14px,calc(50% - 266px));bottom:0;height:112px;width:auto}
+
+/* Carga, ruedita de conGuardado() y avisos de toast() (js/comun.js) */
+.pantallacarga{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:var(--soft)}
+.simbolo-latido{height:min(120px,20vh);width:auto;animation:latido 1.6s ease-in-out infinite}
+@keyframes latido{50%{transform:scale(1.06);opacity:.82}}
+.spinner{flex:none;width:18px;height:18px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:gira .7s linear infinite}
+.spinner.dark{border-color:var(--line);border-top-color:var(--main)}
+@keyframes gira{to{transform:rotate(360deg)}}
+.toaststack{position:fixed;left:16px;right:16px;bottom:calc(20px + var(--sa-bottom));z-index:10;display:grid;gap:10px;max-width:520px;margin-inline:auto}
+.toast{background:var(--ink);color:#fff;border-radius:16px;padding:15px 18px;font-weight:600;font-size:16px;transition:opacity .2s ease}
+.toast.bad{background:var(--bad)}
+.toast.leaving{opacity:0}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}

@@ -1,14 +1,14 @@
-// Pone en index.html y ninera/index.html la versión de cada archivo (js/core.js?v=1a2b3c4d, sale del contenido).
+// Pone en index.html, ninera/index.html y familia/index.html la versión de cada archivo (js/core.js?v=1a2b3c4d, sale del contenido).
 // Por qué (27/12/2026): GitHub Pages deja cada archivo 10 minutos en la caché del celular. Recién publicada una versión,
 // se podían mezclar archivos viejos y nuevos y la app quedaba en "Cargando…". Con otra dirección, baja el nuevo.
-//   npm run versionar     después de tocar js/, ninera/js/ o ninera/estilos.css, y para resolver un conflicto en esas líneas
+//   npm run versionar     después de tocar js/, ninera/ o familia/, y para resolver un conflicto en esas líneas
 // tests/estatico.spec.js falla si quedó sin correr.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const RAIZ = path.resolve(__dirname, '..');
-const PAGINAS = ['index.html', 'ninera/index.html'];
+const PAGINAS = ['index.html', 'ninera/index.html', 'familia/index.html'];
 
 // Dos ramas que tocan js/ chocan siempre acá (las líneas van juntas). Si los dos lados difieren solo en la versión, queda uno;
 // si hay otra diferencia (una sumó un archivo), se resuelve a mano.
@@ -32,7 +32,7 @@ function conVersiones(pagina) {
 module.exports = { PAGINAS, conVersiones, sinConflictosDeVersion };
 
 if (require.main === module) {
-  // Primero las dos y después escribir: si una tiene un conflicto a mano, no queda una hecha y la otra no.
+  // Primero todas y después escribir: si una tiene un conflicto a mano, no queda una hecha y otra no.
   const listas = PAGINAS.map(p => [p, conVersiones(p)]);
   for (const [p, html] of listas) fs.writeFileSync(path.join(RAIZ, p), html);
 }

@@ -23,14 +23,17 @@ descartado (19/10/2026): no proponerlo de nuevo.
   `ninera/`; revisar qué ven si abren el panel).
 
 ## App de madres (27/12/2026)
-Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas y el link están hechos; falta, en este orden:
-- Separar lo que comparten las dos apps, cuando esté el diseño nuevo de niñeras, y después la pantalla de entrar en `familia/`.
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link y la pantalla de entrar están hechos; falta, en este orden:
+- Las pantallas de la maqueta aprobada (inicio, pedir una niñera, próximos, mensajes, mi familia), con sus funciones en la base. Separar en `js/`
+  lo que terminen compartiendo con la app de niñeras.
+- Instalar la app y avisos en `familia/` (service worker propio).
 - Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
   (ahí hay que mandar un link nuevo).
 - Antes de invitar a la primera familia: revisar en Supabase (Authentication, Email) que cambiar el mail pida confirmación. Sin eso, una cuenta con
   sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
 - `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
-- `registrar_error` rechaza a una madre: sumar la puerta 'familia' cuando exista.
+- `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
+- App de niñeras: sin conexión, "Cerrar sesión" dice que no se pudo, pero supabase-js ya sacó la sesión del celular (arreglado en `familia/`).
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
 

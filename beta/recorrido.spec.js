@@ -68,6 +68,21 @@ test('un pedido de punta a punta: mandar, "Puedo", asignar y ver los datos', asy
   await expect.poll(async () => (await leer(`solicitud_ninieras?solicitud_id=eq.${ID.sPractica}&select=visto_en`))[0].visto_en).not.toBeNull();
 });
 
+test('una madre entra a su app con el celular, y una niñera con el suyo no', async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await page.goto('/familia/');
+  const entrar = async celular => {
+    await page.locator('#entrar-celular').fill(celular);
+    await page.locator('#entrar-pass').fill(CLAVE_CUENTAS);
+    await page.locator('#entrar-btn').click();
+  };
+  await entrar(CUENTAS.practica.celular);
+  await expect(page.locator('#cuenta-error')).toContainText('no coinciden');
+  await entrar(CUENTAS.madreUno.celular);
+  await expect(page.getByText('Tu cuenta ya está lista.')).toBeVisible();
+  expect((await leer(`familia_cuentas?user_id=eq.${CUENTAS.madreUno.id}&select=app_activada_en`))[0].app_activada_en).not.toBeNull();
+});
+
 test('un error de la app queda anotado sin datos personales y avisa solo a desarrollo', async ({ browser }) => {
   const panel = await abrirPanel(browser);
   await panel.evaluate(() => sb.from('familias').insert({ nombre: 'Familia Rota', telefono: '099123456', zona_que_no_existe: 1 }));
