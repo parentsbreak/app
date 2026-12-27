@@ -1527,7 +1527,6 @@ async function guardarEdicionNinera(id){
   });
   let errExtra = null; // si falla lo de la ficha de candidata, se avisa en vez de "Cambios guardados"
   if(Object.keys(extra).length){
-    const n = nineraPorId(id);
     let candidataId = antes.fila.candidata_id; // la lista pudo recargarse sin ella (baja): no crear otra candidata
     if(!candidataId){
       const partes = (form.nombre||'').trim().split(' ');
@@ -1542,7 +1541,7 @@ async function guardarEdicionNinera(id){
     } else {
       // Lo que vino corregido de la entrevista (notas_ficha) ya está en los campos que se
       // acaban de guardar: desde ahora la ficha es la verdad y las notas viejas se limpian.
-      if(n?.candidatas?.notas_ficha && Object.keys(n.candidatas.notas_ficha).length) extra.notas_ficha = {};
+      if(Object.keys(antes.fila.candidatas?.notas_ficha || {}).length) extra.notas_ficha = {};
       const { error:e3 } = await sb.from('candidatas').update(extra).eq('id', candidataId);
       if(e3) errExtra = e3;
     }
