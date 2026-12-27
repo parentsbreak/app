@@ -1,0 +1,15 @@
+// Lo mínimo para la beta (levantar.mjs). Igual que producción en lo que importa: Postgres 17, registro público
+// apagado y listas de hasta 1.000 filas.
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "parentsbreak-beta",
+  "api": { "enabled": true, "port": 54321, "schemas": ["public"], "extra_search_path": ["public", "extensions"], "max_rows": 1000 },
+  "db": { "port": 54322, "shadow_port": 54320, "major_version": 17, "seed": { "enabled": false } },
+  "realtime": { "enabled": true },
+  "storage": { "enabled": true, "file_size_limit": "50MiB" },
+  "auth": {
+    "enabled": true, "site_url": "http://localhost:4180", "enable_signup": false,
+    "rate_limit": { "sign_in_sign_ups": 1000, "token_refresh": 1000 },
+    "email": { "enabled": true, "enable_confirmations": false }
+  }
+}
