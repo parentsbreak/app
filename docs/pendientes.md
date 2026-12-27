@@ -22,6 +22,18 @@ descartado (19/10/2026): no proponerlo de nuevo.
   niñeras, y que a ellas la sesión les quede guardada sin Face ID ni passkey (hoy ya es así en
   `ninera/`; revisar qué ven si abren el panel).
 
+## App de madres (27/12/2026)
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas y el link están hechos; falta, en este orden:
+- Separar lo que comparten las dos apps, cuando esté el diseño nuevo de niñeras, y después la pantalla de entrar en `familia/`.
+- Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
+  (ahí hay que mandar un link nuevo).
+- Antes de invitar a la primera familia: revisar en Supabase (Authentication, Email) que cambiar el mail pida confirmación. Sin eso, una cuenta con
+  sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
+- `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
+- `registrar_error` rechaza a una madre: sumar la puerta 'familia' cuando exista.
+- Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
+- Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
+
 ## Fase 1: app de niñeras + asistente de pedidos (26/10/2026)
 En curso. Todo está en `docs/fase1/`: las reglas del negocio en `reglas-del-negocio.md` (leerlas
 antes de tocar algo de la fase, obligatorio), el alcance en `plan-fase1.md`, los textos en

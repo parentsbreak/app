@@ -1,6 +1,6 @@
 # Cómo funciona Parents' Break — reglas del negocio
 
-Aprobadas por las dueñas el 21/10/2026, con cambios del 23/10 y del 25/10/2026. Toda la app (panel de admins, asistente y app de niñeras) se construye siguiendo estas reglas. Si algo de acá cambia, se actualiza este documento primero.
+Aprobadas por las dueñas el 21/10/2026, con cambios del 23/10, del 25/10 y del 27/12/2026 (app de madres, sección 8). Toda la app (panel de admins, asistente, app de niñeras y app de madres) se construye siguiendo estas reglas. Si algo de acá cambia, se actualiza este documento primero.
 
 ## 1. Niñeras y zonas
 - Cada niñera hace sittings, carsittings (traslados) o ambos. Solo recibe pedidos del tipo que hace.
@@ -26,7 +26,7 @@ Aprobadas por las dueñas el 21/10/2026, con cambios del 23/10 y del 25/10/2026.
 - Los textos de la app de niñeras van en "tú" (tienes, cuéntanos, completa).
 
 ## 4. Del pedido al sitting
-1. La madre escribe por WhatsApp (no cambia nada para ella).
+1. La madre escribe por WhatsApp, como siempre, o pide por su app cuando esté (sección 8). Los dos terminan en el mismo pedido.
 2. La admin pega el mensaje; el asistente arma el pedido (familia —reconocida por nombre o teléfono y confirmada por la admin con un toque—, día, hora de inicio y fin aproximado, chicos y edades, zona, precio para la madre). Lo dudoso queda "a confirmar".
 3. La app sugiere niñeras en orden (sección 5), con el porqué.
 4. Se manda a varias a la vez por la app de niñeras (nunca por WhatsApp), cada una con su precio por hora.
@@ -37,7 +37,7 @@ Aprobadas por las dueñas el 21/10/2026, con cambios del 23/10 y del 25/10/2026.
    - Sin confirmación automática (01/11/2026): la app nunca confirma sola a ninguna niñera, aunque varias digan "Puedo" y pase el tiempo. Siempre elige la madre o una admin, y la admin la marca.
 7. La admin marca la elegida → le llega "¡Quedaste seleccionada!"; a las otras que aceptaron, "ya se cubrió". Queda asignada en la Agenda.
 8. Las admins confirman a la madre con la plantilla.
-- Nada se le manda a una madre ni a una niñera sin confirmación de una admin.
+- Nada se le manda a una madre ni a una niñera sin confirmación de una admin. La excepción son los dos avisos de los traslados en la app de madres (sección 8).
 - Sin respuestas a los 30 minutos: aviso a las admins para mandar a otras. Pedido de hoy sin niñera: aviso 3 horas antes.
 
 ## 5. A quién se le manda el pedido
@@ -63,3 +63,14 @@ Aprobadas por las dueñas el 21/10/2026, con cambios del 23/10 y del 25/10/2026.
 - Pagos a niñeras a mano, por transferencia, sin pagos automáticos. Los fijos se intentan pagar los sábados (de lunes a sábado); lo trabajado en domingo se paga ese domingo.
 - Todos los cobros entran a una sola cuenta del negocio (Mercado Pago).
 - Por cobrar: tarjeta por familia con el total; se abre el desglose y se marca sitting por sitting.
+
+## 8. App de madres (27/12/2026, en construcción)
+Lo contestó Paulina y lo confirmó Diego el 27/12/2026. Hasta que la app esté, la madre sigue solo por WhatsApp.
+- La madre puede pedir por la app: puntual, fijo o traslado, con horario aproximado. WhatsApp sigue igual, para la que lo prefiera.
+- Ve a las niñeras que ya fueron a su casa y a las que pueden ir a ese sitting, con su CV **sin apellido**, para que no las busquen en redes. Marca las que prefiere; si no pueden, se le recomienda otra.
+- Sigue valiendo lo de la sección 4: el perfil de una niñera nueva para esa familia lo revisa antes una admin, y la elegida queda confirmada recién cuando la marca una admin.
+- Chat con el equipo: una sola conversación con todas las admins, que se abre al pedir.
+- Chat con la niñera: desde 1 hora antes y durante el sitting o traslado. Cuando termina, se corta. Las admins lo pueden leer y no se muestran teléfonos.
+- Avisos que le llegan solos: únicamente en los traslados, "Ya los busqué" y "Ya los dejé". En un sitting no, porque suele abrirle ella la puerta.
+- Cada adulto de la familia entra con su celular y su propia contraseña, desde un link que le manda una admin. Una cuenta es de una sola familia y tiene un solo rol: una niñera o una admin que además es madre usa otra.
+- Sin decidir: si la madre ve lo que debe y si aceptar los términos en la app cambia el cobro de las familias de siempre.
