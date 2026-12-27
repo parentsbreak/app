@@ -403,7 +403,7 @@ function htmlGastoCierre(pregunta, ejemplo = ''){
         </div>
         <div class="field">
           <label for="cierre-gasto-foto">Foto del comprobante</label>
-          <input type="file" id="cierre-gasto-foto" accept="image/*" onchange="elegirComprobanteCierre(this)">
+          ${htmlElegirFoto({ id: 'cierre-gasto-foto', que: 'foto del comprobante', alElegir: 'elegirComprobanteCierre' })}
         </div>
         <p class="helper">Te lo reintegramos junto al pago.</p>
       </div>

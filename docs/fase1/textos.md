@@ -21,7 +21,7 @@ Primera línea = título; segunda = cuerpo.
 | Cancelación | **Se canceló tu sitting del [día]** / Con [madre: nombre + inicial]. Si tienes dudas, escríbenos. |
 | Pago del sábado | Borrado. Nunca. |
 | Mensaje en el chat | **[nombre de la admin]** / [mensaje] (cuando una admin le escribe por el chat de la app). |
-| Al marcar Carsittings en el perfil | **Completa el formulario de carsitting** |
+| Al marcar Traslados en el perfil | **Completa el formulario de carsitting** |
 | Carsitting, recordatorio semanal | **Te falta rellenar el formulario de carsitting** |
 | Temporada, 1 de octubre | **¿Vas a estar en Punta del Este esta temporada?** / Marca dónde vas a estar cada quincena. |
 | Temporada, cada 15 días si no completó | **Todavía no marcaste tu ubicación en la temporada** / Te lleva un minuto. |
@@ -39,7 +39,7 @@ Primera línea = título; segunda = cuerpo.
 - Instalar: Instala la app para recibir los pedidos. 1) Abre este link en Safari o en tu navegador. 2) Toca Compartir. 3) Agregar a pantalla de inicio. 4) Abre Parents' Break desde el ícono. Con Android alcanza con tocar "Instalar" cuando aparezca.
 - Activar avisos: Activa los avisos. Te avisaremos cuando haya un pedido, cuando quedes seleccionada y antes de tu sitting. Sin avisos te vas a perder pedidos.
 - Avisos apagados: Avisos apagados. No te van a llegar los pedidos. Actívalos en Ajustes.
-- Perfil: Completa esto una sola vez. ¿Qué servicios realizas? Sittings / Carsittings / Ambos. Zonas donde puedes tomar servicios. Datos bancarios para pagarte. (Sin "cuánto tardas en llegar".)
+- Perfil: Completa esto una sola vez. ¿Qué servicios realizas? Sittings / Traslados / Ambos. Zonas donde puedes tomar servicios. Datos bancarios para pagarte. (Sin "cuánto tardas en llegar".)
 - Inicio sin pedidos: Borrado como mensaje. La pantalla de inicio sin pedidos muestra solo "No tienes pedidos por ahora." Sin montos ni fechas de pago.
 - Sin conexión: No pudimos cargar tus pedidos. Revisa tu conexión a internet y vuelve a intentar.
 

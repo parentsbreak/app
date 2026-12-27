@@ -93,6 +93,7 @@ textarea{resize:vertical;min-height:54px;}
 .pantalla input[type=tel],.pantalla input[type=password]{padding:13px 14px;min-height:50px;border-radius:10px;}
 .btn.ancho{display:block;width:100%;min-height:50px;font-size:16px;}
 .btn.ancho + .btn.ancho{margin-top:10px;}
+.btn[hidden]{display:none;}
 .error-form{color:var(--bad);font-size:14.5px;font-weight:600;line-height:1.4;margin:0 0 12px;}
 .error-form:empty{display:none;}
 .link-boton{display:block;margin:14px auto 0;background:none;border:none;color:var(--accent);font:600 15px 'Inter',sans-serif;padding:10px 8px;min-height:44px;cursor:pointer;}
@@ -119,9 +120,23 @@ textarea{resize:vertical;min-height:54px;}
 .aviso-info{background:var(--accent-soft);border-radius:10px;padding:10px 13px;font-size:14.5px;line-height:1.45;color:var(--ink);margin:4px 0 0;}
 .aviso-info[hidden],.aviso-info:empty{display:none;}
 .pantalla textarea{padding:13px 14px;min-height:96px;border-radius:10px;}
-.pantalla input[type=file]{display:block;width:100%;max-width:100%;font-size:16px;padding:10px 0;color:var(--ink);}
-.perfil-foto-previa{display:block;width:120px;height:120px;object-fit:cover;border-radius:12px;border:1px solid var(--line);margin:8px 0 4px;}
-.perfil-foto-previa[hidden]{display:none;}
+/* Elegir una foto (htmlElegirFoto, base.js): la vista previa y el botón, uno al lado del otro. */
+.elegir-foto{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:4px 0;}
+.elegir-foto .btn,#perfil-cuenta-agregar{min-height:48px;background:var(--paper);color:var(--ink);border-color:var(--accent);}
+.foto-previa{width:96px;height:96px;object-fit:cover;border-radius:12px;border:1px solid var(--line);flex:none;}
+.foto-previa.redonda{border-radius:50%;}
+.foto-previa[hidden]{display:none;}
+/* Cobro (27/12/2026): una tarjeta por cuenta. */
+.cuenta-perfil{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 14px 4px;margin:0 0 12px;}
+.cuenta-perfil .field{margin-bottom:12px;}
+.cuenta-perfil input,.cuenta-perfil select{min-height:50px;border-radius:10px;}
+.cuenta-otro{margin-top:8px;}
+.cuenta-otro[hidden]{display:none;}
+.etiqueta{display:block;font-size:14px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
+.segmentos{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--accent-soft);border-radius:10px;padding:4px;}
+.segmentos button{min-height:44px;border:none;border-radius:8px;background:none;font:600 15px 'Inter',sans-serif;color:var(--ink);cursor:pointer;}
+.segmentos button[aria-pressed="true"]{background:var(--paper);color:var(--ink);box-shadow:var(--shadow-sm);outline:2px solid var(--accent);outline-offset:-2px;}
+.cuenta-quitar{display:block;margin:0 0 0 auto;min-height:44px;padding:0 6px;background:none;border:none;color:var(--bad);font:600 14.5px 'Inter',sans-serif;cursor:pointer;}
 
 /* ---- Próximos sittings (etapa 2, 27/10/2026, inicio.js) ----
    Una tarjeta por sitting, a lo ancho y alta para el dedo: se toca entera para ver el detalle. */

@@ -4,18 +4,16 @@
 // "foto propuesta" en el bucket privado y la aprueba una admin desde la ficha. Textos en "tú".
 
 // Lo cargado para la pantalla de perfil: su id arma la ruta de la foto (fotos/<id>/propuesta.jpg).
-// La foto elegida se guarda acá hasta "Guardar" (se sube recién ahí), con la URL de su vista previa
-// para liberarla después.
+// La foto elegida se guarda acá hasta "Guardar" (se sube recién ahí).
 let perfilNineraActual = null;
 let fotoPerfilElegida = null;
-let fotoPerfilPrevia = null;
 // La foto del certificado de RCP elegida (etapa 4): se sube recién al guardar, como la foto.
 let certificadoRcpElegido = null;
 // Base sin la migración de la etapa 2 (las RPC dan 404 PGRST202): el Perfil muestra solo la cuenta.
 let perfilNineraSinMigrar = false;
 
 // Los valores de ninieras.tipo, con el nombre que les dan las dueñas (textos.md, sección 3).
-const SERVICIOS_NINERA = [['Niñera', 'Sittings'], ['Traslados', 'Carsittings'], ['Ambas', 'Ambos']];
+const SERVICIOS_NINERA = [['Niñera', 'Sittings'], ['Traslados', 'Traslados'], ['Ambas', 'Ambos']];
 const FALLA_SUBIR_FOTO = 'No pudimos subir tu foto. Revisa tu conexión a internet y vuelve a intentar.';
 const FALLA_GUARDAR_PERFIL = 'No pudimos guardar tu perfil. Revisa tu conexión a internet y vuelve a intentar.';
 const FOTO_TIPO_INVALIDO = 'La foto tiene que ser JPG o PNG.';
@@ -77,7 +75,7 @@ function htmlServiciosPerfil(perfil, leyenda = '¿Qué servicios realizas?'){
   return `<fieldset class="grupo">
       <legend>${escaparHtml(leyenda)}</legend>
       ${SERVICIOS_NINERA.map(([valor, texto]) => `<label class="radio"><input type="radio" name="perfil-tipo" value="${escaparHtml(valor)}"${perfil.tipo === valor ? ' checked' : ''} onchange="mostrarAvisoAutoPerfil()"> ${escaparHtml(texto)}</label>`).join('')}
-      <p class="aviso-info" id="perfil-aviso-auto" hidden>Pronto vas a poder cargar los datos del auto desde aquí.</p>
+      <p class="aviso-info" id="perfil-aviso-auto" hidden>Los datos del auto se cargan en Carsitting, en tu Perfil.</p>
     </fieldset>`;
 }
 function htmlZonasPerfil(perfil, zonas, leyenda = 'Zonas donde puedes tomar servicios'){
@@ -87,13 +85,120 @@ function htmlZonasPerfil(perfil, zonas, leyenda = 'Zonas donde puedes tomar serv
       ${zonas.map(z => `<label class="chk"><input type="checkbox" class="perfil-zona" value="${escaparHtml(z.nombre)}"${marcadas.has(normaliza(z.nombre)) ? ' checked' : ''}> ${escaparHtml(z.nombre)}</label>`).join('')}
     </fieldset>`;
 }
-function htmlCobroPerfil(perfil){
-  return `<div class="field">
-      <label for="perfil-cuenta">Datos bancarios para pagarte</label>
-      <textarea id="perfil-cuenta" rows="3" autocomplete="off">${escaparHtml(cuentasNinera(perfil).join('\n'))}</textarea>
-      <p class="helper">Una cuenta por renglón: banco, tipo y número (por ejemplo: BROU caja de ahorro 001234567).</p>
+/* ---- Cobro (27/12/2026, rediseño PR 4): una tarjeta por cuenta, con el banco de una lista, la moneda y el número ----
+   En la base sigue siendo un texto por cuenta ("BROU 001234567 pesos"), para que la ficha, Por pagar y "Copiar" del panel
+   anden igual. La moneda va después del número: así la ficha del panel sigue reconociendo el banco. Una cuenta ya
+   cargada que no se entiende ("BROU caja de ahorro 0012...") queda como texto editable, y la que no se toca vuelve a la
+   base tal cual estaba. */
+
+// Los bancos y las billeteras de Uruguay que se ofrecen (BTG Pactual compró HSBC: hay cuentas con los dos nombres).
+const BANCOS_NINERA = ['BROU', 'Itaú', 'Santander', 'BBVA', 'Scotiabank', 'BTG Pactual', 'HSBC', 'Heritage', 'Bandes', 'Prex', 'Mercado Pago', 'MiDinero', 'OCA Blue'];
+const MONEDAS_NINERA = [['pesos', 'Pesos'], ['dólares', 'Dólares']];
+const MAXIMO_CUENTAS_NINERA = 10; // el tope de la base (demasiadas_cuentas)
+const OTRO_BANCO_NINERA = '__otro__';
+let ultimaCuentaPerfil = 0; // para los id de los campos de cada cuenta
+
+// { banco, numero, moneda, sucursal } o null si no se puede separar sin perder algo. La sucursal la carga el panel
+// ("(Sucursal Pocitos)"). Un banco que no está en la lista solo se reconoce con la moneda, como lo guarda esta pantalla.
+function interpretarCuentaNinera(texto){
+  const m = String(texto || '').trim().match(/^(\D+?)[\s\-–:]*(\d[\d\s.\-\/]*?)(?:\s+(pesos|d[oó]lares))?(?:\s*\(Sucursal\s+([^()]+)\))?$/i);
+  if(!m) return null;
+  const conocido = BANCOS_NINERA.find(b => normaliza(b) === normaliza(m[1].trim()));
+  const moneda = m[3] ? (normaliza(m[3]) === 'pesos' ? 'pesos' : 'dólares') : '';
+  if(!conocido && !(moneda && /^[\p{L} .&']+$/u.test(m[1].trim()))) return null;
+  return { banco: conocido || m[1].trim(), numero: m[2].trim(), moneda, sucursal: (m[4] || '').trim() };
+}
+function textoCuentaNinera({ banco, numero, moneda, sucursal }){
+  return `${banco} ${numero} ${moneda}${sucursal ? ` (Sucursal ${sucursal})` : ''}`;
+}
+
+function htmlCuentaPerfil(texto = ''){
+  const id = `cuenta-${++ultimaCuentaPerfil}`;
+  const quitar = '<button type="button" class="cuenta-quitar" onclick="quitarCuentaPerfil(this)">Quitar</button>';
+  const c = texto ? interpretarCuentaNinera(texto) : { banco: '', numero: '', moneda: '', sucursal: '' };
+  if(!c) return `<div class="cuenta-perfil" data-original="${escaparHtml(texto)}">
+      <div class="field"><label for="${id}-texto">Cuenta</label>
+        <input type="text" id="${id}-texto" class="cuenta-texto" maxlength="120" autocomplete="off" value="${escaparHtml(texto)}">
+        <p class="helper">Así la tenemos guardada. Si cambió, corrígela, o quítala y agrega otra.</p></div>
+      ${quitar}
+    </div>`;
+  const otro = !!c.banco && !BANCOS_NINERA.includes(c.banco);
+  return `<div class="cuenta-perfil" data-original="${escaparHtml(texto)}">
+      <div class="field"><label for="${id}-banco">Banco</label>
+        <select id="${id}-banco" class="cuenta-banco" onchange="cambioBancoPerfil(this)">
+          <option value="">Elige el banco</option>
+          ${BANCOS_NINERA.map(b => `<option${b === c.banco ? ' selected' : ''}>${escaparHtml(b)}</option>`).join('')}
+          <option value="${OTRO_BANCO_NINERA}"${otro ? ' selected' : ''}>Otro</option>
+        </select>
+        <input type="text" class="cuenta-otro" maxlength="40" autocomplete="off" aria-label="Nombre del banco" placeholder="Nombre del banco" value="${otro ? escaparHtml(c.banco) : ''}"${otro ? '' : ' hidden'}></div>
+      <div class="field"><span class="etiqueta" id="${id}-moneda">Moneda</span>
+        <div class="segmentos" role="group" aria-labelledby="${id}-moneda">
+          ${MONEDAS_NINERA.map(([v, t]) => `<button type="button" class="cuenta-moneda" value="${v}" aria-pressed="${v === c.moneda}" onclick="elegirMonedaPerfil(this)">${t}</button>`).join('')}
+        </div></div>
+      <div class="field"><label for="${id}-numero">Número de cuenta</label>
+        <input type="text" id="${id}-numero" class="cuenta-numero" maxlength="40" autocomplete="off" value="${escaparHtml(c.numero)}"></div>
+      ${c.sucursal ? `<div class="field"><label for="${id}-sucursal">Sucursal</label>
+        <input type="text" id="${id}-sucursal" class="cuenta-sucursal" maxlength="30" autocomplete="off" value="${escaparHtml(c.sucursal)}"></div>` : ''}
+      ${quitar}
     </div>`;
 }
+function htmlCobroPerfil(perfil){
+  const cuentas = cuentasNinera(perfil);
+  return `<fieldset class="grupo" id="perfil-cuentas">
+      <legend>Datos bancarios para pagarte</legend>
+      <div id="perfil-cuentas-lista">${(cuentas.length ? cuentas : ['']).map(c => htmlCuentaPerfil(c)).join('')}</div>
+      <button type="button" class="btn ghost ancho" id="perfil-cuenta-agregar" onclick="agregarCuentaPerfil()"${cuentas.length >= MAXIMO_CUENTAS_NINERA ? ' hidden' : ''}>Agregar otra cuenta</button>
+    </fieldset>`;
+}
+function cambioBancoPerfil(select){
+  const otro = select.parentElement.querySelector('.cuenta-otro');
+  otro.hidden = select.value !== OTRO_BANCO_NINERA;
+  if(!otro.hidden) otro.focus();
+}
+function elegirMonedaPerfil(boton){
+  boton.parentElement.querySelectorAll('.cuenta-moneda').forEach(b => b.setAttribute('aria-pressed', String(b === boton)));
+}
+function mostrarAgregarCuentaPerfil(){
+  document.getElementById('perfil-cuenta-agregar').hidden = document.querySelectorAll('.cuenta-perfil').length >= MAXIMO_CUENTAS_NINERA;
+}
+function agregarCuentaPerfil(){
+  const lista = document.getElementById('perfil-cuentas-lista');
+  lista.insertAdjacentHTML('beforeend', htmlCuentaPerfil());
+  lista.lastElementChild.querySelector('.cuenta-banco').focus();
+  mostrarAgregarCuentaPerfil();
+}
+// Se borra de la base recién al guardar. Si era la única, queda una vacía para escribir.
+function quitarCuentaPerfil(boton){
+  const lista = document.getElementById('perfil-cuentas-lista');
+  boton.closest('.cuenta-perfil').remove();
+  if(!lista.children.length) lista.innerHTML = htmlCuentaPerfil();
+  mostrarAgregarCuentaPerfil();
+}
+// { cuentas } o { error } con lo que falta. Una tarjeta vacía no cuenta; una que no se tocó va como estaba.
+function leerCuentasPerfil(){
+  const cuentas = [];
+  for(const fila of document.querySelectorAll('.cuenta-perfil')){
+    const valor = clase => (fila.querySelector(clase)?.value || '').trim();
+    const original = fila.dataset.original;
+    let texto;
+    if(fila.querySelector('.cuenta-texto')) texto = valor('.cuenta-texto');
+    else{
+      const elegido = valor('.cuenta-banco');
+      const c = { banco: elegido === OTRO_BANCO_NINERA ? valor('.cuenta-otro') : elegido, numero: valor('.cuenta-numero'),
+        moneda: fila.querySelector('.cuenta-moneda[aria-pressed="true"]')?.value || '', sucursal: valor('.cuenta-sucursal') };
+      const antes = original ? interpretarCuentaNinera(original) : null;
+      if(antes && Object.keys(antes).every(k => antes[k] === c[k])) texto = original;
+      else if(!elegido && !c.numero && !c.moneda) continue;
+      else if(!c.banco) return { error: elegido ? 'Escribe el nombre del banco.' : 'Elige el banco de la cuenta.' };
+      else if(!c.moneda) return { error: 'Elige si la cuenta es en pesos o en dólares.' };
+      else if(!/\d/.test(c.numero)) return { error: 'Escribe el número de cuenta.' };
+      else texto = textoCuentaNinera(c);
+    }
+    if(texto && !cuentas.includes(texto)) cuentas.push(texto);
+  }
+  return { cuentas };
+}
+
 function htmlFotoPerfil(perfil, etiqueta = 'Tu foto (opcional)'){
   const fechaFoto = fechaCortaNinera(perfil.foto_propuesta_en);
   const enviada = perfil.foto_propuesta_ruta
@@ -101,8 +206,7 @@ function htmlFotoPerfil(perfil, etiqueta = 'Tu foto (opcional)'){
     : '';
   return `<div class="field">
       <label for="perfil-foto">${escaparHtml(etiqueta)}</label>
-      <input type="file" id="perfil-foto" accept="image/*" onchange="elegirFotoPerfil(this)">
-      <img id="perfil-foto-previa" class="perfil-foto-previa" alt="Vista previa de tu foto" hidden>
+      ${htmlElegirFoto({ id: 'perfil-foto', que: 'tu foto', alElegir: 'elegirFotoPerfil', redonda: true })}
       <p class="helper">La ve el equipo y, si la aprueban, pasa a tu perfil.</p>
       ${enviada}
     </div>`;
@@ -150,7 +254,7 @@ function htmlRcpPerfil(perfil){
       <label class="radio"><input type="radio" name="perfil-rcp" value="no"${marca(false)} onchange="mostrarCertificadoRcp()"> No</label>
       <div class="field" id="perfil-rcp-certificado"${perfil.rcp_presencial === true ? '' : ' hidden'}>
         <label for="perfil-certificado">Foto del certificado (opcional)</label>
-        <input type="file" id="perfil-certificado" accept="image/*" onchange="elegirCertificadoRcp(this)">
+        ${htmlElegirFoto({ id: 'perfil-certificado', que: 'foto del certificado', alElegir: 'elegirCertificadoRcp', cargada: !!perfil.rcp_certificado })}
         <p class="helper">${perfil.rcp_certificado ? 'Ya cargaste tu certificado. Si eliges otra foto, reemplaza la anterior.' : 'Lo ve solo el equipo de Parents\' Break.'}</p>
       </div>
     </fieldset>`;
@@ -192,7 +296,7 @@ async function guardarRcpPerfil(perfil){
   return null;
 }
 
-// Carsittings o Ambos: los datos del auto llegan en la etapa 10 (hoy no se cargan acá).
+// Traslados o Ambos: dónde se cargan los datos del auto (etapa 10).
 function mostrarAvisoAutoPerfil(){
   const marcado = document.querySelector('input[name="perfil-tipo"]:checked');
   const aviso = document.getElementById('perfil-aviso-auto');
@@ -200,18 +304,10 @@ function mostrarAvisoAutoPerfil(){
 }
 
 function elegirFotoPerfil(input){
-  const file = input.files && input.files[0];
-  limpiarFotoPerfil();
-  const img = document.getElementById('perfil-foto-previa');
-  if(!file){ if(img){ img.hidden = true; img.removeAttribute('src'); } return; }
-  fotoPerfilElegida = file;
-  fotoPerfilPrevia = URL.createObjectURL(file);
-  if(img){ img.src = fotoPerfilPrevia; img.hidden = false; }
+  fotoPerfilElegida = (input.files && input.files[0]) || null;
 }
 
 function limpiarFotoPerfil(){
-  if(fotoPerfilPrevia) URL.revokeObjectURL(fotoPerfilPrevia);
-  fotoPerfilPrevia = null;
   fotoPerfilElegida = null;
 }
 
@@ -261,7 +357,8 @@ async function guardarPerfilNinera(){
   const zonas = Array.from(document.querySelectorAll('.perfil-zona:checked'), c => c.value);
   if(!servicio){ aviso.textContent = 'Elige qué servicios realizas.'; return; }
   if(!zonas.length){ aviso.textContent = 'Elige al menos una zona.'; return; }
-  const cuenta = document.getElementById('perfil-cuenta').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const { cuentas: cuenta, error: faltaCuenta } = leerCuentasPerfil();
+  if(faltaCuenta){ aviso.textContent = faltaCuenta; return; }
   const foto = await subirFotoPerfilNinera(perfil);
   if(foto.error){ aviso.textContent = foto.error; return; }
   const fallo = await guardarPerfilEnBaseNinera({ tipo: servicio.value, zonas, cuenta, fotoRuta: foto.ruta });
@@ -495,7 +592,7 @@ async function pantallaPerfilNinera(){
   if('rcp_presencial' in perfil) filasPapeles.push(htmlFilaPerfil({ icono: 'rcp', titulo: 'RCP', detalle: textoRcpPerfil(perfil), accion: "irA('#perfil/rcp')" }));
   if(traslados && !carsittingNineraSinMigrar){
     const c = estadoCarsittingPerfil(carsitting.value, carsitting.status === 'rejected');
-    filasPapeles.push(htmlFilaPerfil({ icono: 'carsitting', titulo: 'Carsitting', detalle: c.detalle, marca: c.marca, accion: "irA('#carsitting')" }));
+    filasPapeles.push(htmlFilaPerfil({ icono: 'carsitting', titulo: 'Carsitting', detalle: c.detalle, marca: c.marca, accion: "abrirCarsittingDesdePerfil()" }));
   }
   const servicio = SERVICIOS_NINERA.find(([v]) => v === perfil.tipo);
   const zonasTexto = String(perfil.zona || '').split('/').map(z => z.trim()).filter(Boolean).join(', ');
@@ -582,9 +679,20 @@ async function guardarParteNinera(parte){
     if(fallo){ avisarFallaGuardadoNinera(vigente, aviso, fallo); return; }
     return listo();
   }
-  let tipo = SERVICIOS_NINERA.some(([v]) => v === perfil.tipo) ? perfil.tipo : null;
-  let zonas = zonasParaGuardarNinera(perfil.zona, zonasDisponiblesNinera);
-  let cuenta = cuentasNinera(perfil);
+  // Lo que no se edita acá se vuelve a leer justo antes de guardar (27/12/2026): si el equipo cambió la cuenta desde el
+  // panel con el Perfil abierto, guardar otra parte volvía a poner la vieja.
+  let actual;
+  try{
+    actual = (await cargarPerfilNinera()).perfil;
+    if(!actual) throw new Error('perfil vacío');
+  }catch(e){
+    console.error('[perfil] al releer antes de guardar', e);
+    avisarFallaGuardadoNinera(vigente, aviso, FALLA_GUARDAR_PERFIL);
+    return;
+  }
+  let tipo = SERVICIOS_NINERA.some(([v]) => v === actual.tipo) ? actual.tipo : null;
+  let zonas = zonasParaGuardarNinera(actual.zona, zonasDisponiblesNinera);
+  let cuenta = cuentasNinera(actual);
   if(parte === 'servicios'){
     const marcado = document.querySelector('input[name="perfil-tipo"]:checked');
     if(!marcado){ aviso.textContent = 'Elige qué servicios realizas.'; return; }
@@ -594,7 +702,11 @@ async function guardarParteNinera(parte){
     zonas = Array.from(document.querySelectorAll('.perfil-zona:checked'), c => c.value);
     if(!zonas.length){ aviso.textContent = 'Elige al menos una zona.'; return; }
   }
-  if(parte === 'cobro') cuenta = document.getElementById('perfil-cuenta').value.split('\n').map(l => l.trim()).filter(Boolean);
+  if(parte === 'cobro'){
+    const leidas = leerCuentasPerfil();
+    if(leidas.error){ aviso.textContent = leidas.error; return; }
+    cuenta = leidas.cuentas;
+  }
   if(parte === 'foto' && !fotoPerfilElegida){ aviso.textContent = 'Elige una foto.'; return; }
   if(!tipo){ aviso.textContent = 'Antes elige tus servicios.'; return; }
   if(!zonas.length){ aviso.textContent = 'Antes elige al menos una zona en Zonas.'; return; }

@@ -59,14 +59,14 @@ Mensaje de WhatsApp para cambiar la contraseña (lo manda la admin desde la fich
 ## Etapa 2: perfil
 
 Los títulos y campos fijos ("Completa esto una sola vez", "¿Qué servicios realizas?", "Sittings /
-Carsittings / Ambos", "Zonas donde puedes tomar servicios", "Datos bancarios para pagarte") son los
+Traslados / Ambos", "Zonas donde puedes tomar servicios", "Datos bancarios para pagarte") son los
 de `textos.md`. Lo que se sumó:
 - Debajo de los datos bancarios: "Una cuenta por renglón: banco, tipo y número (por ejemplo: BROU caja
   de ahorro 001234567)." (cada renglón es una cuenta aparte en Por pagar, con su "Copiar").
 - Con más de 10 cuentas: "Puedes cargar hasta 10 cuentas."
 - "Tu foto (opcional)" y debajo "La ve el equipo y, si la aprueban, pasa a tu perfil."
 - Si ya mandó una foto: "Foto enviada el [dd/mm], el equipo la va a revisar."
-- Al marcar Carsittings o Ambos: "Pronto vas a poder cargar los datos del auto desde aquí."
+- Al marcar Traslados o Ambos: "Los datos del auto se cargan en Carsitting, en tu Perfil."
 - Botón "Guardar". En "Mi perfil" (la misma pantalla para cambiar algo después), además "Volver".
 - Sin zona marcada: "Elige al menos una zona." Sin servicio marcado: "Elige qué servicios realizas."
 - Al guardar: "¡Listo! Tu perfil quedó guardado."
