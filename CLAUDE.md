@@ -544,6 +544,9 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/pdf-detalle.spec.js` (03/11/2026): el Detalle del PDF de la familia sin las notas del sistema (cada una sola y con
   texto después), notas de las chicas, motivos de cancelado y variantes intactos, el Detalle editable en la vista previa
   (lo que va a autoTable, sin tocar el registro, se conserva al volver a "Ver vista previa"), escape y 390 px.
+- `tests/registro-errores.spec.js` (27/12/2026): qué se anota y qué no (rechazo de la base, JavaScript, sin conexión, P0001, sesión
+  vencida), tope por carga, base sin migrar y la campanita sin esos avisos. El simulador los deja en `estado.erroresRegistrados`, no en
+  `escrituras`. En la base: `supabase/pruebas/registro_errores.sql`.
 - `tests/regresiones.spec.js`: bugs conocidos. Los que tienen `test.fail()` todavía no están
   arreglados; cuando el arreglo se mergea, el test empieza a pasar y hay que sacarle la marca.
 - Supabase está simulado en `tests/support/app.js` con datos ficticios (`tests/support/datos.js`).
@@ -654,6 +657,10 @@ reporte.
   `envio.ts`, sin red, con tests de Deno. Se publica con el OK de Diego después de la mudanza, junto con la
   migración `avisos_chat` o enseguida después (sin la tabla falla; sin la función los avisos quedan
   pendientes).
+- `respaldo-archivos` (27/12/2026): le da al respaldo diario (repo privado de backups) links de 10 minutos para
+  bajar los archivos de los buckets privados, así ese repo no guarda ninguna clave que pueda borrar Storage. Pide
+  `x-respaldo-secret` (app_secrets 'respaldo_secret'). Un bucket nuevo entra solo en el respaldo. La lógica en
+  `firmar.ts`, con tests de Deno.
 
 ## Convenciones
 - UI y comentarios en español rioplatense (voseo). Los comentarios explican el porqué y
@@ -717,6 +724,10 @@ reporte.
 - Realtime tampoco repinta lo que se está escribiendo: RR.HH. en Entrevista y Finanzas usan
   recarga liviana (`RT_RECARGA_LIVIANA`, agenda.js); con un modal abierto el cambio se aplica al
   cerrarlo.
+- Registro de errores (27/12/2026): cada puerta crea su cliente con `global.fetch = fetchConRegistro` y llama a `iniciarRegistroErrores`
+  (comun.js); una puerta nueva hace lo mismo y suma su nombre al check de `errores_app.puerta`. Los datos personales los tacha la base
+  (`limpiar_error`). Avisa por push solo a las cuentas con rol 'desarrollo', no sale en la campanita. Para ver qué falló:
+  `select * from errores_app order by ultima_vez desc`.
 - Eco del propio guardado (27/10/2026): una recarga liviana avisa cuándo empieza y termina con
   `marcarRecargaLiviana(modulo, enCurso)` (agenda.js; hoy la llama `cargarNinieras`, que además
   nunca corre dos veces a la vez) y Realtime ignora el evento que llega con esa recarga en curso o

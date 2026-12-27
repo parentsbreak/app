@@ -400,7 +400,7 @@ function crearEstado(datos) {
     (db.pedidos_whatsapp = db.pedidos_whatsapp || []).push(fila);
     return { json: { pedido: fila } };
   } };
-  return { escrituras: [], errores: [], noSimulados: [], db, demoraEscrituras: 0, demoraLecturas: 0, fallar: null, rpc: {}, funciones, maxFilas: 1000 };
+  return { escrituras: [], errores: [], erroresRegistrados: [], noSimulados: [], db, demoraEscrituras: 0, demoraLecturas: 0, fallar: null, rpc: {}, funciones, maxFilas: 1000 };
 }
 
 /**
@@ -477,6 +477,12 @@ async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahor
     const url = new URL(req.url());
     const metodo = req.method();
     if (!url.hostname.startsWith(REF_PROD + '.')) { estado.noSimulados.push(metodo + ' ' + req.url()); return route.abort(); }
+
+    // El registro de errores (27/12/2026) va aparte: no es una escritura que el test haya pedido.
+    if (url.pathname === '/rest/v1/rpc/registrar_error') {
+      estado.erroresRegistrados.push(req.postDataJSON());
+      return estado.registroCaido ? route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no existe' } }) : route.fulfill({ status: 204, body: '' });
+    }
 
     if (url.pathname.startsWith('/auth/v1/')) {
       // Cambiar la contraseña desde el Perfil de la niñera (rediseño, 23/11/2026): PUT /auth/v1/user se anota y pasa
