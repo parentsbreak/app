@@ -246,6 +246,8 @@ paths:
   confirmado, "Cómo llegar", `.ics`, sitting que cruza la medianoche, familia sin hijos cargados, base sin migrar).
 - `tests/historial-cargar-mas.spec.js` (27/12/2026): "Cargar registros más antiguos" en Sittings no repite ni saltea los del mismo
   día, y avisa si la tanda falla.
+- `tests/borrador-fichas.spec.js` (27/12/2026): el borrador de las fichas de niñera y familia trae también cuentas, hijos, temporada,
+  foto y categorías extra; lo que se cambia con un botón también pregunta al cerrar.
 - `tests/ninera-sin-pisar.spec.js` (27/12/2026): la niñera cambia su perfil o su temporada mientras una admin tiene la ficha o el
   panel de temporadas abierto: se guarda solo lo que tocó la admin y, si las dos tocaron lo mismo, pregunta antes de pisar. También al recuperar un borrador viejo.
 - `tests/foto-propuesta.spec.js`: ficha de la niñera en el panel: "Perfil completado en la app", foto

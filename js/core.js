@@ -629,7 +629,12 @@ function toggleHijoFamiliaRow(summaryEl){
 function confirmarQuitarHijoFamilia(btn){
   const row = btn.closest('.hijofamilia-row');
   const nombre = row.querySelector('.hf-summary-text').textContent;
-  confirmarAccion(`¿Quitar a ${nombre}? Se va a borrar al guardar.`, 'Quitar').then(ok=>{ if(ok) row.remove(); });
+  confirmarAccion(`¿Quitar a ${nombre}? Se va a borrar al guardar.`, 'Quitar').then(ok=>{
+    if(!ok) return;
+    const lista = row.parentElement;
+    row.remove();
+    avisarCambioFormulario(lista);
+  });
 }
 function htmlHijosFamilia(prefix, hijos){
   const lista = hijos && hijos.length ? hijos : [];
@@ -884,6 +889,7 @@ function quitarFilaCuentaBancaria(btn){
     // Si era la única fila, se deja una vacía en su lugar (así siempre hay dónde tipear).
     if(cont.querySelectorAll('.cb-fila').length>1) fila.remove();
     else fila.outerHTML = htmlFilaCuentaBancaria('');
+    if(numero) avisarCambioFormulario(cont);
   };
   if(!numero){ quitar(); return; }
   confirmarAccion(`¿Quitar la cuenta ${numero}? Se borra al guardar.`, 'Quitar').then(ok=>{ if(ok) quitar(); });
@@ -1702,6 +1708,7 @@ function crearOverlayModal(){
 // Al abrir un modal encima de otro: si el de antes se estaba guardando, su borrador se borra; si
 // no, queda (se ofrece la próxima vez que se abra ese formulario).
 function soltarModalAnterior(overlay){
+  guardarBorradoresPendientes(); // lo último escrito, antes de que el formulario desaparezca
   const clave = overlay.dataset.borrador;
   if(clave && guardandoActivo > 0) borrarBorrador(clave);
   delete overlay.dataset.borrador;
@@ -2084,10 +2091,10 @@ function textoHaceCuanto(iso){
   return `hace ${d} día${d===1?'':'s'}`;
 }
 // Lo cargado en un formulario: cada campo con id (sin archivos, contraseñas ni campos
-// deshabilitados) y las zonas de cada checklist de zonas. Alcanza para las fichas, el registro
+// deshabilitados), las zonas de cada checklist de zonas, las cuentas bancarias y los hijos. Alcanza para las fichas, el registro
 // de sittings y la entrevista (que suma lo suyo sin id: psicotécnico, notas y puntajes).
 function leerCamposFormulario(cont){
-  const campos = {}, zonas = {};
+  const campos = {}, zonas = {}, cuentas = {}, hijos = {};
   cont.querySelectorAll('input[id], textarea[id], select[id]').forEach(el=>{
     if(el.disabled || ['file','password','hidden','button','submit'].includes(el.type)) return;
     campos[el.id] = (el.type==='checkbox' || el.type==='radio') ? el.checked : el.value;
@@ -2096,12 +2103,23 @@ function leerCamposFormulario(cont){
     const prefijo = c.id.slice(0, -'-zonas-checklist'.length);
     zonas[prefijo] = leerZonasChecklist(prefijo);
   });
-  return { campos, zonas };
+  // Filas que se agregan y se quitan, sin id propio (27/12/2026: el borrador las perdía sin aviso).
+  cont.querySelectorAll('[id$="-cb-filas"]').forEach(c=>{ const p = c.id.slice(0, -'-cb-filas'.length); cuentas[p] = leerCuentasBancarias(p); });
+  cont.querySelectorAll('[id$="-hijos-list"]').forEach(c=>{ const p = c.id.slice(0, -'-hijos-list'.length); hijos[p] = leerHijosFamilia(p); });
+  return { campos, zonas, cuentas, hijos };
 }
 // Vuelve a poner lo leído. Avisa a cada campo como si se hubiera escrito (input y change), así
 // lo que depende de él se recalcula (la familia del registro, la edad, el precio); con
 // avisar=false solo pone los valores (redibujar una parte sin que cuente como un cambio).
-function ponerCamposFormulario(cont, { campos={}, zonas={} }={}, avisar=true){
+function ponerCamposFormulario(cont, { campos={}, zonas={}, cuentas={}, hijos={} }={}, avisar=true){
+  const ponerFilas = (id, filas)=>{
+    const el = cont.querySelector('#'+CSS.escape(id));
+    if(!el) return;
+    el.innerHTML = filas.join('');
+    if(avisar) avisarCambioFormulario(el);
+  };
+  Object.entries(cuentas).forEach(([prefijo, lista])=>ponerFilas(prefijo+'-cb-filas', (lista.length ? lista : ['']).map(htmlFilaCuentaBancaria)));
+  Object.entries(hijos).forEach(([prefijo, lista])=>ponerFilas(prefijo+'-hijos-list', lista.map(h=>filaHijoFamilia(h, false))));
   Object.entries(zonas).forEach(([prefijo, valor])=>{
     if(cont.querySelector(`#${CSS.escape(prefijo)}-zonas-field`)) setZonasChecklist(prefijo, valor);
   });
@@ -2114,18 +2132,25 @@ function ponerCamposFormulario(cont, { campos={}, zonas={} }={}, avisar=true){
     el.dispatchEvent(new Event('change', { bubbles:true }));
   });
 }
+// Lo que se cambia con un botón (quitar una fila, marcar una quincena) no dispara 'change' solo: sin esto
+// no entraba al borrador ni se preguntaba al cerrar.
+function avisarCambioFormulario(el){ el.dispatchEvent(new Event('change', { bubbles:true })); }
 // Un modal largo (ficha de niñera o de familia, registro de sitting) con borrador propio. Se
 // llama después de abrirlo y precargarlo. Si quedó un borrador de ese mismo formulario (se
 // recargó la página o se cayó la sesión con cambios sin guardar), se ofrece recuperarlo.
 // alAbrir: guardar en el borrador cómo estaba el formulario al abrirlo, para recuperar solo lo que se
 // tocó (borradorSinPisar). Para fichas que alguien más puede cambiar mientras tanto.
-function protegerModal(clave, { conAlAbrir=false }={}){
+// propios: lo que tiene solo ese formulario y no es un campo común: { leer() -> {id: valor}, poner({id: valor}),
+// nombrar(id, valor) -> [nombre, texto] para preguntar }.
+function protegerModal(clave, { conAlAbrir=false, propios=null }={}){
   const overlay = document.getElementById('editmodal');
   const box = overlay?.querySelector('.confirmbox');
   if(!box) return;
   overlay.dataset.borrador = clave;
-  const alAbrir = conAlAbrir ? leerCamposFormulario(box) : undefined;
+  const leerTodo = ()=>({ ...leerCamposFormulario(box), ...(propios ? { propios: propios.leer() } : {}) });
+  const alAbrir = conAlAbrir ? leerTodo() : undefined;
   overlay._alAbrir = alAbrir;
+  overlay._propios = propios;
   const previo = leerBorrador(clave);
   if(previo){
     const aviso = document.createElement('div');
@@ -2141,7 +2166,8 @@ function protegerModal(clave, { conAlAbrir=false }={}){
     const aviso = document.getElementById('modal-borrador-aviso');
     if(aviso && aviso.dataset.clave===clave) aviso.dataset.clave = apartarBorrador(clave) || clave;
     marcarConCambios('modal');
-    programarBorrador(clave, ()=>({ ...leerCamposFormulario(box), alAbrir }));
+    // Si otro modal ya reemplazó a este, no hay nada que leer: guardaría la ficha vacía encima del borrador.
+    programarBorrador(clave, ()=>box.isConnected ? { ...leerTodo(), alAbrir } : null);
   };
   box.addEventListener('input', alCambiar);
   box.addEventListener('change', alCambiar);
@@ -2151,17 +2177,24 @@ function protegerModal(clave, { conAlAbrir=false }={}){
    al abrir no se toca. Si se tocó y además cambió después, va a `choques` y se pregunta. */
 // `ahora`: la ficha al abrirla esta vez, no lo que la admin ya haya escrito encima.
 function borradorSinPisar(b, ahora){
-  const poner = { campos: {}, zonas: {} }, choques = [];
-  ['campos', 'zonas'].forEach(grupo=>Object.entries(b[grupo]||{}).forEach(([id, valor])=>{
+  const poner = { campos: {}, zonas: {}, cuentas: {}, hijos: {}, propios: {} }, choques = [];
+  const igual = (a, c) => JSON.stringify(a)===JSON.stringify(c);
+  Object.keys(poner).forEach(grupo=>Object.entries(b[grupo]||{}).forEach(([id, valor])=>{
     const antes = b.alAbrir?.[grupo]?.[id], actual = ahora?.[grupo]?.[id];
-    if(antes!==undefined && valor===antes) return;
-    if(antes!==undefined && actual!==undefined && actual!==antes && actual!==valor) choques.push({ grupo, id, actual });
+    if(antes!==undefined && igual(valor, antes)) return;
+    if(antes!==undefined && actual!==undefined && !igual(actual, antes) && !igual(actual, valor)) choques.push({ grupo, id, actual });
     poner[grupo][id] = valor;
   }));
   return { poner, choques };
 }
-function textoChoqueBorrador(box, choques){
+function textoChoqueBorrador(box, choques, propios){
   const lista = choques.map(({ grupo, id, actual })=>{
+    if(grupo!=='campos' && grupo!=='zonas'){
+      const [nombre, texto] = grupo==='cuentas' ? ['Cuenta bancaria', actual.join(', ')]
+        : grupo==='hijos' ? ['Hijos', resumenHijosFamilia(actual)]
+        : propios.nombrar(id, actual);
+      return `${nombre} (ahora: ${texto || 'vacío'})`;
+    }
     const campo = grupo==='zonas' ? box.querySelector(`#${CSS.escape(id)}-zonas-field`) : box.querySelector('#'+CSS.escape(id))?.closest('.field');
     const nombre = campo?.querySelector('label')?.childNodes[0]?.textContent.trim() || 'un dato';
     return `${nombre} (ahora: ${actual || 'vacío'})`;
@@ -2177,10 +2210,12 @@ async function recuperarBorradorModal(){
   if(!b){ toast('Ese borrador ya no está.', 'bad'); return; }
   const box = overlay.querySelector('.confirmbox');
   const { poner, choques } = borradorSinPisar(b, overlay._alAbrir);
-  if(choques.length && !(await confirmarAccion(textoChoqueBorrador(box, choques), 'Poner lo mío'))) choques.forEach(c=>delete poner[c.grupo][c.id]);
+  if(choques.length && !(await confirmarAccion(textoChoqueBorrador(box, choques, overlay._propios), 'Poner lo mío'))) choques.forEach(c=>delete poner[c.grupo][c.id]);
   ponerCamposFormulario(box, poner);
+  const hayPropios = Object.keys(poner.propios).length > 0;
+  if(hayPropios && overlay._propios){ overlay._propios.poner(poner.propios); avisarCambioFormulario(box); }
   if(clave !== overlay.dataset.borrador) borrarBorrador(clave); // lo recuperado ya se guarda con la clave del formulario
-  const hayAlgo = Object.keys(poner.campos).length || Object.keys(poner.zonas).length;
+  const hayAlgo = Object.values(poner).some(g=>Object.keys(g).length);
   toast(hayAlgo ? 'Listo: recuperaste lo que no se había guardado. Revisalo y tocá Guardar.' : 'Quedó lo que dice la ficha ahora. No había nada más para recuperar.');
 }
 async function descartarBorradorModal(){
