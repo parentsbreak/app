@@ -76,6 +76,15 @@ Deno.test("contraseña corta, de espacios o que no es texto: 400, el link sigue 
   }
 });
 
+Deno.test("contraseña de más de 72 bytes: 400 password_larga, el link sigue sirviendo", async () => {
+  for (const [password, status] of [["a".repeat(72), 200], ["a".repeat(73), 400], ["ñ".repeat(36), 200], ["ñ".repeat(37), 400]] as const) {
+    const { deps, orden } = simulado(invitacion());
+    const r = await procesarCuenta(deps, { token: TOKEN, password });
+    assertEquals(r.status, status);
+    if (status === 400) assertEquals([r, orden], [conError(400, "password_larga"), ["buscarInvitacion"]]);
+  }
+});
+
 Deno.test("alta: marca el link, crea la cuenta y la vincula", async () => {
   const { deps, orden, claves } = simulado(invitacion());
   const r = await procesarCuenta(deps, { token: TOKEN, password: "  con espacios  " });

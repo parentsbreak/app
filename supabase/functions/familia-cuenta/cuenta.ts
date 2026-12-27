@@ -9,6 +9,8 @@
 // Igual que mail_sintetico_familia() en la base (20261229_cuentas_familias).
 export const MAIL_DOMINIO_FAMILIA = "familias.parentsbreak.invalid";
 export const MIN_PASSWORD = 8;
+// El tope de Auth, en bytes: una ñ o un acento cuentan dos. Pasado, Auth da un error que no dice que es la contraseña.
+export const MAX_PASSWORD_BYTES = 72;
 // Mensaje con el que crearUsuario / actualizarUsuario rechazan cuando Auth no acepta la contraseña.
 export const ERROR_PASSWORD_DEBIL = "weak_password";
 
@@ -67,6 +69,7 @@ export async function procesarCuenta(deps: Deps, entrada: { token?: unknown; pas
     }
     // Solo espacios no cuenta; si pasa, se guarda tal cual se escribió.
     if (typeof password !== "string" || password.trim().length < MIN_PASSWORD) return error(400, "password_corta");
+    if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) return error(400, "password_larga");
 
     // Primero la marca: con dos pedidos a la vez, solo el que la gana toca la cuenta.
     if (!(await deps.marcarUsada(inv.id))) return error(410, "vencido");
