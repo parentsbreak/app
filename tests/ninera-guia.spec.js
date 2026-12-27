@@ -378,6 +378,7 @@ test.describe('la guía vista desde el panel', () => {
       await expect(page.locator('.guia-vista-previa')).toBeVisible();
       await page.getByRole('button', { name: 'Volver a Protocolos' }).click();
       await expect(page.locator('.guia-leccion-num').first()).toHaveText('✓');
+      await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: con la letra del CI queda donde estaba "Volver"
       await page.getByRole('button', { name: 'Hacer el repaso' }).click();
       await contestarRepaso(page, PROTOCOLOS);
       await page.getByRole('button', { name: 'Terminar el repaso' }).click();
