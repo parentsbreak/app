@@ -904,4 +904,14 @@ async function bajosParaElDedo(page, selector = 'button, a[href], select, textar
     .map(x => `${(x.id || x.textContent).trim().slice(0, 40)}: ${Math.round(x.getBoundingClientRect().height)} px`));
 }
 
-module.exports = { bajosParaElDedo, abrirApp, abrirAppNinera, abrirAppFamilia, irAModulo, esperarQuieta, verificarLimpio, REF_PROD, USUARIO_NINERA, USUARIO_FAMILIA };
+// El botón grande de lo de hoy se desliza (.desliza, ninera/js/base.js): lo lleva hasta esa parte del recorrido.
+async function deslizar(boton, hasta = 1){
+  await boton.scrollIntoViewIfNeeded();
+  const c = await boton.boundingBox(), y = c.y + c.height / 2, x = c.x + 28, { mouse } = boton.page();
+  await mouse.move(x, y);
+  await mouse.down();
+  await mouse.move(x + (c.width - 56) * hasta, y, { steps: 6 });
+  await mouse.up();
+}
+
+module.exports = { deslizar, bajosParaElDedo, abrirApp, abrirAppNinera, abrirAppFamilia, irAModulo, esperarQuieta, verificarLimpio, REF_PROD, USUARIO_NINERA, USUARIO_FAMILIA };

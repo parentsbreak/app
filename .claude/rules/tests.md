@@ -173,7 +173,7 @@ paths:
   En la base: `supabase/pruebas/fase1_guia.sql` y el DESHACER con datos en `supabase/pruebas/deshacer/20261105_guia*.sql`.
   `tests/estatico.spec.js` controla `ninera/guia/contenido.json` (11 módulos, 48 lecciones, `b2` en Bebés, nada que se ejecute) y
   que las lecciones obligatorias de la base sean las del JSON.
-- `tests/ninera-dia.spec.js` (02/11/2026, etapa 7): la tarjeta del día en el inicio de la niñera (desde 3 horas antes, "Estoy saliendo",
+- `tests/ninera-dia.spec.js` (02/11/2026, etapa 7; el botón que se desliza, 27/12/2026): la tarjeta del día en el inicio de la niñera (desde 3 horas antes, "Estoy saliendo",
   "Voy a llegar tarde" con la demora, los problemas al llegar, "Ya entré", fijos con solo "Ya entré", el de ayer sin cerrar, fallas, doble
   toque) y el cierre (`#sitting/<id>/cierre`: la hora precargada y la diferencia, "Se extendió el sitting", gasto con monto, "¿En qué?" y
   foto, cuerpos exactos, medianoche, errores de la base, link del aviso, base sin migrar 'etapa7', escape, sin montos, 390 px).
@@ -244,7 +244,7 @@ paths:
   iPhone con `abrirAppNinera(page, { notch: true })` (pisa `--sa-top` 47 px y `--sa-bottom` 34 px). El grupo Cuenta
   (avisos sin interruptor, cambiar la contraseña con `PUT /auth/v1/user`, que el simulador anota y deja fallar) está en
   `tests/ninera-cuenta.spec.js`.
-- `tests/ninera-sittings.spec.js`: "Próximos sittings" en el inicio de la niñera (sin montos, dirección solo
+- `tests/ninera-sittings.spec.js`: la semana de un vistazo, "Próximos sittings" en el inicio de la niñera (sin montos, dirección solo
   confirmado, "Cómo llegar", `.ics`, sitting que cruza la medianoche, familia sin hijos cargados, base sin migrar).
 - `tests/historial-cargar-mas.spec.js` (27/12/2026): "Cargar registros más antiguos" en Sittings no repite ni saltea los del mismo
   día, y avisa si la tanda falla.

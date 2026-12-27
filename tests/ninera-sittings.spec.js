@@ -69,6 +69,36 @@ test.describe('próximos sittings en el inicio', () => {
     verificarLimpio(e);
   });
 
+  test('la semana de un vistazo: siete días, los que trabaja se tocan y bajan a ese día', async ({ page }) => {
+    const e = await abrir(page);
+    const dias = page.locator('.semana button');
+    await expect(dias).toHaveCount(7);
+    expect(await dias.evaluateAll(bs => bs.map(b => b.disabled))).toEqual([false, false, true, true, true, true, true]);
+    await expect(dias.nth(0)).toHaveAccessibleName('Domingo 4 de octubre, tienes trabajo');
+    await expect(dias.nth(2)).toHaveAccessibleName('Martes 6 de octubre, libre');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 375, height: 500 });
+    await page.evaluate(() => { document.getElementById('app').style.paddingBottom = '600px'; });
+    await dias.nth(1).click();
+    await expect.poll(() => page.locator('.sittings-dia', { hasText: 'Mañana' }).evaluate(x => Math.round(x.getBoundingClientRect().top))).toBeLessThan(40);
+    verificarLimpio(e);
+  });
+
+  test('un día sin nada: arriba dice cuándo es lo próximo; con algo hoy, no', async ({ page }) => {
+    const datos = datosBase();
+    datos.sittings_traslados = datos.sittings_traslados.filter(s => s.id !== ID_HOY);
+    const e = await abrir(page, { datos });
+    await expect(page.locator('#inicio-proximo')).toHaveText(/^Lo próximo: mañana, 22:00 a 02:00/);
+    await expect(page.locator('.semana button').nth(0)).toBeDisabled();
+    verificarLimpio(e);
+  });
+
+  test('más temprano el mismo día: lo próximo es lo de hoy', async ({ page }) => {
+    const e = await abrir(page, { ahora: '2026-10-04T10:00:00-03:00' });
+    await expect(page.locator('#inicio-proximo')).toHaveText(/^Lo próximo: hoy, 18:00 a 22:00/);
+    verificarLimpio(e);
+  });
+
   test('tocar el de hoy (confirmado): la dirección y "Cómo llegar"; el de mañana (previsto): sin dirección ni botón', async ({ page }) => {
     const e = await abrir(page);
     await tarjetas(page).nth(0).click();

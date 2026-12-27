@@ -99,6 +99,9 @@ paths:
   firma vigente, Protocolos y RCP figuran leídos con su fecha (`cubiertoPorFirmaGuia`); los otros módulos no los cubre la firma. "Ver la guía como
   niñera" (Niñeras, en el panel) abre `ninera/?vista=guia`, sin cuenta y sin guardar nada de la guía: todo lo que la guía guarda pasa por
   `guardarEnGuia()` / `guardarImagenFirma()`, que ahí no llaman a la base (`vistaPreviaGuia`); un guardado nuevo de la guía va por ahí.
+- Inicio nuevo (27/12/2026, maqueta `docs/maquetas/apps/`): lo de hoy va en `.bloque-hoy` (saludo, avisos, cambios y `#inicio-dia`). El botón
+  grande se desliza (`.desliza`, base.js, con listeners en `document` porque la tarjeta se repinta): un toque no avisa, dos preguntan y Enter
+  sí. Dice "Desliza al..." y su `aria-label` es la acción de `ACCIONES_DIA`. En los tests, `deslizar(boton)` (support/app.js).
 - Tarjeta de hoy en la app de niñeras (27/12/2026, rediseño PR 2): qué se ofrece lo decide `pasosDiaNinera(s, ahora)` (dia.js, pura): el
   recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede
   marcar, así nadie queda trabada por saltearse uno). Un botón nuevo del día va ahí, nunca suelto en la tarjeta. La tarjeta se rearma
