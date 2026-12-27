@@ -77,8 +77,8 @@ function cuidarLoEscritoNinera(que, alPoner){
     if(Object.keys(campos).length) guardarLocalNinera(claveBorradorNinera(que), JSON.stringify({ guardado: Date.now(), campos }));
     else borrarBorradorNinera(que);
   };
+  // Solo 'input': 'change' también sale al perder el foco, y después de enviar volvía a guardar lo enviado.
   raiz.addEventListener('input', guardar);
-  raiz.addEventListener('change', guardar);
 }
 
 // Lee la sesión que supabase-js guarda bajo 'sb-ninera-auth', con el mismo criterio que
