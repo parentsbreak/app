@@ -36,7 +36,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Llegaron los padres" aparezca
   solo al volver a la app.
 - Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
-  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).
+  antes de tocar `ninera/`; la maqueta que vale, desde el 27/12, es `docs/maquetas/apps/`, que reemplaza a `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).
 - Perfil por dentro (27/12/2026, rediseño PR 4), para probar en el iPhone real: el botón "Elegir foto" (cámara y galería) en el Perfil,
   carsitting, RCP y cierre. La lista de bancos (`BANCOS_NINERA`, perfil.js) la confirma Diego. La ficha del panel tiene su propia lista,
   más corta (`BANCOS_CUENTA`, core.js): los demás salen ahí como "Otro".
@@ -104,12 +104,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Perfil de la niñera (27/10/2026): un segmento de zona que no es un grupo de `zona_grupos` se pierde cuando
   ella guarda desde la app. Pregunta de producto para Diego: ¿se conserva o se descarta?
 - `.ics` de "Próximos sittings" (27/10/2026): falta probar la descarga en la app instalada en un iPhone real.
-- `ninera-cuenta`: con `email_exists` (cuenta huérfana de un alta anterior, por ejemplo si falló
-  borrarla) buscar el usuario por mail y vincularlo; hoy da 500 en cada reintento.
-- `ninera-cuenta`: en un reset con dos pedidos en paralelo gana el último `updateUserById`; conviene
-  marcar el link usado antes de actuar y liberarlo si falla.
-- Un reset de contraseña no cierra las sesiones viejas de la niñera en otros dispositivos.
-- `eliminarNinera` con cuenta deja el usuario de Auth y sus suscripciones push.
+- Al eliminar una niñera quedan sus archivos de `ninieras-privado` (firma, certificado, fotos del auto): borrarlos también (27/12/2026).
 - Simulador: las llamadas de auth (`/auth/v1/token`, `/logout`) van a `estado.escrituras` y pasan
   por `estado.fallar`; separarlas en `estado.auth` cuando moleste.
 - Los textos provisorios de `textos-provisorios.md` esperan la confirmación de las dueñas.
