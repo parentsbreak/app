@@ -166,7 +166,7 @@ test.describe('Cambiar de niñera', () => {
     await elegir(page, 'ana', 'Ana Ficticia');
     e.fallar = ({ tabla, metodo }) => tabla === 'solicitud_ninieras' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined;
     await guardar(page);
-    await expect(page.locator('#cambio-ninera-warn')).toContainText('falla simulada');
+    await expect(page.locator('#cambio-ninera-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     expect(e.db.solicitud_ninieras.find(f => f.id === SN_CARLA).estado).toBe('confirmada');
     expect(escrituras(e, 'sittings_traslados')).toEqual([]);
     expect(avisosA(e, ID.nCarla)).toEqual([]);

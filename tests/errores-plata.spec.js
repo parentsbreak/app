@@ -190,7 +190,7 @@ test.describe('Agenda → asignar niñera a un pedido que ya asignó otra', () =
     await elegirNinera(page);
     e.fallar = ({ tabla, metodo }) => (tabla === 'solicitud_ninieras' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined);
     await guardar(page);
-    await expect(page.locator('#agenda-asignar-warn')).toContainText('falla simulada');
+    await expect(page.locator('#agenda-asignar-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     expect(e.db.solicitudes.find(s => s.id === SOL).estado).toBe('sin_asignar');
     expect(escriturasEn(e, 'sittings_traslados')).toEqual([]);
     verificarLimpio(e, { ignorar: [/500/] });

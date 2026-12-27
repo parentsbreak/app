@@ -173,7 +173,7 @@ async function guardarGastoGeneral(){
   if(!fecha || !concepto || !monto){ toast('Faltan fecha, concepto o monto.', 'bad'); return; }
   if(monto < 0){ toast('El monto no puede ser negativo.', 'bad'); return; }
   const { error } = await sb.from('gastos_generales').insert({fecha, concepto, monto});
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   toast('Gasto agregado.');
   cargarFinanzas();
@@ -181,7 +181,7 @@ async function guardarGastoGeneral(){
 async function eliminarGastoGeneral(id){
   if(!(await confirmarAccion('¿Eliminar este gasto? No se puede deshacer.'))) return;
   const { error } = await sb.from('gastos_generales').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   cargarFinanzas();
 }
 function editarGastoGeneral(id){
@@ -210,7 +210,7 @@ async function guardarEdicionGasto(id){
   if(!cambios.fecha || !cambios.concepto){ toast('Faltan fecha o concepto.','bad'); return; }
   if(cambios.monto < 0){ toast('El monto no puede ser negativo.','bad'); return; }
   const { error } = await sb.from('gastos_generales').update(cambios).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   cerrarModal();
   toast('Cambios guardados.');
   refrescarFinanzasCompleto();
@@ -245,7 +245,7 @@ async function guardarGastoFijo(){
   if(!concepto || !monto){ toast('Faltan concepto o monto.','bad'); return; }
   if(monto < 0){ toast('El monto no puede ser negativo.','bad'); return; }
   const { error } = await sb.from('gastos_fijos').insert({concepto, monto, desde, notas: document.getElementById('ff-notas').value || null});
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   cerrarModal();
   toast('Gasto fijo agregado.');
   cargarFinanzas();
@@ -276,20 +276,20 @@ async function guardarEdicionGastoFijo(id){
   if(!cambios.concepto || !cambios.desde){ toast('Faltan concepto o fecha.','bad'); return; }
   if(cambios.monto < 0){ toast('El monto no puede ser negativo.','bad'); return; }
   const { error } = await sb.from('gastos_fijos').update(cambios).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   cerrarModal();
   toast('Cambios guardados.');
   cargarFinanzas();
 }
 async function toggleGastoFijo(id, activo){
   const { error } = await sb.from('gastos_fijos').update({activo}).eq('id', id);
-  if(error){ toast('No se pudo actualizar: '+error.message,'bad'); cargarFinanzas(); return; } // la casilla vuelve a lo guardado
+  if(error){ toast('No se pudo actualizar: '+motivoError(error),'bad'); cargarFinanzas(); return; } // la casilla vuelve a lo guardado
   cargarFinanzas();
 }
 async function eliminarGastoFijo(id){
   if(!(await confirmarAccion('¿Eliminar este gasto fijo? No se puede deshacer.'))) return;
   const { error } = await sb.from('gastos_fijos').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error),'bad'); return; }
   cargarFinanzas();
 }
 // Relaciones fijas (esa niñera trabaja fijo para esa familia): por id y por nombre, para no
@@ -426,7 +426,7 @@ async function marcarIntermediacionResuelta(inter){
   // Marcar pagado siempre pasa por la confirmación con el detalle y el total (E3).
   if(campo==='pagado' && !(await confirmarPagoSittings([], {}, [], [], [inter]))) return;
   const { data, error } = await sb.from(inter.tabla).update({[campo]:true}).eq('id', inter.id).eq(campo, false).select('id');
-  if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo actualizar: '+motivoError(error), 'bad'); return; }
   if(!(data||[]).length) toast(`Ya estaba marcado como ${campo}: lo marcó alguien más hace un momento. No se cambió nada.`, 'bad');
   else toast(campo==='cobrado' ? 'Marcado como cobrado.' : 'Marcado como pagado.', 'good', { deshacer: ()=>deshacerIntermediacion(inter, campo) });
   refrescarFinanzasCompleto();
@@ -435,7 +435,7 @@ async function marcarIntermediacionResuelta(inter){
 async function deshacerIntermediacion(inter, campo){
   const { data, error } = await sb.from(inter.tabla).update({[campo]:false}).eq('id', inter.id).eq(campo, true).select('id');
   refrescarFinanzasCompleto();
-  if(error) toast(`No se pudo deshacer: ${error.message}`, 'bad');
+  if(error) toast(`No se pudo deshacer: ${motivoError(error)}`, 'bad');
   else if(!(data||[]).length) toast(`Ya no estaba marcado como ${campo}: lo cambió alguien más. No se cambió nada.`, 'bad');
   else toast(campo==='cobrado' ? 'Se deshizo: volvió a Por cobrar.' : 'Se deshizo: volvió a Por pagar.');
 }
@@ -814,8 +814,8 @@ async function cargarAjustesSaldo(filtro, estricto=false){
   const { data, error } = await q;
   if(error){
     if(error.code==='PGRST205' || error.code==='42P01'){ ajustesSaldoDisponible = false; return []; }
-    if(estricto) throw new Error(error.message);
-    toast('No se pudieron leer los saldos a favor: '+error.message, 'bad');
+    if(estricto) throw error;
+    toast('No se pudieron leer los saldos a favor: '+motivoError(error), 'bad');
     return [];
   }
   return data||[];
@@ -874,7 +874,7 @@ async function registrarAplicacionAjustes(aplicados, ids, campo){
     }
   }
   if(fallo){
-    toast(`Se marcó ${campo}, pero no se pudo descontar el saldo a favor (${fallo.message}). Revisalo en la ficha antes del próximo ${campo==='pagado'?'pago':'cobro'}.`, 'bad');
+    toast(`Se marcó ${campo}, pero no se pudo descontar el saldo a favor (${motivoError(fallo)}). Revisalo en la ficha antes del próximo ${campo==='pagado'?'pago':'cobro'}.`, 'bad');
     return false;
   }
   return true;
@@ -963,7 +963,7 @@ async function borrarAjusteSaldo(ajusteId, contId, sujeto, id, nombre){
   if(!(await confirmarAccion('¿Borrar este ajuste? Todavía no se usó en ningún pago ni cobro.', 'Borrar'))) return;
   // Solo si sigue sin usar: si entre tanto se aplicó, no se borra.
   const { data, error } = await sb.from('ajustes_saldo').delete().eq('id', ajusteId).eq('aplicado', 0).select();
-  if(error){ toast('No se pudo borrar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo borrar: '+motivoError(error), 'bad'); return; }
   if(!data || !data.length){ toast('No se borró: ese ajuste ya se usó en un pago o cobro.', 'bad'); }
   else toast('Ajuste borrado.');
   await pintarSaldoEnFicha(contId, sujeto, id, nombre);
@@ -1243,7 +1243,7 @@ async function cargarDetallePendiente(lado, i){
   if(finPendientes[lado][i] !== g) return; // se volvió a pintar la lista mientras tanto
   const error = rs.error || rg.error;
   if(error){
-    cont.innerHTML = `<div class="warnbox" style="margin:6px 0;">No se pudo cargar el detalle (${escaparHtml(error.message)}).</div>
+    cont.innerHTML = `<div class="warnbox" style="margin:6px 0;">No se pudo cargar el detalle (${escaparHtml(motivoError(error))}).</div>
       <button class="smallbtn" style="min-height:36px;" onclick="cargarDetallePendiente(${argJs(lado)}, ${i})">Reintentar</button>`;
     return;
   }
@@ -1581,14 +1581,14 @@ async function marcarGrupoResuelto(ids, campo, ajustes=[], gastos=[], {confirmad
   finPendientes = { cobrar: [], pagar: [] }; // después de marcar, la lista vuelve cerrada
   if(ids.length){
     const { data, error } = await sb.from('sittings_traslados').update({[campo]:true}).in('id', ids).eq(campo, false).select('id');
-    if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); return; }
+    if(error){ toast('No se pudo actualizar: '+motivoError(error), 'bad'); return; }
     marcados = (data||[]).map(r=>r.id);
   }
   let okGastos = true;
   if(gastosIds.length){
     const col = campo==='cobrado' ? 'cobrado' : 'reintegrado';
     const { data: dg, error: eg } = await sb.from('gastos_extra').update({[col]:true}).in('id', gastosIds).eq(col, false).select('id');
-    if(eg){ okGastos = false; toast(`Se marcó ${campo}, pero no se pudieron marcar los gastos extra (${eg.message}). Van a seguir apareciendo: avisale a Diego.`, 'bad'); }
+    if(eg){ okGastos = false; toast(`Se marcó ${campo}, pero no se pudieron marcar los gastos extra (${motivoError(eg)}). Van a seguir apareciendo: avisale a Diego.`, 'bad'); }
     else gastosMarcados = (dg||[]).map(r=>r.id);
   }
   if(!marcados.length && !gastosMarcados.length && okGastos){
@@ -1618,7 +1618,7 @@ async function deshacerMarca(campo, ids, gastosIds, ajustes, idsAplicacion){
   }
   if(!fallo && ajustes.length) fallo = await devolverAplicacionAjustes(ajustes, idsAplicacion, campo);
   refrescarFinanzasCompleto();
-  if(fallo){ toast(`No se pudo deshacer todo (${fallo.message}). Revisalo en Movimientos o en la ficha.`, 'bad'); return; }
+  if(fallo){ toast(`No se pudo deshacer todo (${motivoError(fallo)}). Revisalo en Movimientos o en la ficha.`, 'bad'); return; }
   toast(campo==='cobrado' ? 'Se deshizo: volvió a Por cobrar.' : 'Se deshizo: volvió a Por pagar.');
 }
 // Lo contrario de registrarAplicacionAjustes: resta lo usado y saca la anotación de ese cobro o pago.
@@ -1650,7 +1650,7 @@ async function confirmarPagoSittings(ids, montosNuevos={}, ajustes=[], gastos=[]
     const res = await sb.from('sittings_traslados')
       .select('id,tipo,familia_nombre,ninera_nombre,fecha,hora_inicio,hora_fin,termina_dia_siguiente,pago_ninera')
       .in('id', ids);
-    if(res.error){ toast('No se pudo leer el detalle del pago: '+res.error.message, 'bad'); return false; }
+    if(res.error){ toast('No se pudo leer el detalle del pago: '+motivoError(res.error), 'bad'); return false; }
     data = res.data||[];
   }
   const filas = data.map(r=>({...r, monto: r.id in montosNuevos ? Number(montosNuevos[r.id])||0 : Number(r.pago_ninera)||0}))
@@ -1970,7 +1970,7 @@ async function procesarExtractoConciliacion(){
   box.innerHTML = '<div class="empty"><span class="spinner dark"></span> Leyendo el extracto…</div>';
   let filas;
   try{ await asegurarXLSX(); filas = await leerFilasExtracto(file); }
-  catch(e){ box.innerHTML = `<div class="empty">No se pudo leer el archivo: ${escaparHtml(e.message)}</div>`; return; }
+  catch(e){ box.innerHTML = `<div class="empty">No se pudo leer el archivo: ${escaparHtml(motivoError(e, 'fijate que sea el archivo tal cual lo exporta el banco'))}.</div>`; return; }
   const leido = leerMovimientosExtracto(filas);
   if(!leido){ box.innerHTML = `<div class="empty">No reconocí el formato del archivo. Formatos que entiendo: ${escaparHtml(LECTORES_EXTRACTO.map(l=>l.nombre).join(', '))}. Subilo tal cual lo exporta el banco.</div>`; return; }
   const creditos = leido.movimientos.filter(m=>m.credito).map(m=>({ fecha:m.fecha, concepto:m.concepto, cuenta:m.cuenta, monto:m.credito }));
@@ -1981,7 +1981,7 @@ async function procesarExtractoConciliacion(){
   if(error){ box.innerHTML = errorConReintentoHtml(error); return; }
   let ajustes;
   try { ajustes = await cargarAjustesSaldo(null, true); }
-  catch(e){ box.innerHTML = `<div class="empty">No se pudieron leer los saldos a favor: ${escaparHtml(e.message)}. Volvé a procesar el extracto.</div>`; return; }
+  catch(e){ box.innerHTML = `<div class="empty">No se pudieron leer los saldos a favor: ${escaparHtml(motivoError(e))}. Volvé a procesar el extracto.</div>`; return; }
   aplicarAjustesAGrupos(gruposCobrar, ajustes, 'familia');
   aplicarAjustesAGrupos(gruposPagar, ajustes, 'ninera');
   const famsDeCuenta = mapaPorCuenta(fams);
@@ -2093,7 +2093,7 @@ async function confirmarConciliacion(tipo){
   if(ajustes.length){
     let actuales;
     try { actuales = await cargarAjustesSaldo(null, true); }
-    catch(e){ toast('No se pudo verificar el saldo a favor: '+e.message, 'bad'); return; }
+    catch(e){ toast('No se pudo verificar el saldo a favor: '+motivoError(e), 'bad'); return; }
     const requeridos = new Map();
     ajustes.forEach(a=>requeridos.set(a.id, (requeridos.get(a.id)||0)+Math.abs(a.monto)));
     if([...requeridos].some(([id,monto])=>{
@@ -2449,7 +2449,7 @@ async function verHistorialFinanzas(tabla, id){
   const { data, error } = await sb.from('finanzas_historial').select('*').eq('tabla', tabla).eq('fila_id', id).order('cuando', {ascending:false});
   if(!document.getElementById('fin-hist-box')) return;
   if(error){
-    box.innerHTML = `<div class="helper">${esFaltaTabla(error) ? 'El historial de cambios de gastos y saldos todavía no está activado en la base.' : 'No se pudo cargar el historial: '+escaparHtml(error.message)}</div>`;
+    box.innerHTML = `<div class="helper">${esFaltaTabla(error) ? 'El historial de cambios de gastos y saldos todavía no está activado en la base.' : 'No se pudo cargar el historial: '+escaparHtml(motivoError(error))}</div>`;
     return;
   }
   if(!data || !data.length){ box.innerHTML = '<div class="helper">Sin cambios registrados desde que se activó el historial.</div>'; return; }

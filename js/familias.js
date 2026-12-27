@@ -92,11 +92,11 @@ async function addFamilia(){
     sinSoloConocidas = true;
     ({ data, error } = await sb.from('familias').insert(fam).select().single());
   }
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   const hijos = leerHijosFamilia('fam');
   if(hijos.length){
     const { error: e2 } = await sb.from('hijos_familia').insert(hijos.map((h,i)=>({...h, familia_id:data.id, orden:i})));
-    if(e2){ cerrarModal(); toast('Familia guardada, pero no los hijos: '+e2.message+(sinSoloConocidas?' Tampoco se guardó "No acepta niñeras nuevas": falta actualizar la base.':''), 'bad'); cargarFamilias(); return; }
+    if(e2){ cerrarModal(); toast('Familia guardada, pero no los hijos: '+motivoError(e2)+(sinSoloConocidas?' Tampoco se guardó "No acepta niñeras nuevas": falta actualizar la base.':''), 'bad'); cargarFamilias(); return; }
   }
   cerrarModal();
   if(sinSoloConocidas) toast(AVISO_FALTA_SOLO_CONOCIDAS.replace('Se guardó lo demás','Se guardó la familia'), 'bad');
@@ -246,7 +246,7 @@ async function copiarMensajeRiesgo(id){
 }
 async function marcarContactadaRiesgo(id){
   const { error } = await sb.from('familias').update({contactada_riesgo_en: todayISO()}).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   const f = familiasItems.find(x=>x.id===id);
   if(f) f.contactada_riesgo_en = todayISO();
   toast('Anotado — no la vamos a mostrar como urgente por un tiempo.');
@@ -467,7 +467,7 @@ async function guardarTerminosFamilia(id){
   const valor = valorTerminosFamilia();
   if(valor===''){ toast('Poné la fecha en que aceptó los términos.', 'bad'); return; }
   const { error } = await sb.from('familias').update({terminos_aceptados_el: valor}).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   const f = familiasItems.find(x=>x.id===id);
   if(f) f.terminos_aceptados_el = valor;
   // Cambia lo que se le cobra: los previstos de sus fijos y el sitting de hoy se recalculan.
@@ -537,7 +537,7 @@ async function guardarEdicionFamilia(id){
     sinSoloConocidas = true;
     ({ error } = await sb.from('familias').update(cambios).eq('id', id));
   }
-  if(error){ toast('No se pudo guardar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error),'bad'); return; }
   // Hijos: se reemplaza la lista entera, porque el formulario siempre manda la lista completa.
   // Primero se cargan los nuevos y recién después se borran los de antes: si algo falla a
   // mitad de camino nunca se pierden los hijos (antes se borraba primero sin mirar el error).
@@ -560,7 +560,7 @@ async function guardarEdicionFamilia(id){
   if(antes && (String(antes.cobro_hora ?? '') !== String(cambios.cobro_hora ?? '') || String(antes.pago_hora ?? '') !== String(cambios.pago_hora ?? ''))){
     await alinearHoyFijosDeFamilia(id);
   }
-  if(errHijos) toast('Se guardó lo demás, pero no los hijos: '+errHijos.message+(sinSoloConocidas?' Tampoco "No acepta niñeras nuevas": falta actualizar la base.':''), 'bad');
+  if(errHijos) toast('Se guardó lo demás, pero no los hijos: '+motivoError(errHijos)+(sinSoloConocidas?' Tampoco "No acepta niñeras nuevas": falta actualizar la base.':''), 'bad');
   else if(sinSoloConocidas) toast(AVISO_FALTA_SOLO_CONOCIDAS, 'bad');
   else toast('Cambios guardados.');
   const scrollF1 = guardarScrollMainarea();
@@ -591,7 +591,7 @@ async function addAsignacion(famId){
     tipo: tipoNuevo, ...precio,
     vigente_desde: document.getElementById('asig-desde-'+famId)?.value || todayISO() };
   const { error } = await escribirAsignacion(p=>sb.from('asignaciones').insert(p), asig);
-  if(error){ toast('No se pudo agregar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo agregar: '+motivoError(error),'bad'); return; }
   await sincronizarPrevistosFijos();
   toast('Niñera asignada.');
   cargarFamilias();
@@ -599,7 +599,7 @@ async function addAsignacion(famId){
 async function eliminarFamilia(id){
   if(!(await confirmarAccion('¿Eliminar esta familia? No se puede deshacer.'))) return;
   const { error } = await sb.from('familias').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error),'bad'); return; }
   if(famDetalleAbierta===id){ famDetalleAbierta=null; cerrarModal(); }
   const scrollF2 = guardarScrollMainarea();
   await cargarFamilias();
@@ -623,7 +623,7 @@ async function cargarVariantesFamilia(familiaId){
   const { data, error } = await sb.from('variantes_precio').select('*').eq('familia_id', familiaId).order('created_at').order('id');
   if(error){
     if(esFaltaTabla(error)) variantesPrecioDisponible = false;
-    else toast('No se pudieron leer las variantes de precio: '+error.message, 'bad');
+    else toast('No se pudieron leer las variantes de precio: '+motivoError(error), 'bad');
     return [];
   }
   return data||[];
@@ -798,7 +798,7 @@ async function guardarAjusteComoBoton(prefijo){
     pago_modo: libre.pago ? 'sumar' : null, pago_valor: libre.pago ? libre.pago.valor : null,
     motivo: libre.motivo, auto_desde: null, auto_hasta: null, auto_dias: null, activa: true, creado_por: registradoPorUsuario() || null };
   const { data, error } = await sb.from('variantes_precio').insert(fila).select().single();
-  if(error){ toast('No se pudo guardar el botón: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar el botón: '+motivoError(error), 'bad'); return; }
   ui.lista.push(data);
   ui.chips.push({ aplicada: aplicadaDeVariante(data), elegida: true });
   ui.libre = null; ui.libreAbierto = false;
@@ -954,7 +954,7 @@ async function eliminarVariantePrecio(familiaId, id){
   if(!v) return;
   if(!(await confirmarAccion(`¿Borrar la variante "${v.nombre}"? Los registros donde ya se usó la conservan.`, 'Borrar'))) return;
   const { error } = await sb.from('variantes_precio').delete().eq('id', id);
-  if(error){ toast('No se pudo borrar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo borrar: '+motivoError(error), 'bad'); return; }
   toast('Variante borrada.');
   await pintarVariantesEnFicha(familiaId);
   if(v.auto_desde) await sincronizarPrevistosFijos();

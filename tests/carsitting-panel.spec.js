@@ -107,7 +107,7 @@ test.describe('Carsitting para revisar (Hoy)', () => {
     await expect(page.locator('#editmodal .fichadl')).toContainText('<b>Auto</b>');
     e.fallar = ({ tabla, metodo }) => tabla === 'carsitting_datos' && metodo === 'PATCH' ? { status: 500, message: 'falla simulada' } : undefined;
     await page.locator('#editmodal button', { hasText: 'Aprobar' }).click();
-    await expect(page.locator('#cs-revisar-warn')).toContainText('falla simulada');
+    await expect(page.locator('#cs-revisar-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     expect(e.db.carsitting_datos[0].revision).toBe('pendiente');
     expect(await page.evaluate(() => window.__ataque)).toBeUndefined();
     verificarLimpio(e, RUIDO);

@@ -313,6 +313,8 @@ paths:
 - `tests/pdf-detalle.spec.js` (03/11/2026): el Detalle del PDF de la familia sin las notas del sistema (cada una sola y con
   texto después), notas de las chicas, motivos de cancelado y variantes intactos, el Detalle editable en la vista previa
   (lo que va a autoTable, sin tocar el registro, se conserva al volver a "Ver vista previa"), escape y 390 px.
+- `tests/errores-claros.spec.js` (27/12/2026): cada error posible (base, ingreso, archivos, navegador) sale en palabras simples, y una falla
+  del código que se atajó queda anotada. Que nadie muestre `error.message` lo controla `estatico.spec.js`.
 - `tests/registro-errores.spec.js` (27/12/2026): qué se anota y qué no (rechazo de la base, JavaScript, sin conexión, P0001, sesión
   vencida), tope por carga, base sin migrar y la campanita sin esos avisos. El simulador los deja en `estado.erroresRegistrados`, no en
   `escrituras`. En la base: `supabase/pruebas/registro_errores.sql`.

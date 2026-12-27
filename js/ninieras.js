@@ -341,7 +341,7 @@ function filtrarNinieras(){
       <div class="av" ${n.foto?`style="cursor:zoom-in;" onclick="abrirLightboxFoto(${argJs(n.foto)}, ${argJs('Foto de '+n.nombre)})"`:''}>${n.foto?`<img loading="lazy" decoding="async" src="${urlSegura(n.foto)}" alt="Foto de ${escaparHtml(n.nombre)}" onerror="this.parentElement.textContent=${argJs((n.nombre||'?').charAt(0).toUpperCase())}">`:escaparHtml((n.nombre||'?').charAt(0).toUpperCase())}</div>
       <div class="info">
         <div class="name">${escaparHtml(n.nombre)}${cvEstaDesactualizado(n) ? ` <span style="color:var(--warn);font-weight:600;font-size:12px;">· Actualizar CV</span>` : ''}</div>
-        <div class="meta">${escaparHtml(textoZonasConBarrios(n.zona, n.barrios)||'zona s/d')}${escaparHtml((() => { const e = calcularEdad(n.candidatas?.fecha_nacimiento); return e!==null ? ' · '+e+' años' : (n.candidatas?.edad ? ' · '+n.candidatas.edad : ''); })())}${n.candidatas?.universidad?escaparHtml(' · '+n.candidatas.universidad):''}</div>
+        <div class="meta">${escaparHtml(textoZonasConBarrios(n.zona, n.barrios)||'zona s/d')}${escaparHtml((() => { const anios = calcularEdad(n.candidatas?.fecha_nacimiento); return anios!==null ? ' · '+anios+' años' : (n.candidatas?.edad ? ' · '+n.candidatas.edad : ''); })())}${n.candidatas?.universidad?escaparHtml(' · '+n.candidatas.universidad):''}</div>
         <div class="meta nin-trabajos">${escaparHtml(textoTrabajosNinera(n))}</div>
         ${mostrarTira ? htmlMiniTemporada(n, qsFiltro) : ''}
       </div>
@@ -574,7 +574,7 @@ async function resolverCambioTelefono(id, aceptar){
   const cambios = { telefono_pendiente: null, telefono_pendiente_en: null };
   if(aceptar) cambios.telefono = n.telefono_pendiente;
   const { error } = await sb.from('ninieras').update(cambios).eq('id', id);
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   const nuevo = n.telefono_pendiente;
   Object.assign(n, cambios);
   const box = document.getElementById('cambio-tel-box');
@@ -933,7 +933,7 @@ async function enviarMensajeChatFicha(id){
       : !status ? 'revisá la conexión e intentá de nuevo.'
       : error.code === '42501' ? 'ya no tiene la app activa. Escribile por WhatsApp.'
       : error.code === '23514' ? 'es muy largo o está vacío.'
-      : error.message;
+      : motivoError(error);
     toast('No se pudo enviar el mensaje: ' + motivo, 'bad');
     guardarBorradoresPendientes();
     const abierto = campoChatFichaDe(id);
@@ -994,7 +994,7 @@ async function abrirInvitacionApp(id, linkVigente=false){
     // Sin respuesta de la base (status 0) es la conexión: no se muestra el "TypeError: Failed to fetch".
     const msg = !error ? 'la base no devolvió el link'
       : !status ? 'revisá la conexión e intentá de nuevo.'
-      : (ERRORES_INVITACION[error.message] || error.message);
+      : (ERRORES_INVITACION[error.message] || motivoError(error));
     toast('No se pudo crear el link: ' + msg, 'bad');
     return;
   }
@@ -1104,7 +1104,7 @@ async function addNinera(){
     activa: true,
   };
   const { error } = await sb.from('ninieras').insert(ninera);
-  if(error){ toast('No se pudo agregar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo agregar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   toast(`${nombre} ya está en Niñeras.`);
   await cargarNinieras();
@@ -1328,7 +1328,7 @@ async function subirFotoNinera(input){
   const { error } = await sb.storage.from('ninieras-fotos').upload(path, file, { upsert:true, contentType: file.type || undefined });
   // La ficha se cerró, o ya es la de otra, mientras subía: la foto no es de la que está en pantalla.
   if(!input.isConnected) return;
-  if(error){ status.textContent = 'Error al subir: '+error.message; return; }
+  if(error){ status.textContent = 'Error al subir: '+motivoError(error); return; }
   const { data:pub } = sb.storage.from('ninieras-fotos').getPublicUrl(path);
   ponerFotoNinera(pub.publicUrl);
   status.textContent = 'Foto lista.';
@@ -1375,7 +1375,7 @@ async function guardarSiFotoPropuestaNoCambio(id, antes, cambios, queCosa){
     const { data, error } = await q.select('id');
     if(error){
       console.error('[Supabase] al guardar', queCosa, error);
-      toast(`No se pudo guardar ${queCosa}: ${error.message}`, 'bad');
+      toast(`No se pudo guardar ${queCosa}: ${motivoError(error)}`, 'bad');
       return 'error';
     }
     return (data || []).length ? 'ok' : 'cambio';
@@ -1500,10 +1500,10 @@ async function guardarNineraSinPisar(antes, mios, armar){
         q = fila[c]===null ? q.is(c, null) : q.eq(c, fila[c]);
       });
       const { data, error } = await q.select('id');
-      if(error) return sinGuardar(error.message);
+      if(error) return sinGuardar(motivoError(error));
       if((data||[]).length) return { resultado: 'ok', cambios, releido };
       const { data: ahora, error: errLeer } = await sb.from('ninieras').select(NIN_COLUMNAS_APP.join(',')).eq('id', antes.id).maybeSingle();
-      if(errLeer) return sinGuardar(errLeer.message);
+      if(errLeer) return sinGuardar(motivoError(errLeer));
       if(!ahora) return sinGuardar('esta niñera ya no está en el sistema.');
       releido = Object.fromEntries(NIN_COLUMNAS_APP.map(c=>[c, ahora[c]]));
       const nueva = { ...fila, ...releido };
@@ -1616,7 +1616,7 @@ async function guardarEdicionNinera(id){
   cerrarModal();
   // La copia de una niñera dada de baja ya no sirve: la próxima vez que se abra se lee de nuevo.
   if(nineraFueraDeLista && nineraFueraDeLista.id === id) nineraFueraDeLista = null;
-  if(errExtra) toast('Se guardó lo básico, pero no las categorías extra: '+errExtra.message, 'bad');
+  if(errExtra) toast('Se guardó lo básico, pero no las categorías extra: '+motivoError(errExtra), 'bad');
   else toast('Cambios guardados.');
   if(cambioCelularConApp) toast('Cambió el celular: va a necesitar un link nuevo para entrar (Invitar a la app).');
   const scrollN1 = guardarScrollMainarea();
@@ -1626,7 +1626,7 @@ async function guardarEdicionNinera(id){
 async function eliminarNinera(id){
   if(!(await confirmarAccion('¿Eliminar esta niñera del sistema? No se puede deshacer.'))) return;
   const { error } = await sb.from('ninieras').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message,'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error),'bad'); return; }
   toast('Niñera eliminada.');
   const scrollN2 = guardarScrollMainarea();
   await cargarNinieras();
@@ -1969,19 +1969,19 @@ async function generarCv(id){
     const { error } = await bucket.upload(ruta, blob, { contentType: 'image/png', upsert: false });
     if(error) throw error;
   } catch(e){
-    toast(`No se pudo subir el CV (${e?.message || 'revisá tu conexión'}). No se guardó nada.`, 'bad');
+    toast(`No se pudo subir el CV (${motivoError(e)}). No se guardó nada.`, 'bad');
     return;
   }
   const url = bucket.getPublicUrl(ruta).data.publicUrl;
   const cambios = { cv_datos: datos, cv_url: url, cv_generado_en: todayISO(), cv_generado_con: { nombre: n.nombre, foto: n.foto || null, lineas: r.lineas } };
   let res;
   try { res = await sb.from('ninieras').update(cambios).eq('id', id).select('id'); }
-  catch(e){ res = { error: { message: 'Revisá tu conexión' } }; }
+  catch(e){ res = { error: e }; }
   if(res.error || !res.data?.length){
     // Que la imagen no quede suelta en el bucket público: no la usa ninguna ficha.
     try { await bucket.remove([ruta]); } catch(e){ /* nada más que hacer */ }
     if(esFaltaColumnaCv(res.error)) toast('Falta actualizar la base para el CV nuevo: avisale a Diego. No se guardó nada.', 'bad');
-    else if(res.error) toast(`No se pudo guardar el CV: ${res.error.message}. No se guardó nada.`, 'bad');
+    else if(res.error) toast(`No se pudo guardar el CV: ${motivoError(res.error)}. No se guardó nada.`, 'bad');
     else toast('No se encontró la niñera: puede que la hayan borrado. No se guardó nada.', 'bad');
     return;
   }
@@ -2593,7 +2593,7 @@ function estadoCarsitting(c){
 const TEXTO_ESTADO_CARSITTING = { aprobado: 'Aprobado', revisar: 'Para revisar', rehacer: 'Le pedimos que corrija algo', formulario: 'Por el formulario de Google', falta: 'No lo completó' };
 async function verFotoCarsitting(ruta){
   const { data, error } = await sb.storage.from('ninieras-privado').createSignedUrl(ruta, 600);
-  if(error || !data?.signedUrl){ toast('No se pudo abrir la foto'+(error?': '+error.message:'.'), 'bad'); return; }
+  if(error || !data?.signedUrl){ toast('No se pudo abrir la foto'+(error?': '+motivoError(error):'.'), 'bad'); return; }
   window.open(data.signedUrl, '_blank', 'noopener');
 }
 
@@ -2659,7 +2659,7 @@ async function cargarCarsittingParaRevisar(){
 }
 async function abrirRevisarCarsitting(id){
   const { data: c, error } = await sb.from('carsitting_datos').select('*').eq('id', id).maybeSingle();
-  if(error || !c){ toast(error ? 'No se pudo abrir el carsitting: ' + error.message : 'No se encontró ese carsitting.', 'bad'); return; }
+  if(error || !c){ toast(error ? 'No se pudo abrir el carsitting: ' + motivoError(error) : 'No se encontró ese carsitting.', 'bad'); return; }
   const antes = c.aprobado_datos || null;
   const filasDatos = CAMPOS_CARSITTING.map(k => {
     const v = c[k.clave] || '';

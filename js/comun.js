@@ -262,12 +262,64 @@ async function conGuardado(btn, accion){
     }
   }
 }
+/* ============================================================
+   Errores en palabras simples (27/12/2026). A Paulina le apareció "violates foreign key constraint": nadie que usa
+   la app tiene que ver nunca un mensaje de la base, del navegador ni en inglés. Todo lo que se muestra pasa por
+   motivoError(); el detalle técnico queda en la consola y en el registro de errores (errores_app).
+   Lo controla tests/estatico.spec.js.
+   ============================================================ */
+const MOTIVO_SIN_CONEXION = 'revisá tu conexión y probá de nuevo';
+const MOTIVO_SIN_PERMISO = 'tu cuenta no tiene permiso para hacer esto';
+const MOTIVO_SESION = 'se venció tu sesión, cerrá sesión y volvé a entrar';
+const MOTIVO_BASE_VIEJA = 'hay que avisarle a Diego que falta actualizar la base';
+const MOTIVO_DATO = 'hay un dato que no es válido, revisá lo que cargaste';
+const MOTIVO_NO_ESTA = 'no se encontró, puede que alguien lo haya borrado o cambiado. Actualizá la página';
+const MOTIVO_GENERAL = 'probá de nuevo y avisale a Diego si sigue pasando';
+// Por código: los de Postgres, los de PostgREST (PGRST...), los de Auth y los que levantan nuestras funciones.
+const MOTIVOS_ERROR = {
+  23505: 'ya hay uno igual cargado', 23502: 'falta completar un dato',
+  23514: MOTIVO_DATO, 22001: MOTIVO_DATO, 22003: MOTIVO_DATO, 22007: MOTIVO_DATO, 22008: MOTIVO_DATO, '22P02': MOTIVO_DATO,
+  42501: MOTIVO_SIN_PERMISO, no_autorizada: MOTIVO_SIN_PERMISO,
+  57014: 'está tardando demasiado, probá de nuevo en un momento',
+  '42P01': MOTIVO_BASE_VIEJA, 42703: MOTIVO_BASE_VIEJA, 42883: MOTIVO_BASE_VIEJA,
+  PGRST202: MOTIVO_BASE_VIEJA, PGRST204: MOTIVO_BASE_VIEJA, PGRST205: MOTIVO_BASE_VIEJA,
+  PGRST301: MOTIVO_SESION, PGRST303: MOTIVO_SESION, session_not_found: MOTIVO_SESION, session_expired: MOTIVO_SESION,
+  PGRST116: MOTIVO_NO_ESTA, no_existe: MOTIVO_NO_ESTA,
+  same_password: 'la contraseña nueva tiene que ser distinta de la anterior', weak_password: 'la contraseña es muy fácil de adivinar, elegí otra',
+  over_request_rate_limit: 'hubo muchos intentos seguidos, esperá unos minutos y probá de nuevo',
+};
+function textoTecnico(e){ return String((e && e.message) || e || ''); }
+// Un error con un texto nuestro, que sí se muestra.
+function errorClaro(texto){ return Object.assign(new Error(texto), { claro: true }); }
+// El motivo, para poner después de "No se pudo guardar: ". Empieza en minúscula y va sin punto final. `general` es lo que dice
+// cuando no se reconoce el error.
+function motivoError(e, general = MOTIVO_GENERAL){
+  if(e && e.claro) return e.message.replace(/\.$/, '');
+  const msg = textoTecnico(e), estado = Number(e && (e.status || e.statusCode)) || 0;
+  console.warn('[error]', e);
+  // 23503: se borra algo que otros datos usan, o se guarda algo que apunta a un dato que ya no está.
+  if(e && e.code === '23503') return /update or delete on/i.test(msg) ? 'hay otros datos cargados que dependen de este'
+    : 'un dato que elegiste ya no existe o no terminó de guardarse. Actualizá la página y elegilo de nuevo';
+  const conocido = e && ((Object.hasOwn(MOTIVOS_ERROR, e.code) && MOTIVOS_ERROR[e.code]) || (Object.hasOwn(MOTIVOS_ERROR, msg) && MOTIVOS_ERROR[msg]));
+  if(conocido) return conocido;
+  if(/maximum allowed size|payload too large/i.test(msg) || estado === 413) return 'el archivo es demasiado grande';
+  if(/mime type/i.test(msg)) return 'ese tipo de archivo no se puede subir';
+  if(/row-level security/i.test(msg) || estado === 403) return MOTIVO_SIN_PERMISO;
+  if(/\bjwt\b/i.test(msg) || estado === 401) return MOTIVO_SESION;
+  if(estado === 429) return MOTIVOS_ERROR.over_request_rate_limit;
+  if(e && e.name === 'NotAllowedError') return 'se canceló o faltó dar permiso, probá de nuevo';
+  if(esErrorDeConexion(msg)) return MOTIVO_SIN_CONEXION;
+  // Una falla del código que alguien atajó: antes se leía en pantalla; ahora queda anotada para Diego.
+  if(e instanceof Error && !e.code && !estado) registrarError('pantalla', 'atajado', e.name, msg);
+  return general;
+}
+
 async function sbGuardar(consulta, queCosa='los cambios'){
   try {
     const { error } = await consulta;
     if(error){
       console.error('[Supabase] al guardar', queCosa, error);
-      toast(`No se pudo guardar ${queCosa}: ${error.message}`, 'bad');
+      toast(`No se pudo guardar ${queCosa}: ${motivoError(error)}.`, 'bad');
       return false;
     }
     return true;
