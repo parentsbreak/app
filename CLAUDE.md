@@ -271,7 +271,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   "Vaciar"; fichas y registro de sitting que preguntan antes de cerrar y se recuperan al recargar.
 - `tests/borrador-en-base.spec.js`: la copia del borrador de la entrevista en la base (al salir de
   un campo, cada 5 s como mucho, desde otro dispositivo, el más nuevo gana, se borra al guardar,
-  base sin la tabla y base que falla). En la base: `supabase/pruebas/borradores.sql`.
+  base sin la tabla y base que falla, y cambiar de candidata mientras se escribe o se guarda). En la base: `supabase/pruebas/borradores.sql`.
 - `tests/entrevista-en-curso.spec.js`: guardar la entrevista a medias, retomarla desde
   Candidatas guardadas o desde la candidata, completarla en la misma fila, base sin migrar.
 - `tests/sin-aviso-itau.spec.js`: sin aviso del extracto (Finanzas, campanita, puntito y preferencias)
@@ -730,6 +730,10 @@ reporte.
   siempre con `{ scope: 'local' }`: sin eso cierra la cuenta en todos los dispositivos. La
   entrevista además copia el borrador en la base (tabla `borradores`, una fila por usuaria y por
   clave, `programarBorradorEnBase`): es una red de seguridad, sin avisos si falla o no está.
+- Borrador de la entrevista (26/12/2026): solo se arma si el formulario en pantalla es del estado actual (`formularioEsDelEstado`); antes de
+  cambiar `entrevistaState` por el de otra candidata va `dejarEntrevistaEnPantalla()`. Sin eso, lo de una quedaba con la clave de la otra. Guardar toma todo
+  lo de la pantalla al empezar (`leerEntrevistaEnPantalla`) y
+  va de a uno: abrir, seguir o vaciar una entrevista espera a que termine (`guardarDeAUna`, `esperarGuardadoEntrevista`).
 - Realtime tampoco repinta lo que se está escribiendo: RR.HH. en Entrevista y Finanzas usan
   recarga liviana (`RT_RECARGA_LIVIANA`, agenda.js); con un modal abierto el cambio se aplica al
   cerrarlo.
@@ -1390,8 +1394,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   día de un fijo que hizo una reemplazante; y un sitting nuevo con "es fijo" (sittings.js) choca con el registro recién guardado.
 - `chequearFamiliaYaCubierta` (core.js) mira solo el mismo día: no ve a otra niñera en la madrugada siguiente.
 - "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
-- Los errores del navegador no quedan en ningún lado: guardarlos en una tabla y avisarle a Diego antes de que entren niñeras reales.
-- El respaldo diario no incluye los archivos de Storage (fotos, tickets, firmas).
 
 ### WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de
