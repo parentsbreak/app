@@ -194,6 +194,9 @@ async function entrarNinera(){
     mostrarErrorLogin(textoErrorLogin(error));
     return;
   }
+  // Una marca que sobrevivió al cierre de la sesión no vale (27/12/2026): si se cerró por un cambio de contraseña, la
+  // base ya no tiene este celular. Se vuelve a guardar.
+  borrarLocalNinera('pb-ninera-push-guardado');
   sesionNinera = data.session;
   await seguirConSesionNinera();
 }

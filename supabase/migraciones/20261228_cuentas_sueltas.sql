@@ -17,7 +17,6 @@ begin;
 -- Deja libre el mail de una niñera: si lo ocupa una cuenta suelta (sin ficha y sin acceso de admin), la borra. Devuelve
 -- si quedó libre; la propia cuenta de la niñera (p_cuenta) no cuenta como ocupado. La llama ninera-cuenta (clave de
 -- servicio) antes de crear o cambiar la cuenta. Solo con la forma exacta del mail de una niñera: nunca otra cuenta.
--- Si justo se está vinculando, la clave foránea de ninieras hace fallar uno de los dos y no queda nada a medias.
 create or replace function public.liberar_mail_ninera(p_mail text, p_cuenta uuid)
 returns boolean
 language plpgsql
@@ -28,6 +27,9 @@ begin
   if p_mail is null or p_mail !~ '^5989[0-9]{7}@ninieras\.parentsbreak\.invalid$' then
     return false;
   end if;
+  -- Si en este momento otro link la está vinculando a su ficha, espera a que termine: sin esto la borraba igual (la
+  -- clave foránea vacía user_id, no frena) y esa niñera no podía entrar.
+  perform 1 from auth.users u where u.email = p_mail for update;
   delete from auth.users u
    where u.email = p_mail and u.id is distinct from p_cuenta
      and not exists (select 1 from public.ninieras n where n.user_id = u.id)
