@@ -10,7 +10,7 @@ const beta = JSON.parse(fs.readFileSync(path.join(RAIZ, '.beta', 'beta.json'), '
 if (!/^http:\/\/127\.0\.0\.1:/.test(beta.url)) throw new Error('La beta solo puede apuntar a esta compu.');
 const REF_PROD = 'wvewzamdohrpfhpccvcz';
 const TIPOS = { '.html': 'text/html', '.js': 'application/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
-const PUBLICADO = /^\/($|index\.html$|manifest\.json$|sw\.js$|logo\.png$|[\w-]+\.png$|(js|vendor|img|ninera|splash)\/)/;
+const PUBLICADO = /^\/($|index\.html$|manifest\.json$|sw\.js$|logo\.png$|[\w-]+\.png$|(js|vendor|img|ninera|familia|splash)\/)/;
 
 function responder(res, codigo, tipo, cuerpo) {
   res.writeHead(codigo, { 'Content-Type': `${tipo}; charset=utf-8`, 'Cache-Control': 'no-store' });
@@ -28,4 +28,4 @@ http.createServer((req, res) => {
     if (texto.includes(REF_PROD)) return responder(res, 500, 'text/plain', `${ruta} todavía nombra a producción`);
     return responder(res, 200, TIPOS[ext], texto);
   });
-}).listen(PUERTO, '127.0.0.1', () => console.log(`Beta en http://localhost:${PUERTO} (panel) y http://localhost:${PUERTO}/ninera/ (niñeras)`));
+}).listen(PUERTO, '127.0.0.1', () => console.log(`Beta en http://localhost:${PUERTO} (panel) y http://localhost:${PUERTO}/ninera/ (niñeras) y /familia/ (madres)`));

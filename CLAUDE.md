@@ -32,6 +32,7 @@ sistema o se para?
   Todo el HTML de la app lo genera JS. supabase-js se carga de `vendor/`, justo antes de comun.js.
 - App de niñeras (fase 1, 26/10/2026): segunda puerta en `ninera/` (`index.html`, `estilos.css`,
   `manifest.json`, `sw.js` con alcance `ninera/`, `js/`). Comparte `js/comun.js` con el panel.
+- App de madres (27/12/2026, en construcción): tercera puerta en `familia/`, mismo patrón. Ver `.claude/rules/familia.md`.
 - Supabase (proyecto "Parents-break", ref `wvewzamdohrpfhpccvcz`): Postgres + Auth (contraseña
   y passkeys) + RLS + Realtime + Storage + Edge Functions.
 - Acceso (11/10/2026): el registro público está apagado y las políticas RLS solo dejan entrar a
@@ -56,8 +57,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
   `SUPABASE_KEY`, escape, fechas (`todayISO()`, `currentMonthStr()`, `sumarDiasISO()`...),
   `normaliza`, `calcularEdad`, `toast`, `conGuardado`, `sbGuardar`, `copiarAlPortapapeles`. El
   cliente `sb` lo crea cada puerta (core.js en el panel).
-- Versión de los archivos (27/12/2026): después de tocar `js/`, `ninera/js/` o `ninera/estilos.css`, `npm run versionar`
-  (actualiza el `?v=` en las dos páginas; `estatico.spec.js` avisa si falta). Un conflicto solo de versiones se resuelve corriéndolo.
+- Versión de los archivos (27/12/2026): después de tocar `js/`, `ninera/` o `familia/`, `npm run versionar`
+  (actualiza el `?v=` en las tres páginas; `estatico.spec.js` avisa si falta). Un conflicto solo de versiones se resuelve corriéndolo.
 - Son scripts clásicos, NO `type="module"`: hay ~335 handlers inline (onclick, onchange,
   oninput...) dentro del HTML que arma el JS, y llaman funciones globales por nombre.
 - Utilidades que viven fuera de lugar y se usan desde otros archivos: `renderModulo()` y la
