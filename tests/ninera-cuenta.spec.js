@@ -598,6 +598,7 @@ test.describe('avisos', () => {
     await expect(page.getByRole('button', { name: 'Seguir sin avisos' })).toHaveCount(0);
     await omitirAvisos(page, e);
     await expect(page.locator('#app')).toContainText(AVISOS_APAGADOS);
+    await page.waitForLoadState('networkidle'); // recargar con el inicio todavía leyendo corta los pedidos
     await page.reload();
     await expect(page.locator('h1')).toHaveText('Activa los avisos');
     await page.reload();
