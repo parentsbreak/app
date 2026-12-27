@@ -19,11 +19,11 @@ async function abrir(page, opciones = {}) {
   return abrirAppNinera(page, { ...opciones, datos });
 }
 
-// Dónde empieza lo primero que se ve de la pantalla: el primer hijo con alto de la pantalla abierta.
+// Dónde empieza lo primero que se lee o se toca de la pantalla (el color del inicio sí llega hasta el borde).
 function arribaDeLaPantalla(page) {
   return page.evaluate(() => {
     const raiz = document.querySelector('#app > main, #app > .pantallacarga');
-    const primero = Array.from(raiz.querySelectorAll('*')).find(el => el.getBoundingClientRect().height > 0);
+    const primero = Array.from(raiz.querySelectorAll('h1,h2,p,button,a,img,svg')).find(el => el.getBoundingClientRect().height > 0);
     return primero.getBoundingClientRect().top;
   });
 }

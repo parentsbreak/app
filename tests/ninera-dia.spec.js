@@ -6,7 +6,7 @@
 // Ana tiene un sitting hoy, domingo 04/10/2026, de 18:00 a 22:00 en lo de Familia Prueba Uno (Pocitos). Datos
 // inventados.
 const { test, expect } = require('@playwright/test');
-const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, deslizar, abrirAppNinera, verificarLimpio } = require('./support/app');
 const { errorRpc } = require('./support/rpc-ninera');
 const { ID, datosBase } = require('./support/datos');
 
@@ -28,6 +28,8 @@ async function abrir(page, { hora = '17:00', datos = datosBase(), ...opciones } 
 }
 const tarjeta = page => page.locator(`#inicio-dia .dia-hoy[data-sitting="${SID}"]`);
 const botones = page => tarjeta(page).locator('.dia-botones button');
+// El botón grande dice "Desliza al..." y se llama, para el lector de pantalla, como la acción.
+const verAcciones = (page, nombres) => expect.poll(() => botones(page).evaluateAll(bs => bs.map(b => b.getAttribute('aria-label')))).toEqual(nombres);
 const rpcs = (e, nombre) => e.escrituras.filter(w => w.tabla === `rpc/${nombre}`).map(w => w.cuerpo);
 const avisosAdmin = e => (e.db.avisos || []).filter(a => a.para_admin && a.clave.startsWith('admin:sitting:')).map(a => a.titulo);
 // "Algo pasó" abre la hoja con los problemas y lo que se olvidó de marcar.
@@ -49,7 +51,7 @@ const recorrido = page => tarjeta(page).locator('.recorrido .paso').evaluateAll(
 async function abrirCierre(page) {
   await pasoLaPausa(page);
   // Antes de la hora de fin y sin "Ya entré", está en "Algo pasó".
-  if (await botones(page).filter({ hasText: 'Llegaron los padres' }).count()) await botones(page).click();
+  if (await tarjeta(page).getByRole('button', { name: 'Llegaron los padres' }).count()) await deslizar(botones(page));
   else await algoPaso(page, 'Llegaron los padres');
   await expect(page.locator('h1')).toHaveText('¿Hasta qué hora estuviste?');
 }
@@ -69,22 +71,22 @@ test.describe('la tarjeta del día', () => {
     await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Sitting en Pocitos, con 2 chicos (3 y 5 años). Familia U.');
     expect(await recorrido(page)).toEqual(['1 Salir (ahora)', '2 Entrar', '3 Cerrar']);
     // Un solo botón grande; lo demás, en "Algo pasó" (también "Ya entré", si se olvidó de "Estoy saliendo").
-    await expect(botones(page)).toHaveText(['Estoy saliendo']);
-    await expect(botones(page)).toHaveClass(/primary/);
+    await verAcciones(page, ['Estoy saliendo']);
+    await expect(botones(page)).toHaveClass(/desliza/);
     await algoPaso(page);
     await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Ya entré']);
     await expect.poll(() => bajosParaElDedo(page, '#modal-ninera button')).toEqual([]); // la hoja entra agrandándose
     await cerrarHoja(page);
     // La tarjeta va arriba de todo, antes de los pedidos y los sittings.
-    const orden = await page.evaluate(() => [...document.querySelectorAll('main > *')].map(x => x.id).filter(Boolean));
+    const orden = await page.evaluate(() => [...document.querySelectorAll('main [id]')].map(x => x.id).filter(Boolean));
     expect(orden.indexOf('inicio-dia')).toBeLessThan(orden.indexOf('proximos-sittings'));
     verificarLimpio(e);
   });
 
   test('"Estoy saliendo": cuerpo exacto, la hora en la tarjeta y sin aviso al equipo', async ({ page }) => {
     const e = await abrir(page, { hora: '17:20' });
-    await tarjeta(page).getByRole('button', { name: 'Estoy saliendo' }).click();
-    await expect(botones(page)).toHaveText(['Ya entré']);
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Estoy saliendo' }));
+    await verAcciones(page, ['Ya entré']);
     expect(await recorrido(page)).toEqual(['✓ Salí 17:20', '2 Entrar (ahora)', '3 Cerrar']);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'saliendo' }]);
     expect(avisosAdmin(e)).toEqual([]);
@@ -125,13 +127,13 @@ test.describe('la tarjeta del día', () => {
 
   test('ya empezó: sin "Estoy saliendo"; "Ya entré" deja solo "Llegaron los padres"', async ({ page }) => {
     const e = await abrir(page, { hora: '18:10' });
-    await expect(botones(page)).toHaveText(['Ya entré']);
+    await verAcciones(page, ['Ya entré']);
     await algoPaso(page);
     await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Llegaron los padres']);
     await cerrarHoja(page);
-    await tarjeta(page).getByRole('button', { name: 'Ya entré' }).click();
-    await expect(botones(page)).toHaveText(['Llegaron los padres']);
-    await expect(botones(page)).toHaveClass(/primary/);
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
+    await verAcciones(page, ['Llegaron los padres']);
+    await expect(botones(page)).toHaveClass(/desliza/);
     expect(await recorrido(page)).toEqual(['1 Salir', '✓ Entré 18:10', '3 Cerrar (ahora)']);
     await expect(tarjeta(page).getByRole('button', { name: 'Algo pasó' })).toHaveCount(0);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'entre' }]);
@@ -142,14 +144,14 @@ test.describe('la tarjeta del día', () => {
     const d = datosBase();
     Object.assign(d.sittings_traslados.find(s => s.id === SID), { asignacion_id: ID.aFijo });
     const e = await abrir(page, { hora: '17:00', datos: d });
-    await expect(botones(page)).toHaveText(['Ya entré']);
+    await verAcciones(page, ['Ya entré']);
     expect(await recorrido(page)).toEqual(['1 Entrar (ahora)', '2 Cerrar']);
     await expect(tarjeta(page).getByRole('button', { name: 'Algo pasó' })).toHaveCount(0);
     // Ya empezado: "Ya entré" es opcional, así que también puede cerrar.
     const d2 = datosBase();
     Object.assign(d2.sittings_traslados.find(s => s.id === SID), { asignacion_id: ID.aFijo });
     const e2 = await abrir(page, { hora: '18:10', datos: d2 });
-    await expect(botones(page)).toHaveText(['Ya entré']);
+    await verAcciones(page, ['Ya entré']);
     await algoPaso(page);
     await expect(opcionesHoja(page)).toHaveText(['Llegaron los padres']);
     await opcionesHoja(page).click();
@@ -169,14 +171,14 @@ test.describe('la tarjeta del día', () => {
     // Vuelve a la app a las 18:05, sin otra lectura de la base.
     const lecturas = e.lecturasRpc.length;
     await page.evaluate(() => { const d = Date.parse('2026-10-04T18:05:00-03:00'); Date.now = () => d; document.dispatchEvent(new Event('visibilitychange')); });
-    await expect(botones(page)).toHaveText(['Llegaron los padres']);
+    await verAcciones(page, ['Llegaron los padres']);
     expect(e.lecturasRpc.length - lecturas).toBe(e.lecturasRpc.slice(lecturas).filter(w => w.tabla !== 'rpc/ninera_mi_dia').length);
     verificarLimpio(e);
   });
 
   test('pasada la hora de fin sin "Ya entré": cerrar es lo que toca, y "Ya entré" sigue en "Algo pasó"', async ({ page }) => {
     const e = await abrir(page, { hora: '22:30' });
-    await expect(botones(page)).toHaveText(['Llegaron los padres']);
+    await verAcciones(page, ['Llegaron los padres']);
     await algoPaso(page);
     await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Ya entré']);
     verificarLimpio(e);
@@ -200,8 +202,8 @@ test.describe('la tarjeta del día', () => {
     await pasoLaPausa(page);
     const centro = async l => { const c = await l.boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; };
     let p = await centro(botones(page));
-    await page.mouse.click(...p);
-    await expect(botones(page)).toHaveText(['Ya entré']);
+    await deslizar(botones(page));
+    await verAcciones(page, ['Ya entré']);
     await page.mouse.click(...p);
     await page.waitForTimeout(300);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'saliendo' }]);
@@ -219,7 +221,7 @@ test.describe('la tarjeta del día', () => {
     // En otro punto responde enseguida, y pasada la pausa el mismo punto también.
     await pasoLaPausa(page);
     await cerrarHoja(page);
-    await botones(page).click();
+    await deslizar(botones(page));
     await expect(botones(page)).toHaveCount(0);
     expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(2);
     verificarLimpio(e);
@@ -234,7 +236,7 @@ test.describe('la tarjeta del día', () => {
     await expect(tarjeta(page).locator('.dia-error')).toHaveText(FALLA_GUARDAR);
     // El aviso sigue aunque la tarjeta se rearme por la hora.
     await page.evaluate(() => { const d = Date.parse('2026-10-04T22:05:00-03:00'); Date.now = () => d; refrescarTarjetasDia(); });
-    await expect(botones(page)).toHaveText(['Llegaron los padres']);
+    await verAcciones(page, ['Llegaron los padres']);
     await expect(tarjeta(page).locator('.dia-error')).toHaveText(FALLA_GUARDAR);
     verificarLimpio(e, RUIDO);
   });
@@ -242,10 +244,10 @@ test.describe('la tarjeta del día', () => {
   test('durante un guardado la tarjeta no se rearma', async ({ page }) => {
     const e = await abrir(page, { hora: '17:50' });
     e.demoraEscrituras = 600;
-    await botones(page).click();
+    await deslizar(botones(page));
     await page.evaluate(() => { const d = Date.parse('2026-10-04T18:05:00-03:00'); Date.now = () => d; refrescarTarjetasDia(); });
     await expect(botones(page)).toHaveAttribute('aria-busy', 'true');
-    await expect(botones(page)).toHaveText(['Ya entré']);
+    await verAcciones(page, ['Ya entré']);
     expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(1);
     verificarLimpio(e);
   });
@@ -264,29 +266,99 @@ test.describe('la tarjeta del día', () => {
     const e = await abrir(page, { hora: '2026-10-05T09:00' });
     await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Sitting en Pocitos. Familia U.');
     await expect(tarjeta(page).locator('h2')).toHaveText('Ayer, 18:00 a 22:00');
-    await expect(botones(page)).toContainText(['Llegaron los padres']);
+    await verAcciones(page, ['Llegaron los padres']);
     verificarLimpio(e);
   });
 
   test('si marcar falla, el aviso queda en la tarjeta; doble toque: una sola vez', async ({ page }) => {
     const e = await abrir(page, { hora: '18:10' });
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_marcar_evento' ? 'red' : null;
-    await tarjeta(page).getByRole('button', { name: 'Ya entré' }).click();
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
     await expect(tarjeta(page).locator('.dia-error')).toHaveText(FALLA_GUARDAR);
     e.fallar = null;
     e.demoraEscrituras = 400;
     const boton = tarjeta(page).getByRole('button', { name: 'Ya entré' });
-    await boton.click();
-    await boton.click({ force: true }).catch(() => {});
+    await deslizar(boton);
+    await deslizar(boton).catch(() => {});
     await expect(tarjeta(page).locator('.paso.hecho')).toHaveText(/Entré\s*18:10/);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'entre' }]);
     verificarLimpio(e, RUIDO);
   });
 
+  test('el botón grande se desliza: un toque o quedarse a mitad de camino no avisa; con dos toques, pregunta', async ({ page }) => {
+    const e = await abrir(page, { hora: '17:00' });
+    const boton = tarjeta(page).getByRole('button', { name: 'Estoy saliendo' });
+    await expect(boton).toHaveText('Desliza al salir');
+    await deslizar(boton, 0.5);
+    await expect(boton.locator('.desliza-perilla')).not.toHaveAttribute('style', /translate/);
+    await boton.click();
+    await page.waitForTimeout(300);
+    await expect(page.locator('#modal-ninera')).toHaveCount(0);
+    expect(rpcs(e, 'ninera_marcar_evento')).toEqual([]);
+    await boton.click();
+    await expect(hoja(page).locator('h2')).toHaveText('¿Lo marcamos?');
+    expect(rpcs(e, 'ninera_marcar_evento')).toEqual([]);
+    await page.waitForTimeout(700);
+    await hoja(page).getByRole('button', { name: 'Estoy saliendo' }).click();
+    await verAcciones(page, ['Ya entré']);
+    await expect(tarjeta(page).locator('h2')).toHaveText('Vas en camino');
+    expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'saliendo' }]);
+    verificarLimpio(e);
+  });
+
+  test('con el dedo, dos toques en puntas distintas: la pregunta queda abierta; si cambió lo que toca, lo dice', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    const page = await ctx.newPage();
+    const e = await abrir(page, { hora: '17:00' });
+    const boton = tarjeta(page).getByRole('button', { name: 'Estoy saliendo' });
+    await boton.tap({ position: { x: 40, y: 28 } });
+    await page.waitForTimeout(400);
+    await boton.tap({ position: { x: 280, y: 28 } });
+    await page.waitForTimeout(900);
+    await expect(hoja(page).locator('h2')).toHaveText('¿Lo marcamos?');
+    // Con la hoja abierta la tarjeta se pintó de nuevo: igual se marca.
+    await page.evaluate(() => pintarTarjetasDia());
+    await hoja(page).getByRole('button', { name: 'Estoy saliendo' }).tap();
+    await verAcciones(page, ['Ya entré']);
+    expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(1);
+    // Un lector de pantalla puede mandar solo el click: pregunta directo. Y si el botón ya no está, no se calla.
+    await page.waitForTimeout(700);
+    await page.evaluate(() => document.querySelector('.desliza').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 })));
+    await expect(hoja(page).locator('h2')).toHaveText('¿Lo marcamos?');
+    await page.evaluate(() => document.querySelector('.desliza').remove());
+    await page.waitForTimeout(700);
+    await hoja(page).getByRole('button', { name: 'Ya entré' }).tap();
+    await expect(page.locator('.toaststack')).toContainText('No se marcó');
+    expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(1);
+    verificarLimpio(e);
+    await ctx.close();
+  });
+
+  test('el botón grande con el teclado: Enter avisa', async ({ page }) => {
+    const e = await abrir(page, { hora: '17:00' });
+    await tarjeta(page).getByRole('button', { name: 'Estoy saliendo' }).press('Enter');
+    await verAcciones(page, ['Ya entré']);
+    expect(rpcs(e, 'ninera_marcar_evento')).toHaveLength(1);
+    verificarLimpio(e);
+  });
+
+  test('si la tarjeta se actualiza sola mientras desliza, no le saca el botón de abajo del dedo', async ({ page }) => {
+    const e = await abrir(page, { hora: '17:00' });
+    const boton = tarjeta(page).getByRole('button', { name: 'Estoy saliendo' }), c = await boton.boundingBox();
+    await page.mouse.move(c.x + 28, c.y + 28);
+    await page.mouse.down();
+    await page.mouse.move(c.x + 120, c.y + 28);
+    await page.evaluate(() => { htmlTarjetasDia = 'viejo'; refrescarTarjetasDia(); });
+    await page.mouse.move(c.x + c.width - 10, c.y + 28);
+    await page.mouse.up();
+    await verAcciones(page, ['Ya entré']);
+    verificarLimpio(e);
+  });
+
   test('ya cerrado desde otro celular: lo dice', async ({ page }) => {
     const e = await abrir(page, { hora: '18:10' });
     e.rpc.ninera_marcar_evento = () => { throw errorRpc('ya_cerrado'); };
-    await tarjeta(page).getByRole('button', { name: 'Ya entré' }).click();
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
     await expect(tarjeta(page).locator('.dia-error')).toHaveText('Este sitting ya está cerrado.');
     verificarLimpio(e, RUIDO);
   });

@@ -54,7 +54,7 @@ async function abrirFicha(page) {
 test.describe('la ficha de la familia', () => {
   test('en la tarjeta del día, debajo de los botones; precargada con la última de la familia, sin las casillas ni quién la hizo', async ({ page }) => {
     const e = await abrir(page);
-    await expect(tarjetaDia(page).locator('.dia-atajo').first()).toHaveText(/Ficha de la familia\s*Alergias, sueño, comidas/);
+    await expect(tarjetaDia(page).locator('.dia-atajo', { hasText: 'Ficha' })).toHaveText('Ficha de la familia');
     // No se mezcla con los botones de lo que toca según la hora.
     await expect(tarjetaDia(page).locator('.dia-botones button', { hasText: 'Ficha de la familia' })).toHaveCount(0);
     await abrirFicha(page);
@@ -206,7 +206,7 @@ test.describe('los cambios de horario', () => {
     await expect(tarjetaCambio(page).locator('h2')).toHaveText('Cambió el horario de tu sitting');
     await expect(tarjetaCambio(page).locator('.dia-cuando')).toHaveText('Martes 06/10, de 17:00 a 21:00.');
     await expect(tarjetaCambio(page).locator('.helper')).toHaveText('Familia U., en Pocitos');
-    const orden = await page.evaluate(() => [...document.querySelectorAll('main > *')].map(x => x.id).filter(Boolean));
+    const orden = await page.evaluate(() => [...document.querySelectorAll('main [id]')].map(x => x.id).filter(Boolean));
     expect(orden.indexOf('inicio-cambios')).toBeLessThan(orden.indexOf('inicio-dia'));
     await tarjetaCambio(page).getByRole('button', { name: 'Ok' }).click();
     await expect(page.locator('.aviso-cambio')).toHaveText('Listo, gracias por confirmar.');

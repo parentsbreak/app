@@ -32,6 +32,7 @@ sistema o se para?
   Todo el HTML de la app lo genera JS. supabase-js se carga de `vendor/`, justo antes de comun.js.
 - App de niñeras (fase 1, 26/10/2026): segunda puerta en `ninera/` (`index.html`, `estilos.css`,
   `manifest.json`, `sw.js` con alcance `ninera/`, `js/`). Comparte `js/comun.js` con el panel.
+- App de madres (27/12/2026, en construcción): tercera puerta en `familia/`, mismo patrón. Ver `.claude/rules/familia.md`.
 - Supabase (proyecto "Parents-break", ref `wvewzamdohrpfhpccvcz`): Postgres + Auth (contraseña
   y passkeys) + RLS + Realtime + Storage + Edge Functions.
 - Acceso (11/10/2026): el registro público está apagado y las políticas RLS solo dejan entrar a
@@ -56,8 +57,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
   `SUPABASE_KEY`, escape, fechas (`todayISO()`, `currentMonthStr()`, `sumarDiasISO()`...),
   `normaliza`, `calcularEdad`, `toast`, `conGuardado`, `sbGuardar`, `copiarAlPortapapeles`. El
   cliente `sb` lo crea cada puerta (core.js en el panel).
-- Versión de los archivos (27/12/2026): después de tocar `js/`, `ninera/js/` o `ninera/estilos.css`, `npm run versionar`
-  (actualiza el `?v=` en las dos páginas; `estatico.spec.js` avisa si falta). Un conflicto solo de versiones se resuelve corriéndolo.
+- Versión de los archivos (27/12/2026): después de tocar `js/`, `ninera/` o `familia/`, `npm run versionar`
+  (actualiza el `?v=` en las tres páginas; `estatico.spec.js` avisa si falta). Un conflicto solo de versiones se resuelve corriéndolo.
 - Son scripts clásicos, NO `type="module"`: hay ~335 handlers inline (onclick, onchange,
   oninput...) dentro del HTML que arma el JS, y llaman funciones globales por nombre.
 - Utilidades que viven fuera de lugar y se usan desde otros archivos: `renderModulo()` y la
@@ -114,6 +115,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
 
 ## Agentes y skills del repo (27/12/2026)
 - Skills en `.claude/skills/`: `pantalla-app`, `puerta-segura`, `migracion`, `arreglar-bug` y `cerrar-tarea`. Usá la que toque antes de empezar.
+  Para diseñar, `frontend-design` (oficial de Anthropic, Apache 2.0, sin cambios: Diego la pidió el 27/12/2026); si choca con
+  nuestras reglas o la maqueta aprobada, mandan las nuestras.
 - Agentes en `.claude/agents/`, revisan y no editan: `revisor-codigo`, `revisor-permisos`, `probador`, `revisor-pantallas`
   (los que pida `cerrar-tarea`) y `control-final` (una vez por etapa, en beta). Diego aprobó que se usen (26/12/2026).
 - `.claude/hooks/guardia.py` frena los push a main, los forzados, `git add .` y los archivos con claves. Si frena algo, seguí el
@@ -352,6 +355,7 @@ regla nueva va en la de su tema; acá, solo lo que vale para cualquier tarea.
 - `.claude/rules/plata.md`: precios, cobros, pagos, fijos, gastos, intermediaciones, términos.
 - `.claude/rules/pedidos.md`: solicitudes, elegir y asignar niñera, mensajes a la madre, cambios y cancelaciones.
 - `.claude/rules/ninera.md`: la app de niñeras, sus cuentas, la cola de avisos y el push, y lo que el panel muestra de ella.
+- `.claude/rules/familia.md`: la app de madres: cuentas, permisos y lo que la madre nunca ve.
 - `.claude/rules/panel.md`: Niñeras, Postulantes, CV, login del panel.
 - `.claude/rules/base.md`: Edge Functions y pruebas SQL.
 - `.claude/rules/tests.md`: qué cubre cada archivo de `tests/`.

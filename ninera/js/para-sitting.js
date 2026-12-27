@@ -83,7 +83,7 @@ function necesidadesSitting(s){
 function htmlBotonParaSittingDia(s){
   if(s.tipo === 'traslado' || s.fecha !== todayISO()) return '';
   return htmlAtajoDia('<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>', 'Para este sitting',
-    'Según la edad, 911', `pantallaParaSitting(${argJs(s.id)})`);
+    `pantallaParaSitting(${argJs(s.id)})`);
 }
 
 function abrirLeccionParaSitting(sittingId, moduloId, leccionId){

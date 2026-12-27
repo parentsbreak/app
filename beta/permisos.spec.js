@@ -11,7 +11,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const PROPIAS = { avisos: 'para_ninera_id', chat_mensajes: 'ninera_id', guia_firmas: 'ninera_id', push_subscriptions: 'user_id' };
 // Lo más delicado: tiene que tener filas, para que "no ve nada" quiera decir algo.
 const CON_DATOS = ['familias', 'hijos_familia', 'ninieras', 'sittings_traslados', 'solicitudes', 'asignaciones', 'candidatas', 'gastos_generales',
-  'gastos_extra', 'ajustes_saldo', 'precios_ninera_familia', 'app_secrets', 'usuarias_autorizadas', 'chat_mensajes', 'guia_firmas'];
+  'gastos_extra', 'ajustes_saldo', 'precios_ninera_familia', 'app_secrets', 'usuarias_autorizadas', 'chat_mensajes', 'guia_firmas', 'familia_cuentas',
+  'familia_invitaciones'];
 let tablas;
 test.beforeAll(async () => {
   tablas = Object.keys((await exigir(beta, '/rest/v1/')).definitions);
@@ -46,8 +47,9 @@ test('una niñera solo ve lo suyo', async () => {
   }
 });
 
-test('una niñera no puede escribir en las tablas ni usar lo de las administradoras', async () => {
-  const carla = await como(CUENTAS.carla);
+// Lo mismo para quien no es admin: ni una fila cambiada, borrada o sumada, tabla por tabla.
+async function noPuedeEscribir(cuenta) {
+  const base = await como(cuenta);
   // Con una copia de cada fila: la cambia, la borra e intenta sumar otra. La tabla tiene que quedar igual.
   for (const t of CON_DATOS) {
     const antes = await exigir(beta, `/rest/v1/${t}?select=*`);
@@ -55,17 +57,82 @@ test('una niñera no puede escribir en las tablas ni usar lo de las administrado
     const filtro = `${columna}=eq.${encodeURIComponent(valor)}`;
     const nueva = { ...antes[0], ...(antes[0].id ? { id: crypto.randomUUID() } : {}) };
     for (const opciones of [{ metodo: 'PATCH', cuerpo: antes[0] }, { metodo: 'DELETE' }]) {
-      const r = await carla(`/rest/v1/${t}?${filtro}`, { ...opciones, cabeceras: { Prefer: 'return=representation' } });
+      const r = await base(`/rest/v1/${t}?${filtro}`, { ...opciones, cabeceras: { Prefer: 'return=representation' } });
       expect([200, 401, 403], `${opciones.metodo} en ${t}: ${r.status}`).toContain(r.status);
       if (r.status === 200) expect(r.json, `${opciones.metodo} en ${t}`).toEqual([]);
     }
     // Sin pedir la fila de vuelta: si no, el rechazo podría ser por no poder leerla y no por no poder escribirla.
-    const alta = await carla(`/rest/v1/${t}`, { metodo: 'POST', cuerpo: nueva, cabeceras: { Prefer: 'return=minimal' } });
+    const alta = await base(`/rest/v1/${t}`, { metodo: 'POST', cuerpo: nueva, cabeceras: { Prefer: 'return=minimal' } });
     expect([401, 403], `POST en ${t}: ${alta.status}`).toContain(alta.status);
     expect(await exigir(beta, `/rest/v1/${t}?select=*`), t).toEqual(antes);
   }
-  expect((await carla('/rest/v1/usuarias_autorizadas', { metodo: 'POST', cuerpo: { user_id: ID.uCarla, rol: 'duena' } })).status).toBeGreaterThanOrEqual(400);
-  expect((await carla('/rest/v1/rpc/enviar_pedido_app', { metodo: 'POST', cuerpo: { p_solicitud_id: ID.sUno, p_envios: [] } })).json.message).toBe('no_autorizada');
+  expect((await base('/rest/v1/usuarias_autorizadas', { metodo: 'POST', cuerpo: { user_id: cuenta.id, rol: 'duena' } })).status).toBeGreaterThanOrEqual(400);
+  expect((await base('/rest/v1/rpc/enviar_pedido_app', { metodo: 'POST', cuerpo: { p_solicitud_id: ID.sUno, p_envios: [] } })).json.message).toBe('no_autorizada');
+}
+test('una niñera no puede escribir en las tablas ni usar lo de las administradoras', () => noPuedeEscribir(CUENTAS.carla));
+
+test('una familia es solo la suya: no ve ninguna tabla, no escribe y no usa lo de las niñeras', async () => {
+  const rpc = async (base, nombre, cuerpo = {}) => (await base(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo })).json;
+  const uno = await como(CUENTAS.madreUno), dos = await como(CUENTAS.madreDos);
+  expect(await rpc(uno, 'familia_actual')).toBe(ID.fUno);
+  expect(await rpc(dos, 'familia_actual')).toBe(ID.fDos);
+  expect(await tablasQueVe(uno)).toEqual({});
+  await noPuedeEscribir(CUENTAS.madreUno);
+  // La cuenta de la otra familia, pasando su id.
+  const [otra] = await exigir(beta, `/rest/v1/familia_cuentas?familia_id=eq.${ID.fDos}&select=id`);
+  // Solo con las columnas que una admin puede escribir: acá frena la política y no el permiso por columna.
+  const alta = await uno('/rest/v1/familia_cuentas', { metodo: 'POST', cuerpo: { familia_id: ID.fDos, nombre: 'X', celular: '59899100019' }, cabeceras: { Prefer: 'return=minimal' } });
+  expect([alta.status, alta.json.message]).toEqual([403, expect.stringContaining('row-level security')]);
+  const cambio = await uno(`/rest/v1/familia_cuentas?id=eq.${otra.id}`, { metodo: 'PATCH', cuerpo: { nombre: 'X' }, cabeceras: { Prefer: 'return=representation' } });
+  expect([cambio.status, cambio.json]).toEqual([200, []]);
+  expect((await rpc(uno, 'crear_invitacion_familia', { p_cuenta_id: otra.id })).message).toBe('no_autorizada');
+  expect((await rpc(uno, 'ninera_enviar_mensaje', { p_texto: 'Hola' })).message).toBe('no_autorizada');
+  expect(await rpc(uno, 'ninera_mis_sittings')).toEqual([]);
+  for (const quien of [CUENTAS.admin, CUENTAS.carla, CUENTAS.sinAcceso]) expect(await rpc(await como(quien), 'familia_actual')).toBeNull();
+  expect((await (await como(null))('/rest/v1/rpc/familia_actual', { metodo: 'POST', cuerpo: {} })).status).toBe(401);
+});
+
+test('dar de baja a un adulto o corregir su celular le corta el acceso con la sesión abierta, y borrarlo borra su cuenta', async () => {
+  const mail = '59899100013@familias.parentsbreak.invalid';
+  const user = await exigir(beta, '/auth/v1/admin/users', { metodo: 'POST', cuerpo: { email: mail, password: CLAVE_CUENTAS, email_confirm: true } });
+  const fila = { id: crypto.randomUUID(), familia_id: ID.fUno, nombre: 'Padre Uno', celular: '59899100013', user_id: user.id };
+  await exigir(beta, '/rest/v1/familia_cuentas', { metodo: 'POST', cuerpo: fila });
+  const [admin, padre] = [await como(CUENTAS.admin), await como({ email: mail })];
+  const suFamilia = async () => (await padre('/rest/v1/rpc/familia_actual', { metodo: 'POST', cuerpo: {} })).json;
+  expect(await suFamilia()).toBe(ID.fUno);
+  const ruta = `/rest/v1/familia_cuentas?id=eq.${fila.id}`;
+  expect((await admin(ruta, { metodo: 'PATCH', cuerpo: { user_id: null } })).status).toBe(403);
+  expect((await admin(ruta, { metodo: 'PATCH', cuerpo: { activa: false } })).status).toBe(204);
+  expect(await suFamilia()).toBeNull();
+  expect((await admin(ruta, { metodo: 'PATCH', cuerpo: { activa: true } })).status).toBe(204);
+  expect(await suFamilia()).toBe(ID.fUno);
+  const entrarConLaClave = () => pedir(beta, '/auth/v1/token?grant_type=password', { metodo: 'POST', clave: beta.clave, cuerpo: { email: mail, password: CLAVE_CUENTAS } });
+  expect((await entrarConLaClave()).status).toBe(200);
+  // El celular estaba mal: corregirlo corta el acceso de quien entró con el equivocado y borra esa cuenta.
+  expect((await admin(ruta, { metodo: 'PATCH', cuerpo: { celular: '59899100014' } })).status).toBe(204);
+  expect(await suFamilia()).toBeNull();
+  expect((await entrarConLaClave()).status).toBe(400);
+  // Borrar el adulto borra también la cuenta nueva.
+  const nueva = await exigir(beta, '/auth/v1/admin/users', { metodo: 'POST', cuerpo: { email: mail, password: CLAVE_CUENTAS, email_confirm: true } });
+  await exigir(beta, ruta, { metodo: 'PATCH', cuerpo: { user_id: nueva.id } });
+  expect((await admin(ruta, { metodo: 'DELETE' })).status).toBe(204);
+  expect((await entrarConLaClave()).status).toBe(400);
+});
+
+test('solo el servidor libera el celular de una familia, y nunca el de quien ya tiene su ficha', async () => {
+  const mail = '59899100015@familias.parentsbreak.invalid';
+  const crear = () => pedir(beta, '/auth/v1/admin/users', { metodo: 'POST', cuerpo: { email: mail, password: CLAVE_CUENTAS, email_confirm: true } });
+  const liberar = (quien, p_mail) => quien('/rest/v1/rpc/liberar_mail_familia', { metodo: 'POST', cuerpo: { p_mail, p_cuenta: null } });
+  const servidor = (ruta, opciones) => pedir(beta, ruta, opciones);
+  expect((await crear()).status).toBe(200);
+  for (const cuenta of [null, CUENTAS.madreUno, CUENTAS.carla, CUENTAS.admin]) expect([401, 403]).toContain((await liberar(await como(cuenta), mail)).status);
+  expect((await crear()).status).toBe(422);
+  expect((await liberar(servidor, mail)).json).toBe(true);
+  // Quedó libre de verdad: Auth deja crearla otra vez.
+  expect((await crear()).status).toBe(200);
+  expect((await liberar(servidor, mail)).json).toBe(true);
+  expect((await liberar(servidor, CUENTAS.madreUno.email)).json).toBe(false);
+  await entrar(beta, CUENTAS.madreUno);
 });
 
 test('una niñera sube su foto propuesta y no puede tocar la de otra', async () => {

@@ -37,6 +37,12 @@ const USUARIO_NINERA = {
   email: '59900000001@ninieras.parentsbreak.invalid', user_metadata: { nombre: 'Ana Ficticia', ninera_id: ID.nAna }, app_metadata: {},
 };
 
+// La cuenta de una madre (27/12/2026): celular inventado y el nombre, como los deja la Edge Function familia-cuenta.
+const USUARIO_FAMILIA = {
+  id: '00000000-0000-4000-8000-000000000021', aud: 'authenticated', role: 'authenticated',
+  email: '59899100011@familias.parentsbreak.invalid', user_metadata: { nombre: 'Lucía Inventada' }, app_metadata: {},
+};
+
 function base64url(obj) { return Buffer.from(JSON.stringify(obj)).toString('base64url'); }
 function sesionFalsa(usuario = USUARIO) {
   const exp = Math.floor(Date.now() / 1000) + 30 * 24 * 3600;
@@ -370,6 +376,25 @@ async function abrirAppNinera(page, opciones = {}) {
 
   await page.goto(ruta + consulta);
   await esperarQuieta(page);
+  return estado;
+}
+
+/**
+ * Abre la app de madres (familia/, 27/12/2026) con Supabase simulado. familia_activar_app responde como la base: la fecha
+ * del primer ingreso, o null si la cuenta no es de una familia o está de baja (activa: false).
+ */
+async function abrirAppFamilia(page, { sesion = true, activa = true, consulta = '', funciones = {}, fallar = null, usuario = USUARIO_FAMILIA, notch = false } = {}) {
+  const estado = crearEstado({});
+  Object.assign(estado.funciones, funciones);
+  estado.fallar = fallar;
+  estado.rpc.familia_activar_app = () => activa ? '2026-10-04T15:00:00+00:00' : null;
+  await prepararPagina(page, estado, { usuario, claveSesion: 'sb-familia-auth', sesion, ahora: '2026-10-04T12:00:00-03:00' });
+  if (notch) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    document.documentElement.style.setProperty('--sa-top', '47px');
+    document.documentElement.style.setProperty('--sa-bottom', '34px');
+  }));
+  await page.goto(`/familia/${consulta}`);
+  await expect(page.locator('#pantalla-carga')).toHaveCount(0);
   return estado;
 }
 
@@ -879,4 +904,14 @@ async function bajosParaElDedo(page, selector = 'button, a[href], select, textar
     .map(x => `${(x.id || x.textContent).trim().slice(0, 40)}: ${Math.round(x.getBoundingClientRect().height)} px`));
 }
 
-module.exports = { bajosParaElDedo, abrirApp, abrirAppNinera, irAModulo, esperarQuieta, verificarLimpio, REF_PROD, USUARIO_NINERA };
+// El botón grande de lo de hoy se desliza (.desliza, ninera/js/base.js): lo lleva hasta esa parte del recorrido.
+async function deslizar(boton, hasta = 1){
+  await boton.scrollIntoViewIfNeeded();
+  const c = await boton.boundingBox(), y = c.y + c.height / 2, x = c.x + 28, { mouse } = boton.page();
+  await mouse.move(x, y);
+  await mouse.down();
+  await mouse.move(x + (c.width - 56) * hasta, y, { steps: 6 });
+  await mouse.up();
+}
+
+module.exports = { deslizar, bajosParaElDedo, abrirApp, abrirAppNinera, abrirAppFamilia, irAModulo, esperarQuieta, verificarLimpio, REF_PROD, USUARIO_NINERA, USUARIO_FAMILIA };
