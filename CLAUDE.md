@@ -348,9 +348,9 @@ Se cargan solas al abrir los archivos de cada tema. Si vas a planear algo sin ab
 regla nueva va en la de su tema; acá, solo lo que vale para cualquier tarea.
 - `.claude/rules/plata.md`: precios, cobros, pagos, fijos, gastos, intermediaciones, términos.
 - `.claude/rules/pedidos.md`: solicitudes, elegir y asignar niñera, mensajes a la madre, cambios y cancelaciones.
-- `.claude/rules/ninera.md`: la app de niñeras y lo que el panel muestra de ella.
+- `.claude/rules/ninera.md`: la app de niñeras, sus cuentas, la cola de avisos y el push, y lo que el panel muestra de ella.
 - `.claude/rules/panel.md`: Niñeras, Postulantes, CV, login del panel.
-- `.claude/rules/base.md`: cola de avisos, cuentas, Edge Functions y pruebas SQL.
+- `.claude/rules/base.md`: Edge Functions y pruebas SQL.
 - `.claude/rules/tests.md`: qué cubre cada archivo de `tests/`.
 
 ## Pendientes

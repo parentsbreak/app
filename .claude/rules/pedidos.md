@@ -3,9 +3,11 @@ paths:
   - "js/pedidos.js"
   - "js/agenda.js"
   - "js/app-shell.js"
+  - "js/familias.js"
+  - "js/comun.js"
   - "ninera/js/pedido.js"
-  - "supabase/migraciones/**"
-  - "supabase/functions/pedido-whatsapp/**"
+  - "ninera/js/ficha.js"
+  - "supabase/**"
 ---
 # Pedidos: elegir, asignar, avisar, cancelar
 

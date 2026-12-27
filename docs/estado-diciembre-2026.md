@@ -189,7 +189,7 @@ Rama `claude/ninera-esqueleto`. Plan ya aprobado por Diego el 23/11, con las not
 ### PR 3: la guía
 - Bug: el título de cada pregunta del repaso va **adentro** de la tarjeta.
 - Repaso de **a una pregunta por pantalla**, con barra de progreso y la explicación al contestar.
-- **Preguntas sin trampa**: reescribir en positivo las que preguntan "¿qué NO hacés?" (por ejemplo "Un chico convulsiona con fiebre. ¿Qué hacés?"), con la misma respuesta correcta reformulada. Listar en el PR cada pregunta antes y después: **el contenido es de Paulina y lo aprueba ella** antes del merge. Si cambia el contenido o la versión, actualizar también `app_config 'guia'` (las lecciones obligatorias) por migración, como dice el `CLAUDE.md`.
+- **Preguntas sin trampa**: reescribir en positivo las que preguntan "¿qué NO hacés?" (por ejemplo "Un chico convulsiona con fiebre. ¿Qué hacés?"), con la misma respuesta correcta reformulada. Listar en el PR cada pregunta antes y después: **el contenido es de Paulina y lo aprueba ella** antes del merge. Si cambia el contenido o la versión, actualizar también `app_config 'guia'` (las lecciones obligatorias) por migración, como dice `.claude/rules/ninera.md`.
 - **"0 de 7 leídas" después de firmar**: con la guía firmada y vigente, cada módulo muestra "Leída" con el check y la fecha de la firma; el contador aparece solo cuando falta algo (guía nueva, vencida o versión nueva).
 - **"Ver la guía como niñera"** desde el panel (en la ficha de la niñera o donde tenga más sentido), para que Paulina recorra todo (lecciones, repasos, firma de prueba) **sin que se guarde nada** en la base.
 

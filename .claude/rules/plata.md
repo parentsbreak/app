@@ -2,6 +2,7 @@
 paths:
   - "js/finanzas.js"
   - "js/sittings.js"
+  - "js/pedidos.js"
   - "js/agenda.js"
   - "js/core.js"
   - "js/familias.js"

@@ -4,8 +4,12 @@ paths:
   - "js/comun.js"
   - "js/ninieras.js"
   - "js/app-shell.js"
+  - "js/pedidos.js"
+  - "js/agenda.js"
+  - "js/auth.js"
+  - "supabase/**"
 ---
-# App de niñeras
+# App de niñeras, sus cuentas y sus avisos
 
 - App de niñeras, etapa 6 (01/11/2026): tarjeta "¡Quedaste seleccionada!" con `seleccionada_en` sin `visto_en` ("Ver los datos" llama a
   `ninera_marcar_pedido_visto`); "Ya se cubrió" / "Se canceló" llegan una vez y quedan en memoria hasta cerrar sesión o recargar
@@ -114,3 +118,32 @@ paths:
   entra con los avisos apagados. Con el permiso bloqueado, pantalla con los pasos de Ajustes y "Ya los activé".
   "Seguir sin avisos" solo en esa pantalla o tras una activación fallida (red, base): pasa al inicio con el aviso
   rojo fijo. Vale hasta cerrar sesión o recargar (`avisosSalteadosEstaVez`, en memoria, se reinicia al cerrar sesión).
+- Cola de avisos y chat (29-30/10/2026): todo aviso nuevo pasa por `encolar_aviso()` con una `clave`
+  idempotente (mismo hecho, misma clave: no se duplica); las reglas de tiempo viven en
+  `programar_avisos_<regla>()` y las llama `programar_avisos()` (cron). `encolar_aviso`, `reclamar_avisos`,
+  `programar_avisos` y `admins_activas_mails` no las ejecuta `authenticated`. La niñera escribe el chat solo
+  por RPC (`ninera_enviar_mensaje`, `ninera_marcar_chat_leido`, `ninera_marcar_avisos_leidos`): no elige
+  `de`, `autor` ni `ninera_id`. Las admins insertan solo `ninera_id, de, autor, texto` y actualizan solo
+  `leido_admin_en`, y solo le escriben a una niñera con app (Diego, 29/10: cualquiera con app; solo texto;
+  el push del chat llega también de noche). El push nunca lleva plata, salvo el del pedido nuevo, que
+  lleva solo el precio por hora ofrecido, o en un traslado "Precio: $X por viaje" (`docs/fase1/textos.md` 1, etapa 11; nunca un total,
+  un acumulado ni el cobro a la familia), y el del chat va recortado a 120 caracteres. Realtime por pantalla (canal propio por apertura de la ficha), con dedupe por id y sin
+  repintar el textarea. `alCerrarModal(fn)` (core.js) suelta el canal al cerrar la ficha. La campanita tiene
+  su canal aparte, que se abre solo si la tabla `avisos` existe (con la base sin migrar no se une y no
+  tumba nada); `avisos` y el tipo `chat` están en `TIPOS_NOTIF`. Una niñera inactiva fuera de la lista se
+  busca con `nineraPorId`.
+- Cuentas de niñeras (26/10/2026): usuario = celular + contraseña; por dentro, Auth usa el mail
+  sintético `<celular normalizado>@ninieras.parentsbreak.invalid` (`MAIL_DOMINIO_NINERA` en
+  `js/comun.js`, `mail_sintetico_ninera()` en SQL y la constante de `ninera-cuenta`: los tres
+  iguales). La normalización es una sola regla en SQL (`normalizar_celular`), Deno y JS
+  (`normalizarCelular`), con los mismos 11 casos en las tres pruebas. La cuenta la crea la Edge
+  Function `ninera-cuenta` desde el link de invitación (`crear_invitacion_ninera`, 7 días salvo
+  `app_config` 'ninieras_app'.vigencia_dias, un link nuevo invalida el anterior); reset de
+  contraseña = otro link desde la ficha, sin mails. El rol es
+  `ninieras.user_id` + `ninera_actual()`; `usuarias_autorizadas` no se toca.
+  `user_metadata` de la cuenta (nombre, ninera_id) lo puede editar la propia niñera desde su
+  sesión (`auth.updateUser`): sirve solo para saludar, nunca para autorizar ni para buscar su
+  ficha; la identidad es `ninieras.user_id` + `ninera_actual()` (26/10/2026).
+- Push y niñeras (26/10/2026): `push_subscriptions.user_id` identifica los dispositivos de niñeras
+  (política `push_propias`); `enviar-push-urgentes` V11 manda solo a las filas con `user_id` nulo
+  (admins). Los avisos a niñeras van por la cola de la etapa 3.
