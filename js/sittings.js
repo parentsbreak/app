@@ -231,8 +231,9 @@ async function renderSitHistorialCustom({ liviana = false } = {}){
   if(!liviana) cont.innerHTML = '<div class="empty"><span class="spinner dark"></span> Buscando…</div>';
   const data = await sbLeer(
     sinPrevistos(sb.from('sittings_traslados').select('*')).gte('fecha', desde).lte('fecha', hasta).order('fecha', {ascending:false}),
-    'los registros de ese período', []
+    'los registros de ese período'
   );
+  if(!data && liviana) return; // queda lo que se veía
   let items = data || [];
   if(famF) items = items.filter(s=>normaliza(s.familia_nombre)===famF);
   if(tipoF) items = items.filter(s=>s.tipo===tipoF);

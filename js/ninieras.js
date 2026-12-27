@@ -904,6 +904,10 @@ function guardarBorradorChatFicha(id, campo){
   if(!campo.value.trim()){ borrarBorrador(clave); return; }
   programarBorrador(clave, ()=>({ texto: campo.value }));
 }
+function campoChatFichaDe(id){
+  const campo = document.getElementById('vn-chat-texto');
+  return campo && document.getElementById('vn-chat')?.dataset.ninera === String(id) ? campo : null;
+}
 // "Enviar": el texto sin los blancos de alrededor. Si falla, el aviso y el texto queda para reintentar;
 // nunca un mensaje en el hilo que la base no devolvió.
 async function enviarMensajeChatFicha(id){
@@ -913,6 +917,8 @@ async function enviarMensajeChatFicha(id){
   const texto = escrito.trim();
   if(!texto){ campo.focus(); return; }
   const apertura = aperturaChatFicha; // la ficha desde la que se manda
+  // Mientras se manda no queda como borrador: al cerrar y volver a abrir la ficha aparecía para mandarlo dos veces.
+  borrarBorrador('chat:'+id);
   const { data, error, status } = await sb.from('chat_mensajes')
     .insert({ ninera_id: id, de: 'admin', autor: nombreUsuario(), texto })
     .select('id,de,autor,texto,creado_en').single();
@@ -924,10 +930,21 @@ async function enviarMensajeChatFicha(id){
       : error.code === '23514' ? 'es muy largo o está vacío.'
       : error.message;
     toast('No se pudo enviar el mensaje: ' + motivo, 'bad');
+    // Vuelve a ser un borrador (con la ficha cerrada, para la próxima vez).
+    const abierto = campoChatFichaDe(id);
+    if(abierto && !abierto.value.trim()) abierto.value = escrito;
+    if(abierto) guardarBorradorChatFicha(id, abierto); else escribirBorrador('chat:'+id, { texto: escrito });
     return;
   }
+  // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió, del cuadro y del borrador.
+  const loNuevo = t => t.startsWith(escrito) ? t.slice(escrito.length).replace(/^\s+/, '') : t;
   guardarBorradoresPendientes();
-  if(leerBorrador('chat:'+id)?.texto === escrito) borrarBorrador('chat:'+id);
+  const guardado = leerBorrador('chat:'+id)?.texto;
+  if(guardado){
+    if(loNuevo(guardado)) escribirBorrador('chat:'+id, { texto: loNuevo(guardado) }); else borrarBorrador('chat:'+id);
+  }
+  const ahora = campoChatFichaDe(id);
+  if(ahora) ahora.value = loNuevo(ahora.value);
   // Se cerró la ficha (o se abrió la de otra niñera) mientras se mandaba: el mensaje se guardó, pero no
   // va en el hilo que está a la vista ni se toca lo que se escribe ahí.
   if(apertura !== aperturaChatFicha || !document.getElementById('vn-chat-hilo')){
@@ -935,9 +952,6 @@ async function enviarMensajeChatFicha(id){
     return;
   }
   agregarMensajesChatFicha([data], { bajar:true });
-  // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió.
-  const ahora = document.getElementById('vn-chat-texto');
-  if(ahora && ahora.value.startsWith(escrito)) { ahora.value = ahora.value.slice(escrito.length).replace(/^\s+/, ''); guardarBorradorChatFicha(id, ahora); }
 }
 const ERRORES_INVITACION = {
   ninera_inactiva: 'la niñera está inactiva',

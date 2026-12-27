@@ -1143,7 +1143,7 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
     if(eDir){ aviso(errBox(eDir) + '<div class="warnbox">No se pudo guardar la dirección. No se asignó.</div>'); return false; }
     if(otra){
       if(campoDireccion.isConnected) campoDireccion.value = otra;
-      aviso(`<div class="warnbox">Alguien más ya cargó la dirección de la familia: "${escaparHtml(otra)}". No se asignó todavía. Si está bien, tocá de nuevo; si no, corregila en la ficha de la familia.</div>`);
+      aviso(`<div class="warnbox">Alguien más ya cargó la dirección de la familia: "${escaparHtml(otra)}". No se asignó todavía.${yaChequeado ? '' : ' Si está bien, tocá de nuevo; si no, corregila en la ficha de la familia.'}</div>`);
       return false;
     }
   }

@@ -40,6 +40,7 @@ test.describe('"Perfiles para la madre": tildar no pisa lo escrito', () => {
     await expect(page.locator('.confirmmsg')).toContainText('Cambiaste la lista de niñeras a mano.');
     await page.locator('#confirm-no').click();
     await expect(texto(page)).toHaveValue('Te mando a Mica, la de siempre');
+    await expect(lola(page)).not.toBeChecked(); // la casilla dice lo mismo que el mensaje
     await lola(page).click();
     await page.locator('#confirm-si').click();
     await expect(texto(page)).toHaveValue(/^¡Hola /);
@@ -116,6 +117,34 @@ test('chat de la ficha: lo que quedó sin mandar vuelve al abrirla, y mandado ya
   verificarLimpio(e);
 });
 
+test('chat de la ficha: cerrarla y reabrirla mientras se manda no deja el mensaje para mandarlo dos veces; si falla, vuelve', async ({ page }) => {
+  const d = datosBase();
+  d.ninieras.find(n => n.id === ID.nAna).user_id = ID.uNinera;
+  const e = await abrirApp(page, { datos: d });
+  await irAModulo(page, 'ninieras');
+  const campo = page.locator('#vn-chat-texto');
+  const abrir = async () => { await page.evaluate(i => abrirFichaNineraCuandoCargue(i), ID.nAna); await expect(page.locator('#vn-chat')).toBeVisible(); };
+  const cerrar = async () => { await page.locator('#editmodal .modal-close').click(); await expect(page.locator('#editmodal')).toHaveCount(0); };
+  e.demoraEscrituras = 1500;
+  await abrir();
+  await campo.fill('Hola Ana');
+  await page.locator('#vn-chat button', { hasText: 'Enviar' }).click();
+  await campo.fill('Hola Ana y otra cosa');
+  await cerrar();
+  await abrir();
+  await expect(toasts(page).filter({ hasText: 'Mensaje enviado' })).toBeVisible();
+  await expect(campo).toHaveValue('y otra cosa');
+  e.demoraEscrituras = 600;
+  e.fallar = ({ tabla, metodo }) => tabla === 'chat_mensajes' && metodo === 'POST' ? { status: 500, message: 'se cayó' } : null;
+  await page.locator('#vn-chat button', { hasText: 'Enviar' }).click();
+  await cerrar();
+  await expect(toasts(page).filter({ hasText: 'No se pudo enviar' })).toBeVisible();
+  await abrir();
+  await expect(campo).toHaveValue('y otra cosa');
+  expect(e.db.chat_mensajes.filter(m => m.ninera_id === ID.nAna && m.texto === 'Hola Ana')).toHaveLength(1);
+  verificarLimpio(e, { ignorar: [RUIDO] });
+});
+
 test('Sittings: un cambio de otro lado trae lo nuevo sin borrar los filtros del historial', async ({ page }) => {
   const e = await abrirApp(page);
   await irAModulo(page, 'sittings');
@@ -147,9 +176,10 @@ test('entrevista de cero: si falla la entrevista, reintentar no crea otra candid
   await page.locator('#btnGuardar').click();
   await expect(page.locator('#warnArea')).not.toBeEmpty();
   e.fallar = null;
+  await page.fill('#f-nombre', 'Ana Corregida Ficticia');
   await page.locator('#btnGuardar').click();
   await expect(toasts(page).filter({ hasText: 'Candidata guardada' })).toBeVisible();
-  expect(e.db.candidatas.filter(c => c.nombre === 'Ana Nueva Ficticia')).toHaveLength(1);
-  expect(e.db.entrevistas.filter(x => x.candidata_id === e.db.candidatas.find(c => c.nombre === 'Ana Nueva Ficticia').id)).toHaveLength(1);
+  expect(e.db.candidatas.filter(c => /Ficticia$/.test(c.nombre) && /Nueva|Corregida/.test(c.nombre)).map(c => c.nombre)).toEqual(['Ana Corregida Ficticia']);
+  expect(e.db.entrevistas.filter(x => x.candidata_id === e.db.candidatas.find(c => c.nombre === 'Ana Corregida Ficticia').id)).toHaveLength(1);
   verificarLimpio(e, { ignorar: [RUIDO] });
 });

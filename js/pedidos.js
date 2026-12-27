@@ -2241,7 +2241,7 @@ async function abrirPerfilesMadre(solicitudId){
   if(perfilesMadre === estado && mensajeMadre?.clave === 'perfiles') pintarAvisosCvPerfiles();
 }
 function filaPerfilMadre(it){
-  const casilla = etiqueta => `<label class="perfiles-check"><input type="checkbox"${perfilesMadre.tildadas.has(it.snId) ? ' checked' : ''} onchange="tildarPerfilMadre(${argJs(it.snId)}, this.checked)"> ${etiqueta}</label>`;
+  const casilla = etiqueta => `<label class="perfiles-check"><input type="checkbox"${perfilesMadre.tildadas.has(it.snId) ? ' checked' : ''} onchange="tildarPerfilMadre(${argJs(it.snId)}, this.checked, this)"> ${etiqueta}</label>`;
   if(it.conocida) return `<div class="perfiles-fila">${casilla(`<b>${escaparHtml(it.nombre)}</b>`)}
     <div class="helper">Ya fue a esa casa: va solo el nombre.</div></div>`;
   return `<div class="perfiles-fila">
@@ -2255,14 +2255,14 @@ function textoNinerasPerfiles(){
   return st.items.filter(it => st.tildadas.has(it.snId)).map(it => `- ${it.nombre}${it.conocida ? '' : ' (te paso su CV)'}`).join('\n');
 }
 // Al tildar o destildar cambia solo la lista de niñeras: lo que la admin escribió a mano en el cuadro queda
-// (27/12/2026). Si tocó la lista misma, se pregunta antes de armar todo de nuevo.
-async function tildarPerfilMadre(snId, marcar){
+// (27/12/2026). Si tocó la lista misma, se pregunta antes de armar todo de nuevo; si no quiere, la casilla vuelve.
+async function tildarPerfilMadre(snId, marcar, casilla){
   const st = perfilesMadre, area = document.getElementById('mensaje-madre-texto');
   if(!st || !area || mensajeMadre?.clave !== 'perfiles') return;
   if(marcar) st.tildadas.add(snId); else st.tildadas.delete(snId);
   const datos = mensajeMadre.datos, plantilla = mensajeMadre.plantilla;
   const sinTocar = area.value === completarPlantilla(plantilla, datos).texto;
-  const antes = datos['niñeras'] || '[niñeras]';
+  const listaAntes = datos['niñeras'], antes = listaAntes || '[niñeras]';
   datos['niñeras'] = textoNinerasPerfiles();
   pintarAvisosCvPerfiles();
   const entero = `\n${area.value}\n`, donde = entero.indexOf(antes === '[niñeras]' ? antes : `\n${antes}\n`);
@@ -2272,6 +2272,12 @@ async function tildarPerfilMadre(snId, marcar){
   } else if(sinTocar || await confirmarAccion('Cambiaste la lista de niñeras a mano. ¿Armar el mensaje de nuevo? Se pierde lo que escribiste.', 'Armar de nuevo')){
     if(!area.isConnected) return;
     area.value = completarPlantilla(plantilla, datos).texto;
+  } else {
+    if(marcar) st.tildadas.delete(snId); else st.tildadas.add(snId);
+    if(casilla) casilla.checked = !marcar;
+    datos['niñeras'] = listaAntes;
+    if(perfilesMadre===st) pintarAvisosCvPerfiles();
+    return;
   }
   revisarMensajeMadre();
 }

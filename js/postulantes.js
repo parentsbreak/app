@@ -601,10 +601,14 @@ function avisarGuardadoEntrevista(nombre, html){
 function pasarEntrevistaACandidata(estado, candidata){
   estado.candidataId = candidata.id;
   estado.fichaOrigen = candidata;
+  estado.creadaAca = true; // no hay respuesta original que cuidar: lo que se corrija va también a sus campos
   guardarBorradoresPendientes();
   const deCero = leerBorrador('entrevista:nueva');
-  if(deCero) guardarBorradorTal('entrevista:'+candidata.id, { ...deCero, estado: { ...deCero.estado, candidataId: candidata.id, fichaOrigen: candidata } });
+  if(deCero) guardarBorradorTal('entrevista:'+candidata.id, { ...deCero, estado: { ...deCero.estado, candidataId: candidata.id, fichaOrigen: candidata, creadaAca: true } });
   borrarBorrador('entrevista:nueva');
+}
+function camposCandidataCreadaAca(estado, nombre, datos){
+  return estado.creadaAca ? { nombre, origen: datos.origen, ...datos.valoresFicha, experiencia: datos.experiencia } : {};
 }
 async function guardarEntrevistaCompleta(){
   const estado = entrevistaState;
@@ -623,7 +627,7 @@ async function guardarEntrevistaCompleta(){
   // respuesta original queda intacta. Si la entrevista arrancó de cero, no hay respuesta
   // original: los valores van directo a sus campos.
   if(candidataId){
-    const { error } = await sb.from('candidatas').update({ estado:'entrevistada', ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
+    const { error } = await sb.from('candidatas').update({ estado:'entrevistada', ...camposCandidataCreadaAca(estado, nombre, datos), ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
     if(error){ avisar(errBox(error)); return; }
   } else {
     if(!(await confirmarNombreNuevo(nombre, [...intakeItems, ...candidatasItems], 'niñera'))) return;
@@ -685,7 +689,7 @@ async function guardarEntrevistaAMedias(){
   let candidataId = estado.candidataId;
   if(candidataId){
     // Sin tocar el estado: sigue "a entrevistar" hasta que la entrevista esté completa.
-    const { error } = await sb.from('candidatas').update({ ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
+    const { error } = await sb.from('candidatas').update({ ...camposCandidataCreadaAca(estado, nombre, datos), ...datos.contacto, zona_sitting: datos.zonaSitting, notas_ficha: datos.valoresFicha }).eq('id', candidataId);
     if(error){ avisar(errBox(error)); return; }
   } else {
     if(!(await confirmarNombreNuevo(nombre, [...intakeItems, ...candidatasItems], 'niñera'))) return;
