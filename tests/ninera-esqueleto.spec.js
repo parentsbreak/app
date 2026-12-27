@@ -509,7 +509,7 @@ test.describe('Perfil', () => {
     await expect(page.locator('.perfil-yo .avatar')).toHaveText('CE');
     await expect(page.locator('.perfil-yo')).toContainText('Carla Ejemplo');
     await expect(page.locator('.perfil-yo')).toContainText('098000003');
-    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Mi trabajo', 'Papeles', 'Cuenta']);
+    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Tu trabajo', 'Tus papeles', 'Tu cuenta']);
     await expect(filaPerfil(page, 'Servicios').locator('small')).toHaveText('Ambos');
     await expect(filaPerfil(page, 'Zonas').locator('small')).toHaveText('Pocitos, Carrasco');
     await expect(filaPerfil(page, 'Cobro').locator('small')).toHaveText('Banco Ficticio caja de ahorro 0001234567 y 1 más');
@@ -621,7 +621,7 @@ test.describe('Perfil', () => {
     await expect(page.locator('h1')).toContainText('Hola');
     await page.locator('#barra-ninera [data-tab="perfil"]').click();
     await expect(page.locator('h1')).toHaveText('Perfil');
-    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Cuenta']);
+    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Tu cuenta']);
     await expect(filaPerfil(page, 'Cerrar sesión')).toBeVisible();
     verificarLimpio(e, { ignorar: [/status of 404/] });
   });

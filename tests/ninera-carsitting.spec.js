@@ -189,7 +189,7 @@ test.describe('la pantalla', () => {
   test('el Perfil de una niñera que solo hace sittings no tiene la fila Carsitting', async ({ page }) => {
     const e = await abrir(page, { ninera: ID.nAna });
     await page.locator('#barra-ninera [data-tab="perfil"]').click();
-    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Mi trabajo', 'Papeles', 'Cuenta']);
+    await expect(page.locator('.perfil-grupo-titulo')).toHaveText(['Tu trabajo', 'Tus papeles', 'Tu cuenta']);
     await expect(filaCarsitting(page)).toHaveCount(0);
     verificarLimpio(e);
   });

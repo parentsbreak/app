@@ -225,6 +225,10 @@ async function cerrarSesionNinera(){
   await quitarAvisosDeEsteCelular();
   let error = null;
   try{ ({ error } = await sbn.auth.signOut({ scope: 'local' })); }catch(e){ error = e; }
+  // Sin conexión, supabase-js devuelve el error pero ya sacó la sesión de este celular (27/12/2026): decía que no se pudo
+  // cerrar y la dejaba en una pantalla sin cuenta. Se mira lo guardado y no getSession(): con el
+  // token vencido y sin señal, signOut no llega a borrar nada y getSession() también contesta que no hay sesión.
+  if(error && !leerSesionNineraGuardada()) error = null;
   if(error){
     console.error('[cerrar sesión]', error);
     toast('No pudimos cerrar la sesión. Revisa tu conexión a internet y vuelve a intentar.', 'bad');

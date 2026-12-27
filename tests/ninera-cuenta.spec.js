@@ -714,6 +714,33 @@ test.describe('avisos', () => {
     return e.escrituras.filter(w => w.tabla === 'push_subscriptions' && w.metodo === 'DELETE');
   }
 
+  test('cerrar sesión sin conexión: la saca igual de este celular, sin decir que falló', async ({ page }) => {
+    const e = await abrir(page, {}, { suscripta: true });
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await page.route('**/auth/v1/logout**', r => r.abort());
+    await cerrarSesionDesdePerfil(page);
+    await expect(page.locator('.toast.bad')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('sb-ninera-auth'))).toBeNull();
+    verificarLimpio(e, { ignorar: [/Failed to load resource|ERR_FAILED/] });
+  });
+
+  test('cerrar sesión sin conexión y con el token vencido: la sesión sigue guardada y lo dice', async ({ page }) => {
+    const e = await abrir(page, {}, { suscripta: true });
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(filaPerfil(page, 'Cerrar sesión')).toBeVisible();
+    // Lo que contesta supabase-js después de reintentar 30 s (con el reloj fijo del simulador, no termina nunca).
+    await page.evaluate(() => {
+      sbn.auth.signOut = async () => ({ error: new Error('Failed to fetch') });
+      sbn.auth.getSession = async () => ({ data: { session: null }, error: new Error('Failed to fetch') });
+    });
+    await filaPerfil(page, 'Cerrar sesión').click();
+    await expect(page.locator('.toast.bad')).toContainText('No pudimos cerrar la sesión.');
+    await expect(page.locator('#login-celular')).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem('sb-ninera-auth'))).not.toBeNull();
+    verificarLimpio(e, { ignorar: [/Failed to load resource|ERR_FAILED/, /cerrar sesión/, /Failed to fetch/] });
+  });
+
   test('cerrar sesión borra la suscripción de este celular por endpoint y lo desuscribe', async ({ page }) => {
     const e = await abrir(page, {}, { suscripta: true });
     e.db.push_subscriptions.push(
