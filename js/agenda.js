@@ -1038,8 +1038,8 @@ async function guardarAsignacionFijaNueva(){
   if(!(await avisarSiFijoDuplicado({ familia_id: base.familia_id, ninera_nombre: nineraNombre, dias, vigente_desde: desde }))) return;
   let choque = null;
   for(const fila of filas){
-    choque = await chequearFijoNuevoContraTodo(nineraNombre, fila.dias, fila.hora_inicio, fila.hora_fin);
-    if(choque) break;
+    choque = await chequearFijoNuevoContraTodo(nineraNombre, fila.dias, fila.hora_inicio, fila.hora_fin) || choque;
+    if(choque && !choque.sinLeer) break;
   }
   if(!(await avisarSiDobleReserva(choque, nineraNombre, 'Crear igual'))) return;
   const { error } = await escribirAsignacion(p=>sb.from('asignaciones').insert(p), filas);

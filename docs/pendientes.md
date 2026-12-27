@@ -93,8 +93,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   familia tal cual y `sugeridas_datos` lo normaliza: en historia vieja pueden dar números distintos.
 - Etapa 6 (01/11/2026): quedan líneas viejas con "·" (la cabecera del modal de la solicitud, entre otras); un PR de limpieza de textos.
   El botón del modal de la Agenda sigue diciendo "Cancelar solicitud" (la tarjeta de Hoy dice "Cancelar el pedido").
-- Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) ignora el error de sus lecturas (si fallan, no avisa) y lee toda `asignaciones`
-  en cada asignación. `actualizarAgendaBadge` no se refresca al asignar desde fuera de la Agenda.
+- Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) lee toda `asignaciones` en cada asignación. `actualizarAgendaBadge` no se refresca al asignar desde fuera de la Agenda.
 - Etapa 6 (01/11/2026): tildar "Revisé su perfil" en "Perfiles para la madre" rearma el mensaje y pisa lo tipeado a mano. Guardar la
   dirección pisa sin condición la que otra admin acaba de cargar; la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
   en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo. "Cómo llegar" no cambia `aria-expanded`.
@@ -228,9 +227,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
 ## Encontrado en la revisión del 26/12/2026
 - Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
   Son lecturas rechazadas, pero hay que simular con `context.route`.
-- Avisos de doble reserva de más (solo avisan): `chequearDobleReservaDB` (core.js) cuenta los registros cancelados, los días pausados y el
-  día de un fijo que hizo una reemplazante; y un sitting nuevo con "es fijo" (sittings.js) choca con el registro recién guardado.
-- `chequearFamiliaYaCubierta` (core.js) mira solo el mismo día: no ve a otra niñera en la madrugada siguiente.
 
 ## WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de
