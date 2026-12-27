@@ -52,7 +52,7 @@ test.describe('app de madres: el link', () => {
     const e = await abrirAppFamilia(page, { sesion: false, ...LINK, funciones: cuentaDe(creada) });
     await page.getByRole('button', { name: 'Ver la contraseña' }).click();
     await expect(page.locator('#link-pass')).toHaveAttribute('type', 'text');
-    await page.getByRole('button', { name: 'Ver la contraseña' }).click();
+    await page.getByRole('button', { name: 'Ocultar la contraseña' }).click();
     await expect(page.locator('#link-pass')).toHaveAttribute('type', 'password');
     verificarLimpio(e);
   });
@@ -151,6 +151,7 @@ test.describe('app de madres: entrar', () => {
     const e = await abrirAppFamilia(page, { sesion: false, fallar: p => p.tabla === LOGIN ? falla : undefined });
     await completar(page, '123');
     await expect(error(page)).toHaveText('Revisá el número de celular.');
+    await expect(page.getByLabel('Tu celular')).toBeFocused();
     await completar(page, '099100011', '');
     await expect(error(page)).toHaveText('Escribí tu contraseña.');
     for (const [f, texto] of [[{ status: 400, message: 'Invalid login credentials' }, 'no coinciden'], [{ status: 429 }, 'Esperá un minuto'], ['red', 'Revisá tu conexión']]) {
@@ -158,6 +159,7 @@ test.describe('app de madres: entrar', () => {
       await completar(page);
       await expect(error(page)).toContainText(texto);
       await expect(page.locator('#entrar-btn')).toBeEnabled();
+      await expect(page.locator('#entrar-pass')).toBeFocused();
     }
     verificarLimpio(e, { ignorar: [/Failed to load resource/, /Failed to fetch/] });
   });
@@ -188,6 +190,32 @@ test.describe('app de madres: entrar', () => {
     verificarLimpio(e, { ignorar: [/Failed to load resource/, /Failed to fetch/] });
   });
 
+  test('si la sesión quedó guardada, avisa y sigue adentro', async ({ page }) => {
+    // Vencida y sin conexión: supabase-js reintenta 30 segundos y devuelve el error sin sacarla. Acá, solo ese resultado.
+    const e = await abrirAppFamilia(page);
+    await page.evaluate(() => { sbf.auth.signOut = async () => ({ error: new Error('sin conexión') }); });
+    await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+    await expect(page.locator('.toast.bad')).toContainText('No pudimos cerrar la sesión');
+    await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible();
+    verificarLimpio(e);
+  });
+
+  test('si la sesión se cierra en otra pestaña, vuelve al ingreso', async ({ page }) => {
+    const e = await abrirAppFamilia(page);
+    await page.evaluate(() => { sbf.auth.signOut({ scope: 'local' }); });
+    await expect(page.getByLabel('Tu celular')).toBeVisible();
+    verificarLimpio(e);
+  });
+
+  test('una sesión metida en la dirección no entra', async ({ page }) => {
+    const e = await abrirAppFamilia(page, { sesion: false });
+    await page.goto('/familia/#access_token=a.b.c&refresh_token=x&expires_in=3600&token_type=bearer');
+    await page.reload();
+    await expect(page.getByLabel('Tu celular')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('sb-familia-auth'))).toBeNull();
+    verificarLimpio(e);
+  });
+
   test('una cuenta dada de baja no entra', async ({ page }) => {
     const e = await abrirAppFamilia(page, { activa: false });
     await expect(page.getByRole('heading', { name: 'Tu cuenta no está activa' })).toBeVisible();
@@ -205,16 +233,20 @@ test.describe('app de madres: entrar', () => {
   });
 });
 
-test('app de madres: en cada medida nada se sale de costado y todo se toca con el dedo', async ({ page }) => {
-  const pantallas = [{ sesion: false }, { sesion: false, ...LINK, funciones: cuentaDe(creada) }, { sesion: true }, { activa: false }];
-  for (const [ancho, alto] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]) {
-    await page.setViewportSize({ width: ancho, height: alto });
-    for (const p of pantallas) {
-      await page.unrouteAll({ behavior: 'ignoreErrors' });
-      await abrirAppFamilia(page, p);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${ancho}px`).toBeLessThanOrEqual(0);
+test('app de madres: en cada medida nada se sale de costado y todo se toca con el dedo', async ({ browser }) => {
+  const pantallas = [['Entrá a tu cuenta', { sesion: false }], ['Hola, Lucía', { sesion: false, ...LINK, funciones: cuentaDe(creada) }],
+    ['Hola, Lucía', {}], ['Tu cuenta no está activa', { activa: false }]];
+  for (const [titulo, opciones] of pantallas) {
+    // Una página nueva por pantalla: si no, la sesión de la anterior quedaba guardada y se medía otra.
+    const page = await browser.newPage();
+    await abrirAppFamilia(page, opciones);
+    await expect(page.locator('h1')).toHaveText(titulo);
+    for (const [ancho, alto] of [[320, 568], [390, 844], [768, 1024], [1280, 800]]) {
+      await page.setViewportSize({ width: ancho, height: alto });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${titulo}, ${ancho}px`).toBeLessThanOrEqual(0);
       const chicos = await page.locator('button:visible, input:visible').evaluateAll(els => els.filter(b => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map(b => b.textContent || b.id));
-      expect(chicos, `${ancho}px`).toEqual([]);
+      expect(chicos, `${titulo}, ${ancho}px`).toEqual([]);
     }
+    await page.close();
   }
 });

@@ -9,12 +9,12 @@ const TEXTO_PASSWORD_CORTA_FAMILIA = 'Es muy corta. Tiene que tener 8 o más.';
 const TEXTO_PASSWORD_LARGA_FAMILIA = 'Es demasiado larga. Probá con una más corta.';
 const TEXTO_SIN_CONEXION_FAMILIA = 'Revisá tu conexión a internet y volvé a intentar.';
 
-// Un solo campo con "Ver" en vez de escribirla dos veces.
-function htmlPasswordFamilia(id, etiqueta, autocompletar){
+// Un solo campo con "Ver" en vez de escribirla dos veces. ayuda: el id del texto que la explica.
+function htmlPasswordFamilia(id, etiqueta, autocompletar, ayuda = ''){
   return `<label for="${id}">${etiqueta}</label>
     <div class="clave">
-      <input type="password" id="${id}" class="campo" autocomplete="${autocompletar}" autocapitalize="none" spellcheck="false" aria-describedby="cuenta-error">
-      <button type="button" aria-label="Ver la contraseña" aria-pressed="false" onclick="verPasswordFamilia(this)">Ver</button>
+      <input type="password" id="${id}" class="campo" autocomplete="${autocompletar}" autocapitalize="none" spellcheck="false" aria-describedby="${ayuda} cuenta-error">
+      <button type="button" aria-label="Ver la contraseña" onclick="verPasswordFamilia(this)">Ver</button>
     </div>`;
 }
 function verPasswordFamilia(boton){
@@ -22,11 +22,15 @@ function verPasswordFamilia(boton){
   const ver = campo.type === 'password';
   campo.type = ver ? 'text' : 'password';
   boton.textContent = ver ? 'Ocultar' : 'Ver';
-  boton.setAttribute('aria-pressed', ver);
+  boton.setAttribute('aria-label', `${boton.textContent} la contraseña`);
 }
-function avisarCuentaFamilia(texto){
-  const el = document.getElementById('cuenta-error');
-  if(el) el.textContent = texto;
+// El foco vuelve al campo (por defecto, la contraseña): mientras guarda, el botón queda deshabilitado y lo pierde.
+function avisarCuentaFamilia(texto, campo = document.querySelector('.clave .campo')){
+  document.getElementById('cuenta-error').textContent = texto;
+  document.querySelectorAll('.campo').forEach(c => c.removeAttribute('aria-invalid'));
+  if(!texto) return;
+  campo.setAttribute('aria-invalid', 'true');
+  campo.focus();
 }
 
 /* ---- El link: familia/?i=<token> ---- */
@@ -67,8 +71,8 @@ async function pantallaLinkFamilia(token){
     <h1>${r.json.es_reset ? `Hola de nuevo, ${nombre}` : `Hola, ${nombre}`}</h1>
     <p>${r.json.es_reset ? 'Elegí una contraseña nueva.' : 'Elegí una contraseña y ya tenés tu cuenta.'} Vas a entrar con tu celular terminado en ${escaparHtml(String(r.json.celular_mascarado || '').slice(-3))}.</p>
     <form id="form-link" novalidate>
-      ${htmlPasswordFamilia('link-pass', 'Tu contraseña', 'new-password')}
-      <p class="sub">8 letras o números, o más.</p>
+      ${htmlPasswordFamilia('link-pass', 'Tu contraseña', 'new-password', 'link-ayuda')}
+      <p class="sub" id="link-ayuda">8 letras o números, o más.</p>
       <p id="cuenta-error" class="error" role="alert"></p>
       <button type="submit" class="b primary" id="link-btn">${r.json.es_reset ? 'Guardar y entrar' : 'Crear mi cuenta'}</button>
     </form>
@@ -157,7 +161,7 @@ async function entrarFamilia(){
   const celular = normalizarCelular(document.getElementById('entrar-celular').value);
   const password = document.getElementById('entrar-pass').value;
   avisarCuentaFamilia('');
-  if(!celular){ avisarCuentaFamilia('Revisá el número de celular.'); return; }
+  if(!celular){ avisarCuentaFamilia('Revisá el número de celular.', document.getElementById('entrar-celular')); return; }
   if(!password){ avisarCuentaFamilia('Escribí tu contraseña.'); return; }
   const error = await abrirSesionFamilia(celular, password);
   if(error){ avisarCuentaFamilia(textoErrorEntrarFamilia(error)); return; }

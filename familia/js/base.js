@@ -5,7 +5,8 @@
 // queda en null y bootFamilia lo avisa.
 const CLAVE_SESION_FAMILIA = 'sb-familia-auth';
 const sbf = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: CLAVE_SESION_FAMILIA },
+  auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: CLAVE_SESION_FAMILIA,
+    detectSessionInUrl: false }, // un link armado con la sesión de otra cuenta en la dirección no entra acá
 }) : null;
 // Sin iniciarRegistroErrores todavía: la base rechaza la puerta 'familia' (docs/pendientes.md).
 let sesionFamilia = null;
