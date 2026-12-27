@@ -337,6 +337,8 @@ test.describe('Agenda: + Nueva solicitud con niñera', () => {
     await nuevaSolicitud(page);
     await page.fill('#agenda-pago-hora', '310');
     await elegirNineraAgenda(page, 'carla', 'Carla Ejemplo');
+    // Con la lectura de los precios en camino, Guardar espera y pide revisar la casilla: acá se prueba lo que sigue (27/12/2026).
+    await expect(page.locator('#agenda-guardar-precio')).toBeVisible();
     e.fallar = ({ tabla }) => tabla === 'precios_ninera_familia' ? { status: 500, message: 'falla simulada' } : undefined;
     await guardarSolicitud(page);
     await cerrarConfirmacionMadre(page);
