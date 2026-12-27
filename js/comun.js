@@ -304,8 +304,9 @@ function motivoError(e, general = MOTIVO_GENERAL){
   if(conocido) return conocido;
   if(/maximum allowed size|payload too large/i.test(msg) || estado === 413) return 'el archivo es demasiado grande';
   if(/mime type/i.test(msg)) return 'ese tipo de archivo no se puede subir';
-  if(/row-level security/i.test(msg) || estado === 403) return MOTIVO_SIN_PERMISO;
-  if(/\bjwt\b/i.test(msg) || estado === 401) return MOTIVO_SESION;
+  if(/row-level security/i.test(msg)) return MOTIVO_SIN_PERMISO;
+  if(/\bjwt\b|session missing/i.test(msg) || estado === 401) return MOTIVO_SESION; // Auth contesta 403 con un JWT inválido
+  if(estado === 403) return MOTIVO_SIN_PERMISO;
   if(estado === 429) return MOTIVOS_ERROR.over_request_rate_limit;
   if(e && e.name === 'NotAllowedError') return 'se canceló o faltó dar permiso, probá de nuevo';
   if(esErrorDeConexion(msg)) return MOTIVO_SIN_CONEXION;

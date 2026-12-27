@@ -17,6 +17,8 @@ const CASOS = [
   ['base sin migrar', { code: 'PGRST204', message: "Could not find the 'x' column in the schema cache" }, /falta actualizar la base/],
   ['no está más', { code: 'PGRST116', message: 'JSON object requested, multiple (or no) rows returned' }, /no se encontró/],
   ['sesión vencida', { code: 'PGRST303', message: 'JWT expired' }, /se venció tu sesión/],
+  ['sesión inválida', { status: 403, code: 'bad_jwt', message: 'invalid JWT: unable to parse or verify signature' }, /se venció tu sesión/],
+  ['sesión ya cerrada', { name: 'AuthSessionMissingError', status: 400, message: 'Auth session missing!' }, /se venció tu sesión/],
   ['contraseña igual', { status: 422, code: 'same_password', message: 'New password should be different from the old password.' }, /distinta de la anterior/],
   ['muchos intentos', { status: 429, message: 'Request rate limit reached' }, /muchos intentos/],
   ['archivo grande', { statusCode: '413', message: 'The object exceeded the maximum allowed size' }, /demasiado grande/],
@@ -68,5 +70,12 @@ test('una falla del código atajada no se muestra, pero queda anotada para Diego
   expect(r.texto).toBe('probá de nuevo y avisale a Diego si sigue pasando');
   expect(r.anotados).toHaveLength(1);
   expect(r.anotados[0].slice(0, 3)).toEqual(['pantalla', 'atajado', 'TypeError']);
+  verificarLimpio(e);
+});
+
+test('un motivo nuestro no se vuelve genérico: el saldo a favor que borró otra admin', async ({ page }) => {
+  const e = await abrirApp(page);
+  await page.evaluate(() => registrarAplicacionAjustes([{ id: '00000000-0000-4000-8000-000000000abc', monto: -100 }], [], 'cobrado'));
+  await expect(page.locator('.toaststack .toast.bad')).toContainText('no se pudo descontar el saldo a favor (no se encontró el ajuste)');
   verificarLimpio(e);
 });

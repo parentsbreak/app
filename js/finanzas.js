@@ -866,7 +866,7 @@ async function registrarAplicacionAjustes(aplicados, ids, campo){
   if(!fallo){
     for(const ap of aplicados){
       const a = (actuales||[]).find(x=>x.id===ap.id);
-      if(!a){ fallo = {message:'no se encontró el ajuste'}; break; }
+      if(!a){ fallo = errorClaro('no se encontró el ajuste'); break; }
       const nuevoAplicado = Math.min(Math.abs(Number(a.monto)), Math.round(((Number(a.aplicado)||0) + Math.abs(ap.monto))*100)/100);
       const aplicaciones = [...(a.aplicaciones||[]), {fecha: todayISO(), monto: ap.monto, en: campo, sittings: ids}];
       const { error: e2 } = await sb.from('ajustes_saldo').update({ aplicado: nuevoAplicado, aplicaciones }).eq('id', a.id);
@@ -1628,7 +1628,7 @@ async function devolverAplicacionAjustes(aplicados, ids, campo){
   const mismaAnotacion = (x, ap) => x.en===campo && Number(x.monto)===Number(ap.monto) && JSON.stringify(x.sittings||[])===JSON.stringify(ids);
   for(const ap of aplicados){
     const a = (actuales||[]).find(x=>x.id===ap.id);
-    if(!a) return { message: 'no se encontró el saldo a favor' };
+    if(!a) return errorClaro('no se encontró el saldo a favor');
     const aplicaciones = [...(a.aplicaciones||[])];
     const i = aplicaciones.map(x=>mismaAnotacion(x, ap)).lastIndexOf(true);
     if(i >= 0) aplicaciones.splice(i, 1);
