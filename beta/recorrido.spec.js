@@ -1,0 +1,79 @@
+// El recorrido de un pedido con la base de verdad: la admin lo manda, la niñera lo recibe en su app y contesta, la admin
+// la asigna y ella ve los datos. El simulador de tests/ copia las reglas de la base a mano; acá corren las reales.
+const { test, expect } = require('@playwright/test');
+const { exigir, entrar, dia, CUENTAS, CLAVE_CUENTAS } = require('./datos');
+const { ID } = require('../tests/support/datos');
+const beta = require('../.beta/beta.json');
+
+const leer = ruta => exigir(beta, `/rest/v1/${ruta}`);
+
+async function abrirPanel(navegador) {
+  const sesion = await entrar(beta, CUENTAS.admin);
+  const contexto = await navegador.newContext();
+  // supabase-js guarda la sesión con el principio de la dirección: 127.0.0.1 es "127".
+  await contexto.addInitScript(s => localStorage.setItem('sb-127-auth-token', s), JSON.stringify(sesion));
+  const page = await contexto.newPage();
+  await page.goto('/');
+  await expect(page.locator('#app .spinner')).toHaveCount(0);
+  return page;
+}
+async function abrirNinera(navegador, cuenta) {
+  const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 } });
+  await contexto.addInitScript(() => {
+    delete window.PushManager;
+    Object.defineProperty(navigator, 'standalone', { value: true });
+  });
+  const page = await contexto.newPage();
+  await page.goto('/ninera/');
+  await page.locator('#login-celular').fill(cuenta.celular);
+  await page.locator('#login-pass').fill(CLAVE_CUENTAS);
+  await page.locator('#login-btn').click();
+  await expect(page.locator('#login-btn')).toHaveCount(0);
+  return page;
+}
+
+test('un pedido de punta a punta: mandar, "Puedo", asignar y ver los datos', async ({ browser }) => {
+  const panel = await abrirPanel(browser);
+  await panel.evaluate(() => setModulo('agenda'));
+  await panel.evaluate(id => abrirModalAsignar(id), ID.sPractica);
+  await panel.locator(`#editmodal .pedido-tilde[data-id="${ID.nPractica}"]`).check();
+  await panel.locator(`#pedido-precio-${ID.nPractica}`).fill('260');
+  await panel.locator('#pedido-enviar').click();
+  await expect(panel.locator('.toaststack .toast', { hasText: 'Enviado a 1' })).toBeVisible();
+
+  // El modal del pedido queda abierto: la respuesta tiene que aparecer sola (Realtime).
+  await panel.evaluate(id => abrirSolicitudDeLink(id), ID.sPractica);
+  await expect(panel.locator('#editmodal')).toContainText('Sin responder');
+
+  const ninera = await abrirNinera(browser, CUENTAS.practica);
+  await expect(ninera.locator('#pedidos-por-responder')).toContainText('Precio por hora: $260');
+  await expect(ninera.locator('#app')).not.toContainText('Calle Inventada');
+  await ninera.getByRole('button', { name: 'Puedo', exact: true }).click();
+  await expect(ninera.locator('#pedidos-esperando')).toBeVisible();
+  await expect(panel.locator('#editmodal')).not.toContainText('Sin responder');
+
+  const hoy = await abrirPanel(browser);
+  await hoy.locator(`#dash-pedidos .pedido-curso[data-solicitud="${ID.sPractica}"]`).getByRole('button', { name: /^Asignar/ }).click();
+  await hoy.locator('#editmodal').getByRole('button', { name: /^Asignar/ }).click();
+  await expect.poll(async () => (await leer(`solicitudes?id=eq.${ID.sPractica}&select=estado`))[0].estado).toBe('confirmada');
+  // Tres horas: la familia paga su tarifa y la niñera, lo que se le ofreció.
+  await expect.poll(() => leer(`sittings_traslados?solicitud_id=eq.${ID.sPractica}&select=fecha,ninera_id,cobro_familia,pago_ninera`))
+    .toEqual([{ fecha: dia(5), ninera_id: ID.nPractica, cobro_familia: 1140, pago_ninera: 780 }]);
+
+  await ninera.reload();
+  await ninera.getByRole('button', { name: 'Ver los datos' }).click();
+  await expect(ninera.locator('#modal-ninera')).toContainText('Calle Inventada 1');
+  await expect(ninera.locator('#modal-ninera')).not.toContainText('1.140');
+  await expect.poll(async () => (await leer(`solicitud_ninieras?solicitud_id=eq.${ID.sPractica}&select=visto_en`))[0].visto_en).not.toBeNull();
+});
+
+test('un error de la app queda anotado sin datos personales y avisa solo a desarrollo', async ({ browser }) => {
+  const panel = await abrirPanel(browser);
+  await panel.evaluate(() => sb.from('familias').insert({ nombre: 'Familia Rota', telefono: '099123456', zona_que_no_existe: 1 }));
+  await expect.poll(async () => (await leer('errores_app?select=puerta,tipo,veces')).length).toBeGreaterThan(0);
+  const errores = JSON.stringify(await leer('errores_app?select=*'));
+  expect(errores).not.toContain('099123456');
+  const avisos = await leer('avisos?tipo=eq.errores&select=para_admin,para_ninera_id');
+  expect(avisos.length).toBeGreaterThan(0);
+  expect([...new Set(avisos.map(a => a.para_admin))]).toEqual([CUENTAS.desarrollo.email]);
+});
