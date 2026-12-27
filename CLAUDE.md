@@ -712,7 +712,8 @@ reporte.
   clave, `programarBorradorEnBase`): es una red de seguridad, sin avisos si falla o no está.
 - Borrador de la entrevista (26/12/2026): solo se arma si el formulario en pantalla es del estado actual (`formularioEsDelEstado`); antes de
   cambiar `entrevistaState` por el de otra candidata va `dejarEntrevistaEnPantalla()`. Sin eso, lo de una quedaba con la clave de la otra. Guardar toma todo
-  lo de la pantalla al empezar (`leerEntrevistaEnPantalla`) y después de cada espera usa ese estado, nunca `entrevistaState`.
+  lo de la pantalla al empezar (`leerEntrevistaEnPantalla`) y
+  va de a uno: abrir, seguir o vaciar una entrevista espera a que termine (`guardarDeAUna`, `esperarGuardadoEntrevista`).
 - Realtime tampoco repinta lo que se está escribiendo: RR.HH. en Entrevista y Finanzas usan
   recarga liviana (`RT_RECARGA_LIVIANA`, agenda.js); con un modal abierto el cambio se aplica al
   cerrarlo.

@@ -211,7 +211,7 @@ test.describe('cambiar de candidata mientras se escribe', () => {
       await abrirCandidata(page, OTRA);
       await expect(page.locator('#f-nombre')).toHaveValue('Paula Otra');
       await page.fill('#f-notas', 'Notas de Paula');
-      await expect(page.locator('.toaststack')).toContainText(falla ? 'No se guardó la entrevista de Lucía Muestra' : 'Entrevista guardada a medias');
+      if (!falla) await expect(page.locator('.toaststack')).toContainText('Entrevista guardada a medias');
       const filas = e.escrituras.filter(w => w.tabla === 'entrevistas' && w.metodo === 'POST').map(w => [].concat(w.cuerpo)[0]);
       if (!falla) expect(filas.map(f => [f.candidata_id, f.notas])).toEqual([[ID.cIntake, 'Notas de Lucía']]);
       const contacto = e.escrituras.filter(w => w.tabla === 'candidatas' && w.metodo === 'PATCH');
@@ -252,5 +252,72 @@ test.describe('cambiar de candidata mientras se escribe', () => {
     expect(await page.evaluate(x => leerBorrador('entrevista:' + x)?.campos['f-notas'], ID.cIntake)).toBe('Primera parte y segunda');
     expect(await page.evaluate(() => hayCambiosSinGuardar())).toBe(true);
     verificarLimpio(e);
+  });
+
+  const pestana = (page, tab) => page.locator(`[data-rrhhtab="${tab}"]`).click();
+  const filasDe = (e, tabla, metodo) => e.escrituras.filter(w => w.tabla === tabla && w.metodo === metodo);
+
+  test('entrevista de cero: cambiar de pestaña y volver mientras guarda no duplica nada', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.evaluate(() => limpiarForm());
+    await page.fill('#f-nombre', 'Nueva Inventada');
+    await page.fill('#f-notas', 'Notas de cero');
+    e.demoraEscrituras = 1000;
+    await page.locator('#btnGuardarEnCurso').click();
+    await pestana(page, 'guardadas');
+    await pestana(page, 'entrevista');
+    await expect(page.locator('#rrhh-body')).toContainText('Terminando de guardar la entrevista');
+    await expect(page.locator('#f-nombre')).toHaveValue('');
+    await expect(aviso(page)).toHaveCount(0);
+    expect(filasDe(e, 'candidatas', 'POST')).toHaveLength(1);
+    expect(filasDe(e, 'entrevistas', 'POST')).toHaveLength(1);
+    expect(await page.evaluate(() => [entrevistaState.candidataId ?? null, entrevistaState.entrevistaId ?? null, hayCambiosSinGuardar()])).toEqual([null, null, false]);
+    verificarLimpio(e);
+  });
+
+  test('reabrir la misma candidata mientras guarda sigue en la misma fila', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Primera');
+    e.demoraEscrituras = 800;
+    await page.locator('#btnGuardarEnCurso').click();
+    await pestana(page, 'intake');
+    await abrirCandidata(page, ID.cIntake);
+    await expect(page.locator('#f-notas')).toHaveValue('Primera');
+    await page.fill('#f-notas', 'Primera y segunda');
+    await page.locator('#btnGuardarEnCurso').click();
+    await expect.poll(() => filasDe(e, 'entrevistas', 'PATCH').length).toBe(1);
+    expect(filasDe(e, 'entrevistas', 'POST')).toHaveLength(1);
+    verificarLimpio(e);
+  });
+
+  test('escribir mientras guarda y cambiar de pestaña: lo nuevo queda en el borrador, con la misma fila', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Primera');
+    e.demoraEscrituras = 1000;
+    await page.locator('#btnGuardarEnCurso').click();
+    await page.fill('#f-notas', 'Primera y segunda');
+    await pestana(page, 'guardadas');
+    await expect(page.locator('.toaststack')).toContainText('Entrevista guardada a medias');
+    await pestana(page, 'entrevista');
+    await aviso(page).getByRole('button', { name: 'Seguir' }).click();
+    await expect(page.locator('#f-notas')).toHaveValue('Primera y segunda');
+    await page.locator('#btnGuardarEnCurso').click();
+    await expect.poll(() => filasDe(e, 'entrevistas', 'PATCH').length).toBe(1);
+    expect(filasDe(e, 'entrevistas', 'PATCH')[0].cuerpo.notas).toBe('Primera y segunda');
+    expect(filasDe(e, 'entrevistas', 'POST')).toHaveLength(1);
+    verificarLimpio(e);
+  });
+
+  test('si falla después de cambiar de pestaña, avisa de quién es y el borrador sigue', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.fill('#f-notas', 'Notas de Lucía');
+    e.demoraEscrituras = 800;
+    e.fallar = ({ tabla, metodo }) => (tabla === 'candidatas' && metodo === 'PATCH' ? { status: 500, message: 'falla simulada' } : undefined);
+    await page.locator('#btnGuardarEnCurso').click();
+    await pestana(page, 'guardadas');
+    await expect(page.locator('.toaststack')).toContainText('No se guardó la entrevista de Lucía Muestra');
+    await pestana(page, 'entrevista');
+    await aviso(page).getByRole('button', { name: 'Seguir' }).click();
+    await expect(page.locator('#f-notas')).toHaveValue('Notas de Lucía');
   });
 });

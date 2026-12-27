@@ -12,14 +12,21 @@ function refrescarRrhhSinPisarEntrevista(){
   if(rrhhTab==='entrevista') return;
   return renderModulo();
 }
-function afterRrhhRender(){
+async function afterRrhhRender(){
   document.querySelectorAll('[data-rrhhtab]').forEach(b=>b.addEventListener('click', ()=>{ rrhhTab=b.dataset.rrhhtab; renderModulo(); }));
   const body = document.getElementById('rrhh-body');
   // Devuelve la promesa del tab que quede activo, para que renderModulo() la propague y
   // agendarDesdeIntake pueda esperar a que el form de entrevista ya esté armado en el DOM
   // (con datos reales) antes de llenarlo, en vez de un setTimeout adivinado.
   if(rrhhTab==='intake') return renderIntake(body);
-  if(rrhhTab==='entrevista') return renderEntrevista(body);
+  if(rrhhTab==='entrevista'){
+    if(guardadoEntrevista){ // se volvió a la pestaña con el guardado sin terminar
+      body.innerHTML = '<div class="empty">Terminando de guardar la entrevista…</div>';
+      await esperarGuardadoEntrevista();
+      if(!body.isConnected || rrhhTab!=='entrevista') return;
+    }
+    return renderEntrevista(body);
+  }
   if(rrhhTab==='guardadas') return renderGuardadas(body);
 }
 function errBox(e){ return `<div class="warnbox">Error de conexión con la base: ${escaparHtml(e?.message||e)}</div>`; }
@@ -140,6 +147,8 @@ async function descartarIntake(id){
 }
 async function agendarDesdeIntake(i){
   const c = intakeItems[i];
+  const recien = await esperarGuardadoEntrevista();
+  if(recien?.candidataId===c.id) return recien.entrevistaId ? seguirEntrevista(recien.entrevistaId) : undefined; // era esta misma: sigue la fila guardada
   // Lo que se estaba escribiendo de otra entrevista queda en su borrador; esta arranca limpia
   // (antes quedaban los puntajes de la anterior, escondidos, y se guardaban con esta).
   dejarEntrevistaEnPantalla();
@@ -436,6 +445,7 @@ function mostrarAvisoBorradorEntrevista(elegido){
   body.prepend(aviso);
 }
 async function seguirBorradorEntrevista(clave){
+  await esperarGuardadoEntrevista();
   const b = leerBorrador(clave);
   if(!b){ document.getElementById('entrevista-borrador-aviso')?.remove(); toast('Ese borrador ya no está.', 'bad'); return; }
   dejarEntrevistaEnPantalla(); // lo escrito antes de tocar Seguir queda con su clave
@@ -560,25 +570,31 @@ function leerEntrevistaEnPantalla(estado){
     }),
   };
 }
+// Un guardado por vez, y abrir, seguir o vaciar una entrevista espera a que termine: así nunca hay dos
+// candidatas en juego. Devuelve lo guardado ({candidataId, entrevistaId si quedó a medias}) o null.
+let guardadoEntrevista = null;
+function guardarDeAUna(guardar){
+  if(guardadoEntrevista){ toast('Esperá, todavía se está guardando la entrevista.'); return guardadoEntrevista; }
+  guardadoEntrevista = guardar().finally(()=>{ guardadoEntrevista = null; });
+  return guardadoEntrevista;
+}
+async function esperarGuardadoEntrevista(){
+  try{ return guardadoEntrevista ? await guardadoEntrevista : null; }catch(e){ return null; }
+}
+function guardarCandidata(){ return guardarDeAUna(guardarEntrevistaCompleta); }
+function guardarEntrevistaEnCurso(){ return guardarDeAUna(guardarEntrevistaAMedias); }
 // Un aviso de un guardado: en el formulario si sigue en pantalla, y si no como toast.
-function avisarGuardadoEntrevista(estado, nombre, html){
-  const warnArea = estado===entrevistaState ? document.getElementById('warnArea') : null;
+function avisarGuardadoEntrevista(nombre, html){
+  const warnArea = document.getElementById('warnArea');
   if(warnArea){ warnArea.innerHTML = html; return; }
   const texto = document.createElement('div');
   texto.innerHTML = html;
   toast(`No se guardó la entrevista de ${nombre}. ${texto.textContent.trim()}`, 'bad');
 }
-// Lo guardado ya está en la base: sus borradores no hacen falta. Nunca el de la entrevista que se abrió mientras tanto.
-function borrarBorradoresGuardados(estado, claveAlEmpezar, candidataId){
-  const claves = new Set([claveAlEmpezar, 'entrevista:'+candidataId]);
-  if(estado===entrevistaState) claves.add('entrevista:nueva');
-  else claves.delete(claveBorradorEntrevista());
-  claves.forEach(borrarBorrador);
-}
-async function guardarCandidata(){
-  const estado = entrevistaState, claveAlEmpezar = claveBorradorEntrevista();
+async function guardarEntrevistaCompleta(){
+  const estado = entrevistaState;
   const nombre = document.getElementById('f-nombre').value.trim();
-  const avisar = html => avisarGuardadoEntrevista(estado, nombre, html);
+  const avisar = html => avisarGuardadoEntrevista(nombre, html);
   document.getElementById('warnArea').innerHTML = '';
   if(!nombre){ avisar('<div class="warnbox">Falta el nombre.</div>'); return; }
   const {total, completo, recomendacion} = calcular();
@@ -611,11 +627,13 @@ async function guardarCandidata(){
     : await sb.from('entrevistas').insert(filaEntrevista);
   if(e2){ avisar(e2.code==='PGRST116' ? AVISO_ENTREVISTA_YA_COMPLETA : errBox(e2)); return; }
   toast('Candidata guardada — está en "Candidatas guardadas".');
-  borrarBorradoresGuardados(estado, claveAlEmpezar, candidataId);
-  if(estado!==entrevistaState) return; // ya se abrió otra: esa queda como está
+  borrarBorrador(claveBorradorEntrevista());
+  borrarBorrador('entrevista:nueva');
   if(document.getElementById('f-nombre')) limpiarForm();
-  else { entrevistaState = estadoEntrevistaVacio(); marcarSinCambios('entrevista'); } // se cambió de pestaña
+  else dejarEntrevistaVacia(); // se cambió de pestaña mientras guardaba
+  return { candidataId };
 }
+function dejarEntrevistaVacia(){ entrevistaState = estadoEntrevistaVacio(); marcarSinCambios('entrevista'); }
 /* ---- Entrevista a medias (09/10/2026) ----
    "Guardar y seguir después" guarda lo que haya (sin pedir todos los puntajes) con estado
    'en_curso'. La candidata sigue "a entrevistar" hasta completarla. Se retoma desde
@@ -640,10 +658,10 @@ async function entrevistaSePuedeGuardar(estado, avisar){
   }
   return true;
 }
-async function guardarEntrevistaEnCurso(){
+async function guardarEntrevistaAMedias(){
   const estado = entrevistaState, claveAlEmpezar = claveBorradorEntrevista(), cambiosAlEmpezar = cambiosEntrevista;
   const nombre = document.getElementById('f-nombre').value.trim();
-  const avisar = html => avisarGuardadoEntrevista(estado, nombre, html);
+  const avisar = html => avisarGuardadoEntrevista(nombre, html);
   document.getElementById('warnArea').innerHTML = '';
   if(!nombre){ avisar('<div class="warnbox">Falta el nombre.</div>'); return; }
   const datos = leerEntrevistaEnPantalla(estado);
@@ -681,13 +699,25 @@ async function guardarEntrevistaEnCurso(){
   estado.actualizadoAt = res.data.actualizado_at || fila.actualizado_at;
   toast('Entrevista guardada a medias. La seguís desde "Candidatas guardadas".');
   // Ya está en la base: el borrador del dispositivo no hace falta (si era una entrevista de
-  // cero, ahora tiene candidata y su borrador pasa a ser el de esa candidata).
-  borrarBorradoresGuardados(estado, claveAlEmpezar, candidataId);
-  if(estado!==entrevistaState) return;
-  if(cambiosEntrevista===cambiosAlEmpezar) marcarSinCambios('entrevista');
-  else if(formularioEsDelEstado()) programarBorrador(claveBorradorEntrevista(), armarSiSigueAbierta(claveBorradorEntrevista())); // lo que se escribió mientras guardaba
+  // cero, ahora tiene candidata y su borrador pasa a ser el de esa candidata). Lo que se escribió
+  // mientras guardaba sí: queda en el borrador, con la fila donde seguir.
+  const enPantalla = !!document.getElementById('f-nombre');
+  if(cambiosEntrevista!==cambiosAlEmpezar) guardarBorradoresPendientes();
+  const sinGuardar = cambiosEntrevista===cambiosAlEmpezar ? null : enPantalla ? armarBorradorEntrevista() : leerBorrador(claveAlEmpezar);
+  const clave = 'entrevista:'+candidataId;
+  if(!sinGuardar || clave!==claveAlEmpezar) borrarBorrador(claveAlEmpezar);
+  borrarBorrador('entrevista:nueva');
+  if(sinGuardar){
+    const datos = { ...sinGuardar, estado: { ...sinGuardar.estado, candidataId, fichaOrigen: estado.fichaOrigen, entrevistaId: estado.entrevistaId, actualizadoAt: estado.actualizadoAt } };
+    escribirBorrador(clave, datos);
+    programarBorradorEnBase(clave, ()=>datos, true);
+  }
+  if(!enPantalla) dejarEntrevistaVacia(); // se cambió de pestaña mientras guardaba
+  else if(!sinGuardar) marcarSinCambios('entrevista');
+  return { candidataId, entrevistaId: estado.entrevistaId };
 }
 async function seguirEntrevista(entrevistaId){
+  await esperarGuardadoEntrevista();
   const { data: e, error } = await sb.from('entrevistas').select('*, candidatas(*)').eq('id', entrevistaId).single();
   if(error || !e){ toast('No se pudo abrir la entrevista: '+(error?.message||'no existe'), 'bad'); return; }
   if(document.getElementById('editmodal')) cerrarModal();
@@ -723,6 +753,7 @@ function limpiarForm(){
 // lado de "Guardar candidata" y borraba todo sin confirmar.
 async function vaciarFormularioEntrevista(){
   if(!(await confirmarAccion('¿Vaciar la entrevista? Se borra todo lo que escribiste y no guardaste.', 'Vaciar'))) return;
+  await esperarGuardadoEntrevista();
   borrarBorrador(claveBorradorEntrevista());
   await limpiarForm();
 }
