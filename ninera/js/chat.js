@@ -32,20 +32,13 @@ function momentoCortoNinera(ts, hoyISO = todayISO()){
   return `${p('year')}-${p('month')}-${p('day')}` === hoyISO ? hora : `${p('day')}/${p('month')} ${hora}`;
 }
 
-/* ---- Inicio: "Mensajes" y "Avisos" ----
-   Debajo de los próximos sittings, con lo que falta leer. La primera vez se pintan escondidos hasta
-   saber si la base tiene la migración (así no aparecen y desaparecen); después ya se sabe. */
-function htmlAccesosInicio(){
-  if(chatNineraSinMigrar) return '';
-  return `<nav id="inicio-accesos" class="accesos" aria-label="Mensajes y avisos"${chatNineraSinMigrar === false ? '' : ' hidden'}>
-    <button type="button" class="acceso" id="acceso-mensajes" onclick="irA('#chat')">Mensajes</button>
-    <button type="button" class="acceso" id="acceso-avisos" onclick="irA('#mis-avisos')">Avisos</button>
-  </nav>`;
-}
+/* ---- Lo que falta leer: el número de Mensajes (barra de abajo) y el puntito de la campanita ----
+   Rediseño (23/11/2026): antes eran los botones "Mensajes" y "Avisos" del final del inicio. Mientras no se sabe si la
+   base tiene la migración (chatNineraSinMigrar === null) la pestaña y la campanita se muestran; si no la tiene, se van. */
 
 // Cuántos sin leer: solo los ids de lo que falta leer (son pocos; más de 99 se muestra "99+"). Sin
-// reintentos: es solo el número, y sin conexión los botones tienen que salir igual, enseguida.
-// Devuelve el número, 'sin_migrar' o null si no se pudo (ahí los botones salen sin número).
+// reintentos: es solo el número, y sin conexión la barra tiene que salir igual, enseguida.
+// Devuelve el número, 'sin_migrar' o null si no se pudo (ahí no se muestra número ni puntito).
 async function contarSinLeerNinera(consulta){
   try{
     const { data, error } = await consulta.limit(100).retry(false);
@@ -54,33 +47,80 @@ async function contarSinLeerNinera(consulta){
   }catch(e){ return null; }
 }
 
-// Los avisos del chat no se cuentan en "Avisos": cada mensaje del equipo también deja un aviso, y ya
-// está en el número de "Mensajes" (se contaría dos veces).
-async function cargarContadoresInicio(){
-  if(chatNineraSinMigrar || !document.getElementById('inicio-accesos')) return;
+// Los avisos del chat no se cuentan en la campanita: cada mensaje del equipo también deja un aviso, y ya
+// está en el número de Mensajes (se contaría dos veces).
+async function cargarContadoresNinera(){
+  if(chatNineraSinMigrar === true) return;
   let chat = sbn.from('chat_mensajes').select('id').eq('de', 'admin').is('leido_ninera_en', null);
   let avisos = sbn.from('avisos').select('id').is('leido_en', null).neq('tipo', 'chat');
   if(nineraIdSesion){ chat = chat.eq('ninera_id', nineraIdSesion); avisos = avisos.eq('para_ninera_id', nineraIdSesion); }
   const [sinLeerChat, sinLeerAvisos] = await Promise.all([contarSinLeerNinera(chat), contarSinLeerNinera(avisos)]);
-  // Puede haber cambiado de pantalla mientras contaba: se busca de nuevo.
-  const nav = document.getElementById('inicio-accesos');
   if(sinLeerChat === 'sin_migrar' || sinLeerAvisos === 'sin_migrar'){
     chatNineraSinMigrar = true;
-    if(nav) nav.remove();
+    cerrarCanalContadoresNinera();
+    document.getElementById('inicio-campanita')?.remove();
+    actualizarBarraNinera();
     return;
   }
   if(sinLeerChat !== null || sinLeerAvisos !== null) chatNineraSinMigrar = false;
-  if(!nav) return;
-  nav.hidden = false;
-  pintarContadorNinera('acceso-mensajes', sinLeerChat);
-  pintarContadorNinera('acceso-avisos', sinLeerAvisos);
+  pintarNumeroMensajesNinera(sinLeerChat);
+  // Puede haber cambiado de pantalla mientras contaba: la campanita se busca recién ahora.
+  const punto = document.querySelector('#inicio-campanita .campanita-punto');
+  const campanita = document.getElementById('inicio-campanita');
+  if(punto && campanita){
+    punto.hidden = !(sinLeerAvisos > 0);
+    campanita.setAttribute('aria-label', sinLeerAvisos > 0 ? 'Avisos, tienes avisos sin leer' : 'Avisos');
+  }
 }
 
-function pintarContadorNinera(id, n){
-  const btn = document.getElementById(id);
-  if(!btn) return;
-  btn.querySelectorAll('.contador, .solo-lector').forEach(x => x.remove());
-  if(n > 0) btn.insertAdjacentHTML('beforeend', `<span class="contador">${n > 99 ? '99+' : n}</span><span class="solo-lector"> sin leer</span>`);
+// En vivo (Diego, 23/11/2026): un canal propio mientras haya sesión, aparte del del hilo ('chat-ninera', que vive solo
+// con el chat abierto). Cualquier cambio en sus mensajes o sus avisos (llega uno, se marca leído desde otro celular)
+// vuelve a contar; varios juntos, una sola vez. La RLS y el filtro hacen que solo le lleguen los suyos.
+let canalContadoresNinera = null;
+let canalContadoresDe = null;
+let esperaContadoresNinera = null;
+function recontarNineraEnUnRato(){
+  clearTimeout(esperaContadoresNinera);
+  esperaContadoresNinera = setTimeout(() => { if(puertasPasadasNinera) cargarContadoresNinera(); }, 300);
+}
+function abrirCanalContadoresNinera(){
+  const id = nineraIdSesion;
+  if(!id || chatNineraSinMigrar === true) return;
+  if(canalContadoresNinera && canalContadoresDe === id) return;
+  cerrarCanalContadoresNinera();
+  canalContadoresDe = id;
+  canalContadoresNinera = sbn.channel('contadores-ninera')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_mensajes', filter: `ninera_id=eq.${id}` }, recontarNineraEnUnRato)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'avisos', filter: `para_ninera_id=eq.${id}` }, recontarNineraEnUnRato)
+    .subscribe();
+}
+// Al cerrar sesión (cuenta.js y el aviso de sesión cerrada en arranque.js) y si la base no tiene el chat.
+function cerrarCanalContadoresNinera(){
+  clearTimeout(esperaContadoresNinera);
+  const canal = canalContadoresNinera;
+  canalContadoresNinera = null;
+  canalContadoresDe = null;
+  if(canal) sbn.removeChannel(canal).catch(e => console.error('[contadores] al quitar el canal', e));
+}
+// Al volver a la app: en el iPhone la conexión de Realtime se corta con la pantalla apagada y lo que llegó mientras
+// tanto no vino por el canal.
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && puertasPasadasNinera && sesionNinera) cargarContadoresNinera();
+});
+
+function pintarNumeroMensajesNinera(n){
+  const tab = document.querySelector('#barra-ninera [data-tab="mensajes"]');
+  if(!tab) return;
+  const numero = tab.querySelector('.tab-numero');
+  tab.querySelectorAll('.solo-lector').forEach(x => x.remove());
+  if(n > 0){
+    numero.textContent = n > 99 ? '99+' : String(n);
+    numero.hidden = false;
+    tab.insertAdjacentHTML('beforeend', '<span class="solo-lector"> sin leer</span>');
+  }else{
+    numero.textContent = '';
+    numero.hidden = true;
+  }
 }
 
 /* ---- Chat (#chat) ----
@@ -100,7 +140,6 @@ async function pantallaChatNinera(){
   marcarRuta('#chat');
   pintar(`<main class="pantalla pantalla-chat">
     <div class="chat-cabecera">
-      <button type="button" class="link-boton volver" onclick="irA('#inicio')">Volver</button>
       <h1>Equipo de Parents' Break</h1>
       <p class="helper">Contáctate con una operadora de Parents' Break.</p>
     </div>
@@ -243,6 +282,23 @@ function cerrarCanalChatNinera(){
   if(canal) cierreCanalChatNinera = sbn.removeChannel(canal).catch(e => console.error('[chat] al quitar el canal', e));
 }
 
+// Mientras escribe, la barra de abajo se esconde (rediseño, 23/11/2026): con el teclado abierto, en el iPhone quedaba
+// encima del cuadro y le comía lugar a lo que escribe. Vuelve un rato después de salir del cuadro: si volvía en el
+// acto, al tocar "Enviar" el cuadro perdía el foco, la barra aparecía, todo subía y el toque caía fuera del botón.
+let vueltaBarraChat = null;
+document.addEventListener('focusin', ev => {
+  if(!ev.target || ev.target.id !== 'chat-texto') return;
+  clearTimeout(vueltaBarraChat);
+  document.body.classList.add('escribiendo');
+});
+document.addEventListener('focusout', ev => {
+  if(!ev.target || ev.target.id !== 'chat-texto') return;
+  clearTimeout(vueltaBarraChat);
+  vueltaBarraChat = setTimeout(() => {
+    if(document.activeElement?.id !== 'chat-texto') document.body.classList.remove('escribiendo');
+  }, 300);
+});
+
 // Al volver a la app con el chat abierto: en el iPhone la conexión de Realtime se corta con la
 // pantalla apagada, y lo que llegó mientras tanto no vino por el canal.
 document.addEventListener('visibilitychange', () => {
@@ -258,7 +314,9 @@ window.addEventListener('hashchange', ev => {
   const pedida = location.hash;
   if(pedida !== '#chat' && pedida !== '#mis-avisos' && pedida !== '#temporada' && pedida !== '#guia' && pedida !== '#carsitting' && !pedida.startsWith('#pedido/') && !pedida.startsWith('#sitting/') && !pedida.startsWith('#cambio/')) return;
   const anterior = new URL(ev.oldURL).hash;
-  if(puertasPasadasNinera && nineraIdSesion && (['#inicio', '#chat', '#mis-avisos', '#temporada', '#guia', '#carsitting', '#no-puedo'].includes(anterior) || anterior.startsWith('#sitting/'))) irA(pedida);
+  // #perfil (rediseño, 23/11/2026): es una pestaña de la barra; sus pantallas de editar (#perfil/<parte>) no, para no
+  // perder lo que está escribiendo.
+  if(puertasPasadasNinera && nineraIdSesion && (['#inicio', '#chat', '#mis-avisos', '#temporada', '#guia', '#carsitting', '#no-puedo', '#perfil'].includes(anterior) || anterior.startsWith('#sitting/'))) irA(pedida);
   else marcarRuta(anterior);
 });
 
@@ -267,6 +325,7 @@ async function marcarChatLeidoNinera(){
   try{
     const { error } = await sbn.rpc('ninera_marcar_chat_leido');
     if(error) throw error;
+    cargarContadoresNinera();
   }catch(e){
     console.error('[chat] al marcar leído', e);
   }
@@ -360,6 +419,7 @@ async function marcarAvisosLeidosNinera(){
   try{
     const { error } = await sbn.rpc('ninera_marcar_avisos_leidos');
     if(error) throw error;
+    cargarContadoresNinera();
   }catch(e){
     console.error('[avisos] al marcar leídos', e);
   }

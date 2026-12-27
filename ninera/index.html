@@ -2,7 +2,9 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- viewport-fit=cover (rediseño, 23/11/2026): la app ocupa toda la pantalla del iPhone, también debajo de la hora y
+     de la rayita de abajo; estilos.css deja ese margen con --sa-top / --sa-bottom. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Parents’ Break</title>
 <!-- App de niñeras (fase 1, 26/10/2026): la segunda puerta del sistema, con su propio manifest y
      service worker (alcance ninera/). Íconos y logo, los de la raíz. -->
@@ -33,6 +35,9 @@
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
+<!-- Franja fija debajo de la hora y la batería del iPhone (rediseño, 23/11/2026): con viewport-fit=cover, lo que se
+     desplaza pasaba por debajo de la hora. Mide --sa-top (0 sin notch). -->
+<div id="franja-notch" class="franja-notch" aria-hidden="true"></div>
 <div id="app">
   <!-- Pantalla de carga: la misma del panel. Se ve desde el primer instante hasta que el JS pinta
        la app (que reemplaza todo el contenido de #app). -->

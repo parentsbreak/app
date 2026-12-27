@@ -1,6 +1,6 @@
 // App de niñeras (fase 1, etapa 4, 02/11/2026): la guía obligatoria y la firma anual. La tarjeta del inicio
 // según el estado (nueva, con plazo, la firma por vencer o vencida, al día), el índice, las lecciones ("Ya lo
-// leí"), el repaso (todas bien, reintentos libres), la firma con el dedo y el RCP presencial en "Mi perfil".
+// leí"), el repaso (todas bien, reintentos libres), la firma con el dedo y el RCP presencial en el Perfil.
 // Contra el simulador (tests/support/rpc-guia.js, la misma regla que la base). Hoy en el simulador es el
 // domingo 04/10/2026 a las 12:00. Ana: sin la guía (guia_firmas: []) salvo donde se dice; tiene sittings
 // desde el 14/09. Datos inventados.
@@ -105,10 +105,10 @@ test.describe('la tarjeta del inicio', () => {
     verificarLimpio(e);
   });
 
-  test('al día: sin tarjeta; "La guía" en el pie abre el índice', async ({ page }) => {
+  test('al día: sin tarjeta; la pestaña Guía de la barra abre el índice', async ({ page }) => {
     const e = await abrir(page, { guia: { firmas: [firma('2026-09-15T15:00:00.000Z')] } });
     await expect(tarjeta(page)).toHaveCount(0);
-    await page.locator('#inicio-boton-guia').click();
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
     await expect(page.locator('h1')).toHaveText('Guía');
     await expect(page.locator('.pantalla-guia')).toContainText('Tu guía está al día.');
     verificarLimpio(e);
@@ -118,16 +118,16 @@ test.describe('la tarjeta del inicio', () => {
     const e = await abrir(page);
     // La falla desde ahora: abrir la guía avisa y queda en el inicio.
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_estado_guia' ? 'red' : null;
-    await page.locator('#inicio-boton-guia').click();
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
     await expect(page.locator('.toaststack .toast').last()).toHaveText('No pudimos abrir la guía. Revisa tu conexión a internet y vuelve a intentar.');
     await expect(page.locator('h1')).toContainText('Hola');
     verificarLimpio(e, { ignorar: RUIDO });
   });
 
-  test('base sin la migración de la guía: ni tarjeta ni "La guía", y #guia va al inicio', async ({ page }) => {
+  test('base sin la migración de la guía: ni tarjeta ni la pestaña Guía, y #guia va al inicio', async ({ page }) => {
     const e = await abrir(page, { baseSinMigrar: 'etapa4' });
     await expect(tarjeta(page)).toHaveCount(0);
-    await expect(page.locator('#inicio-boton-guia')).toHaveCount(0);
+    await expect(page.locator('#barra-ninera [data-tab="guia"]')).toBeHidden();
     await page.evaluate(() => irA('#guia'));
     await expect(page.locator('h1')).toContainText('Hola');
     verificarLimpio(e, { ignorar: [/status of 404/] });
@@ -338,12 +338,19 @@ test.describe('la firma', () => {
   });
 });
 
-test.describe('RCP presencial en "Mi perfil"', () => {
+// Desde el rediseño (23/11/2026) el RCP es la fila "RCP" de Papeles en el Perfil, con su propia pantalla.
+test.describe('RCP presencial en el Perfil', () => {
   const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+  const filaRcp = page => page.locator('.fila-perfil', { has: page.locator('.fila-titulo', { hasText: /^RCP$/ }) });
   async function abrirPerfil(page, opciones) {
     const e = await abrir(page, opciones);
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
-    await expect(page.locator('h1')).toHaveText('Mi perfil');
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    await expect(page.locator('.perfil-grupo').first()).toBeVisible();
+    if (await filaRcp(page).count()) {
+      await filaRcp(page).click();
+      await expect(page.locator('h1')).toHaveText('Curso de RCP');
+    }
     return e;
   }
 
@@ -362,31 +369,36 @@ test.describe('RCP presencial en "Mi perfil"', () => {
     verificarLimpio(e);
   });
 
-  test('No: guarda sin certificado; sin contestar no se toca', async ({ page }) => {
+  test('No: guarda sin certificado; sin contestar pide Sí o No y no toca nada', async ({ page }) => {
     const e = await abrirPerfil(page);
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.locator('.toaststack .toast').last()).toHaveText('¡Listo! Tu perfil quedó guardado.');
+    await expect(page.locator('#perfil-error')).toHaveText('Elige Sí o No.');
     expect(rpcs(e, 'ninera_guardar_rcp')).toEqual([]);
-    await page.getByRole('button', { name: 'Mi perfil' }).click();
     await page.locator('#perfil-rcp input[value="no"]').check();
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.locator('h1')).toContainText('Hola');
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    await expect(filaRcp(page).locator('small')).toHaveText('No hiciste el curso');
     expect(rpcs(e, 'ninera_guardar_rcp')).toEqual([{ p_presencial: false, p_con_certificado: false }]);
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([]);
     verificarLimpio(e);
   });
 
-  test('si guardar el RCP falla, el perfil queda guardado y lo dice', async ({ page }) => {
+  test('si guardar el RCP falla, lo dice y queda en la pantalla para reintentar', async ({ page }) => {
     const e = await abrirPerfil(page);
     await page.locator('#perfil-rcp input[value="si"]').check();
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_guardar_rcp' ? 'red' : null;
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.locator('#perfil-error')).toHaveText('Guardamos tu perfil. Lo del curso de RCP no se guardó: revisa tu conexión a internet y vuelve a intentar.');
-    expect(rpcs(e, 'ninera_guardar_perfil')).toHaveLength(1);
+    await expect(page.locator('#perfil-error')).toHaveText('No pudimos guardar lo del curso de RCP. Revisa tu conexión a internet y vuelve a intentar.');
+    await expect(page.locator('h1')).toHaveText('Curso de RCP');
+    await expect(page.locator('#perfil-rcp input[value="si"]')).toBeChecked();
+    expect(rpcs(e, 'ninera_guardar_perfil')).toEqual([]);
     verificarLimpio(e, { ignorar: RUIDO });
   });
 
-  test('base sin la migración de la guía: "Mi perfil" sin la pregunta del RCP', async ({ page }) => {
+  test('base sin la migración de la guía: el Perfil sin la fila del RCP', async ({ page }) => {
     const e = await abrirPerfil(page, { baseSinMigrar: 'etapa4' });
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    await expect(filaRcp(page)).toHaveCount(0);
     await expect(page.locator('#perfil-rcp')).toHaveCount(0);
     verificarLimpio(e, { ignorar: [/status of 404/] });
   });

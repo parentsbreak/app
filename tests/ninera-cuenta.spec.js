@@ -147,6 +147,16 @@ async function omitirAvisos(page, e) {
   await link.click();
 }
 
+// "Cerrar sesión" del Perfil (rediseño, 23/11/2026; antes el modal "Mi cuenta"): la pestaña, la fila y el login.
+const filaPerfil = (page, titulo) => page.locator('.fila-perfil', { has: page.locator('.fila-titulo', { hasText: new RegExp(`^${titulo}$`) }) });
+async function cerrarSesionDesdePerfil(page) {
+  await page.locator('#barra-ninera [data-tab="perfil"]').click();
+  await expect(page.locator('h1')).toHaveText('Perfil');
+  await filaPerfil(page, 'Cerrar sesión').click();
+  await expect(page.locator('#login-celular')).toBeVisible();
+  await expect(page.locator('#barra-ninera')).toBeHidden();
+}
+
 // Abre la app de niñeras con los avisos ya activos (lo normal en los tests que miran otra cosa).
 async function abrir(page, opciones = {}, avisos = { suscripta: true }) {
   await fingirAvisos(page, avisos);
@@ -389,10 +399,7 @@ test.describe('login con el celular', () => {
       await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
       // El nombre viene en la cuenta: saluda también después de un login sin invitación.
       await expect(page.locator('h1')).toHaveText('Hola, Ana');
-      await page.getByRole('button', { name: 'Mi cuenta' }).click();
-      await page.locator('#modal-ninera').getByRole('button', { name: 'Cerrar sesión' }).click();
-      await expect(page.locator('#login-celular')).toBeVisible();
-      await expect(page.locator('#modal-ninera')).toHaveCount(0);
+      await cerrarSesionDesdePerfil(page);
     }
     expect(loginsPedidos(e).map(w => w.cuerpo.email)).toEqual([EMAIL_LOGIN, EMAIL_LOGIN, EMAIL_LOGIN]);
     // signOut con scope local: solo este celular.
@@ -608,7 +615,7 @@ test.describe('avisos', () => {
     const e = await abrir(page, {}, { permiso: 'granted', suscripta: false });
     await omitirAvisos(page, e);
     await expect(page.locator('#app')).toContainText(AVISOS_APAGADOS);
-    await cerrarSesionDesdeMiCuenta(page);
+    await cerrarSesionDesdePerfil(page);
     await expect(page.locator('#login-celular')).toBeVisible();
     await page.fill('#login-celular', '099000001');
     await page.fill('#login-pass', 'clave-ficticia-1');
@@ -695,11 +702,6 @@ test.describe('avisos', () => {
   // niñeras dejaba la fila con el user_id de la primera; la segunda no podía guardar la suya (la RLS
   // no deja pisar una fila ajena) y le salía un error de conexión. Al cerrar sesión se borra la fila
   // de este celular (por endpoint), se desuscribe y se borra la marca de avisos guardados.
-  async function cerrarSesionDesdeMiCuenta(page) {
-    await page.getByRole('button', { name: 'Mi cuenta' }).click();
-    await page.locator('#modal-ninera').getByRole('button', { name: 'Cerrar sesión' }).click();
-    await expect(page.locator('#login-celular')).toBeVisible();
-  }
   function borradosPush(e) {
     return e.escrituras.filter(w => w.tabla === 'push_subscriptions' && w.metodo === 'DELETE');
   }
@@ -710,7 +712,7 @@ test.describe('avisos', () => {
       { id: 'sub-este', endpoint: 'https://push.ejemplo.test/suscripcion-1', user_id: '00000000-0000-4000-8000-000000000002' },
       { id: 'sub-otro', endpoint: 'https://push.ejemplo.test/otro-celular', user_id: '00000000-0000-4000-8000-000000000002' });
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await cerrarSesionDesdeMiCuenta(page);
+    await cerrarSesionDesdePerfil(page);
     const borrados = borradosPush(e);
     expect(borrados).toHaveLength(1);
     expect(borrados[0].params).toEqual({ endpoint: 'eq.https://push.ejemplo.test/suscripcion-1' });
@@ -729,7 +731,7 @@ test.describe('avisos', () => {
       const e = await abrir(page, {}, { suscripta: true });
       await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
       e.fallar = p => (p.tabla === 'push_subscriptions' ? falla : undefined);
-      await cerrarSesionDesdeMiCuenta(page);
+      await cerrarSesionDesdePerfil(page);
       expect(e.escrituras.filter(w => w.tabla === '/auth/v1/logout')).toHaveLength(1);
       expect(await page.evaluate(() => localStorage.getItem('sb-ninera-auth'))).toBeNull();
       // El celular se desuscribe igual: la fila que quedó vence sola (410) y enviar-avisos la borra.
@@ -743,7 +745,7 @@ test.describe('avisos', () => {
     const e = await abrir(page, {}, { permiso: 'denied', suscripta: false });
     await omitirAvisos(page, e);
     await expect(page.locator('#app')).toContainText(AVISOS_APAGADOS);
-    await cerrarSesionDesdeMiCuenta(page);
+    await cerrarSesionDesdePerfil(page);
     expect(borradosPush(e)).toHaveLength(0);
     expect(await page.evaluate(() => window.__desuscripciones)).toBe(0);
     expect(e.escrituras.filter(w => w.tabla === '/auth/v1/logout')).toHaveLength(1);
@@ -924,8 +926,8 @@ test.describe('inicio vacío, celular y textos', () => {
     await omitirAvisos(page, e);
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await juntar();
-    await page.getByRole('button', { name: 'Mi cuenta' }).click();
-    await expect(page.locator('#modal-ninera')).toBeVisible();
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
     await juntar();
     expect(textos).toHaveLength(5);
     for (const t of textos) expect(t).not.toMatch(/\$\s?\d/);
@@ -993,5 +995,150 @@ test.describe('las dos puertas no comparten sesión', () => {
     expect(llamadasFuncion(e2)).toEqual([{ token: 'a'.repeat(64) }]);
     verificarLimpio(e2);
     await otra.close();
+  });
+});
+
+// El grupo Cuenta del Perfil (rediseño, 23/11/2026): los avisos (sin interruptor: son obligatorios), cambiar la
+// contraseña y cerrar sesión.
+test.describe('Perfil: Cuenta', () => {
+  const filaAvisos = page => filaPerfil(page, 'Avisos');
+  async function irAlPerfil(page) {
+    await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
+    await page.locator('#barra-ninera [data-tab="perfil"]').click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    await expect(filaAvisos(page)).toBeVisible();
+  }
+
+  test('avisos activados: "Activados" en verde, sin nada para tocar', async ({ page }) => {
+    const e = await abrir(page);
+    await irAlPerfil(page);
+    await expect(filaAvisos(page).locator('.marca-ok')).toHaveText('Activados');
+    expect(await filaAvisos(page).evaluate(el => el.tagName)).toBe('DIV');
+    verificarLimpio(e);
+  });
+
+  test('avisos apagados: "Activarlos" los activa y la fila pasa a "Activados"', async ({ page }) => {
+    const e = await abrir(page, {}, { permiso: 'granted', suscripta: false });
+    await expect(page.locator('h1')).toHaveText('Activa los avisos');
+    await omitirAvisos(page, e);
+    await irAlPerfil(page);
+    await expect(filaAvisos(page)).toContainText('Apagados');
+    await expect(filaAvisos(page).locator('.marca-accion')).toHaveText('Activarlos');
+    await filaAvisos(page).click();
+    await expect(page.locator('.toast').last()).toHaveText('Avisos activados.');
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    await expect(filaAvisos(page).locator('.marca-ok')).toHaveText('Activados');
+    expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions')).toHaveLength(1);
+    verificarLimpio(e, { ignorar: [RUIDO_RED, /\[avisos\]/] });
+  });
+
+  test('avisos bloqueados: "Ver los pasos" muestra Ajustes y "Volver" vuelve al Perfil', async ({ page }) => {
+    const e = await abrir(page, {}, { permiso: 'denied', suscripta: false, bloqueado: true });
+    await page.getByRole('button', { name: 'Seguir sin avisos' }).click();
+    await irAlPerfil(page);
+    await expect(filaAvisos(page)).toContainText('Bloqueados en los Ajustes del celular');
+    await expect(filaAvisos(page).locator('.marca-accion')).toHaveText('Ver los pasos');
+    await filaAvisos(page).click();
+    await expect(page.locator('h1')).toHaveText('Los avisos están bloqueados');
+    await expect(page.locator('#barra-ninera')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Seguir sin avisos' })).toHaveCount(0);
+    // Siguen bloqueados: "Ya los activé" se queda en los pasos.
+    await page.getByRole('button', { name: 'Ya los activé' }).click();
+    await expect(page.locator('h1')).toHaveText('Los avisos están bloqueados');
+    await page.getByRole('button', { name: 'Volver' }).click();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    verificarLimpio(e);
+  });
+
+  test('en el navegador sin instalar: "Instala la app para recibirlos" con "Ver cómo"', async ({ page }) => {
+    await page.addInitScript(() => { delete window.PushManager; });
+    const e = await abrirAppNinera(page, { instalada: false });
+    await page.getByRole('button', { name: 'Ya la instalé' }).click();
+    await irAlPerfil(page);
+    await expect(filaAvisos(page)).toContainText('Instala la app para recibirlos');
+    await expect(filaAvisos(page).locator('.marca-accion')).toHaveText('Ver cómo');
+    await filaAvisos(page).click();
+    await expect(page.locator('h1')).toHaveText('Instala la app para recibir los pedidos');
+    verificarLimpio(e);
+  });
+
+  test('un celular que no puede recibir avisos lo dice, sin botón', async ({ page }) => {
+    await page.addInitScript(() => { delete window.PushManager; });
+    const e = await abrirAppNinera(page);
+    await irAlPerfil(page);
+    await expect(filaAvisos(page)).toContainText('Este celular no puede recibir avisos');
+    expect(await filaAvisos(page).evaluate(el => el.tagName)).toBe('DIV');
+    verificarLimpio(e);
+  });
+
+  test('cambiar la contraseña: la nueva dos veces, mínimo 8; manda solo la contraseña y vuelve al Perfil', async ({ page }) => {
+    const e = await abrir(page);
+    await irAlPerfil(page);
+    await filaPerfil(page, 'Cambiar contraseña').click();
+    await expect(page.locator('h1')).toHaveText('Cambiar contraseña');
+    await expect(page).toHaveURL(/#perfil\/contrasena$/);
+    await expect(page.locator('#barra-ninera')).toBeHidden();
+    await expect(page.locator('#pass-nueva')).toHaveAttribute('autocomplete', 'new-password');
+    const guardar = page.getByRole('button', { name: 'Cambiar contraseña' });
+    await page.fill('#pass-nueva', '1234567');
+    await page.fill('#pass-nueva2', '1234567');
+    await guardar.click();
+    await expect(page.locator('#pass-error')).toHaveText('Mínimo 8 letras o números.');
+    await page.fill('#pass-nueva', '        ');
+    await page.fill('#pass-nueva2', '        ');
+    await guardar.click();
+    await expect(page.locator('#pass-error')).toHaveText('Mínimo 8 letras o números.');
+    await page.fill('#pass-nueva', 'clave-nueva-1');
+    await page.fill('#pass-nueva2', 'clave-nueva-2');
+    await guardar.click();
+    await expect(page.locator('#pass-error')).toHaveText('Las contraseñas no coinciden.');
+    expect(e.escrituras.filter(w => w.tabla === '/auth/v1/user')).toEqual([]);
+    await page.fill('#pass-nueva2', 'clave-nueva-1');
+    await guardar.click();
+    await expect(page.locator('.toast').last()).toHaveText('Listo, cambiaste tu contraseña.');
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    const cambios = e.escrituras.filter(w => w.tabla === '/auth/v1/user');
+    expect(cambios).toHaveLength(1);
+    expect(cambios[0].metodo).toBe('PUT');
+    // Solo la contraseña: ni mail ni datos de la cuenta (los dos code_challenge vacíos los pone supabase-js).
+    expect(cambios[0].cuerpo).toEqual({ password: 'clave-nueva-1', code_challenge: null, code_challenge_method: null });
+    verificarLimpio(e);
+  });
+
+  for (const [caso, falla, texto] of [
+    ['Supabase pide reautenticarse', { status: 400, code: 'reauthentication_needed', message: 'Password update requires reauthentication' },
+      'Por seguridad no podemos cambiarla desde aquí. Pídele al equipo un link nuevo para cambiar tu contraseña.'],
+    ['es la misma de antes', { status: 422, code: 'same_password', message: 'New password should be different from the old password.' },
+      'Es la misma contraseña que ya tienes.'],
+    ['Supabase no la acepta', { status: 422, code: 'weak_password', message: 'Password is known to be weak' },
+      'Esa contraseña no sirve. Prueba con otra de 8 letras o números o más.'],
+    ['sin conexión', 'red', 'No pudimos cambiar tu contraseña. Revisa tu conexión a internet y vuelve a intentar.'],
+  ]) {
+    test(`cambiar la contraseña cuando ${caso}: el aviso y lo escrito queda`, async ({ page }) => {
+      const e = await abrir(page);
+      await irAlPerfil(page);
+      await filaPerfil(page, 'Cambiar contraseña').click();
+      e.fallar = p => (p.tabla === '/auth/v1/user' ? falla : undefined);
+      await page.fill('#pass-nueva', 'clave-nueva-1');
+      await page.fill('#pass-nueva2', 'clave-nueva-1');
+      await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+      await expect(page.locator('#pass-error')).toHaveText(texto);
+      await expect(page.locator('h1')).toHaveText('Cambiar contraseña');
+      await expect(page.locator('#pass-nueva')).toHaveValue('clave-nueva-1');
+      verificarLimpio(e, { ignorar: [RUIDO_4XX, RUIDO_RED, /\[contraseña\]/] });
+    });
+  }
+
+  test('cambiar la contraseña con doble toque: un solo pedido', async ({ page }) => {
+    const e = await abrir(page);
+    await irAlPerfil(page);
+    await filaPerfil(page, 'Cambiar contraseña').click();
+    e.demoraEscrituras = 400;
+    await page.fill('#pass-nueva', 'clave-nueva-1');
+    await page.fill('#pass-nueva2', 'clave-nueva-1');
+    await page.getByRole('button', { name: 'Cambiar contraseña' }).dblclick();
+    await expect(page.locator('h1')).toHaveText('Perfil');
+    expect(e.escrituras.filter(w => w.tabla === '/auth/v1/user')).toHaveLength(1);
+    verificarLimpio(e);
   });
 });

@@ -43,7 +43,20 @@ async function abrir(page, opciones = {}) {
   await page.addInitScript(() => { delete window.PushManager; });
   return abrirAppNinera(page, { ...opciones, datos });
 }
-const boton = (page, nombre) => page.locator('#inicio-accesos button', { hasText: nombre });
+// Desde el rediseño (23/11/2026): Mensajes es una pestaña de la barra de abajo (con el número de no leídos) y Avisos la
+// campanita de la cabecera del inicio (con un puntito). Antes eran dos botones al final del inicio.
+const boton = (page, nombre) => (nombre === 'Mensajes' ? page.locator('#barra-ninera [data-tab="mensajes"]') : page.locator('#inicio-campanita'));
+const numeroMensajes = page => page.locator('#barra-ninera [data-tab="mensajes"] .tab-numero');
+const puntitoAvisos = page => page.locator('#inicio-campanita .campanita-punto');
+// El chat es una pestaña: se sale tocando Inicio (ya no tiene "Volver").
+// Si el cuadro de escribir tiene el foco la barra está escondida: primero se sale del cuadro, como con el dedo.
+async function alInicio(page) {
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.locator('#barra-ninera [data-tab="inicio"]').click();
+}
+// Desde el rediseño (23/11/2026) un mensaje del equipo llega a dos canales: el del hilo (abierto con el chat) y el de
+// los números de la barra (abierto mientras hay sesión). emitirRealtime devuelve a cuántos llegó.
+const CANALES_CON_EL_CHAT = 2;
 const mensajes = page => page.locator('#chat-hilo .chat-msg');
 const avisos = page => page.locator('#avisos-lista .aviso-item');
 function rpcs(e, nombre) {
@@ -63,17 +76,17 @@ async function abrirChat(page, opciones) {
 }
 
 test.describe('inicio: Mensajes y Avisos', () => {
-  test('debajo de "Próximos sittings", con lo que falta leer; sin avisos de chat en la cuenta de Avisos', async ({ page }) => {
+  test('Mensajes en la barra y Avisos en la campanita, con lo que falta leer; sin avisos de chat en el puntito de Avisos', async ({ page }) => {
     const datos = datosBase();
     // Un aviso del chat sin leer: ya cuenta en "Mensajes", no se cuenta dos veces.
     datos.avisos.push({ id: '94000000-0000-4000-8000-000000000010', clave: `chat:${ID.chAna3}`, para_ninera_id: ID.nAna, para_admin: null, tipo: 'chat',
       titulo: 'Paula Prueba', cuerpo: 'Gracias, te mandamos la dirección más tarde.', url: '#chat', creado_en: '2026-10-04T13:00:00+00:00', leido_en: null });
     const e = await abrir(page, { datos });
     await expect(boton(page, 'Mensajes')).toBeVisible();
-    await expect(boton(page, 'Mensajes').locator('.contador')).toHaveText('1');
-    await expect(boton(page, 'Avisos').locator('.contador')).toHaveText('1');
-    // El orden: lo de hoy, los próximos sittings, Mensajes y Avisos, y el pie.
-    const orden = await page.evaluate(() => ['#proximos-sittings', '#inicio-accesos', '.pie'].map(s => document.querySelector(s).getBoundingClientRect().top));
+    await expect(numeroMensajes(page)).toHaveText('1');
+    await expect(puntitoAvisos(page)).toBeVisible();
+    // La campanita arriba de todo (en la cabecera) y Mensajes en la barra, abajo de los próximos sittings.
+    const orden = await page.evaluate(() => ['#inicio-campanita', '#proximos-sittings', '#barra-ninera'].map(s => document.querySelector(s).getBoundingClientRect().top));
     expect(orden[0]).toBeLessThan(orden[1]);
     expect(orden[1]).toBeLessThan(orden[2]);
 
@@ -81,35 +94,36 @@ test.describe('inicio: Mensajes y Avisos', () => {
     await expect(page.locator('h1')).toHaveText(TITULO_CHAT);
     expect(new URL(page.url()).hash).toBe('#chat');
     await expect(mensajes(page)).toHaveCount(3);
-    await page.getByRole('button', { name: 'Volver' }).click();
+    await alInicio(page);
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     expect(new URL(page.url()).hash).toBe('#inicio');
     // Leído: ya no tiene número.
     await expect(boton(page, 'Mensajes')).toBeVisible();
-    await expect(boton(page, 'Mensajes').locator('.contador')).toHaveCount(0);
-    await expect(boton(page, 'Avisos').locator('.contador')).toHaveText('1');
+    await expect(numeroMensajes(page)).toBeHidden();
+    await expect(puntitoAvisos(page)).toBeVisible();
 
     await boton(page, 'Avisos').click();
     await expect(page.locator('h1')).toHaveText('Avisos');
     expect(new URL(page.url()).hash).toBe('#mis-avisos');
     await page.getByRole('button', { name: 'Volver' }).click();
     await expect(boton(page, 'Avisos')).toBeVisible();
-    await expect(boton(page, 'Avisos').locator('.contador')).toHaveCount(0);
+    await expect(puntitoAvisos(page)).toBeHidden();
     verificarLimpio(e);
   });
 
-  test('sin nada para leer: los botones sin número', async ({ page }) => {
+  test('sin nada para leer: Mensajes sin número y la campanita sin puntito', async ({ page }) => {
     const datos = datosBase();
     datos.chat_mensajes.forEach(m => { m.leido_ninera_en = m.leido_ninera_en || '2026-10-04T14:00:00+00:00'; });
     datos.avisos.forEach(a => { a.leido_en = '2026-10-04T14:00:00+00:00'; });
     const e = await abrir(page, { datos });
     await expect(boton(page, 'Mensajes')).toBeVisible();
     await expect(boton(page, 'Avisos')).toBeVisible();
-    await expect(page.locator('#inicio-accesos .contador')).toHaveCount(0);
+    await expect(numeroMensajes(page)).toBeHidden();
+    await expect(puntitoAvisos(page)).toBeHidden();
     verificarLimpio(e);
   });
 
-  test('sin conexión al contar: los botones igual están, sin número, y el inicio no se traba', async ({ page }) => {
+  test('sin conexión al contar: Mensajes y la campanita igual están, sin número ni puntito, y el inicio no se traba', async ({ page }) => {
     const e = await abrir(page);
     // Se corta la conexión y se vuelve a pintar el inicio como la primera vez (sin saber todavía si
     // la base tiene la migración).
@@ -118,7 +132,8 @@ test.describe('inicio: Mensajes y Avisos', () => {
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await expect(boton(page, 'Mensajes')).toBeVisible();
     await expect(boton(page, 'Avisos')).toBeVisible();
-    await expect(page.locator('#inicio-accesos .contador')).toHaveCount(0);
+    await expect(numeroMensajes(page)).toBeHidden();
+    await expect(puntitoAvisos(page)).toBeHidden();
     verificarLimpio(e, { ignorar: RUIDO });
   });
 });
@@ -168,7 +183,7 @@ test.describe('chat con el equipo', () => {
     await expect(page.locator('#chat-texto')).toHaveValue('');
     // La misma fila por Realtime: no se duplica.
     const fila = e.db.chat_mensajes[e.db.chat_mensajes.length - 1];
-    expect(e.emitirRealtime('chat_mensajes', 'INSERT', fila)).toBe(1);
+    expect(e.emitirRealtime('chat_mensajes', 'INSERT', fila)).toBe(CANALES_CON_EL_CHAT);
     await page.waitForTimeout(300);
     await expect(mensajes(page)).toHaveCount(4);
     // Lo suyo no se vuelve a marcar leído.
@@ -211,7 +226,7 @@ test.describe('chat con el equipo', () => {
     await page.locator('#chat-texto').focus();
     const nuevo = mensajeEquipo('01', 'La dirección es Calle Falsa 123.');
     e.db.chat_mensajes.push(nuevo);
-    expect(e.emitirRealtime('chat_mensajes', 'INSERT', nuevo)).toBe(1);
+    expect(e.emitirRealtime('chat_mensajes', 'INSERT', nuevo)).toBe(CANALES_CON_EL_CHAT);
     await expect(mensajes(page)).toHaveCount(4);
     await expect(mensajes(page).last().locator('.chat-autor')).toHaveText('Lucía Prueba');
     await expect(mensajes(page).last().locator('.chat-texto')).toHaveText('La dirección es Calle Falsa 123.');
@@ -236,7 +251,7 @@ test.describe('chat con el equipo', () => {
     await fijarVisibilidad('hidden');
     const nuevo = mensajeEquipo('09', 'Mensaje con la pantalla apagada');
     e.db.chat_mensajes.push(nuevo);
-    expect(e.emitirRealtime('chat_mensajes', 'INSERT', nuevo)).toBe(1);
+    expect(e.emitirRealtime('chat_mensajes', 'INSERT', nuevo)).toBe(CANALES_CON_EL_CHAT);
     await expect(mensajes(page)).toHaveCount(4);
     await page.waitForTimeout(300);
     expect(rpcs(e, 'ninera_marcar_chat_leido')).toHaveLength(1);
@@ -409,17 +424,19 @@ test.describe('chat con el equipo', () => {
     verificarLimpio(e, { ignorar: RUIDO });
   });
 
-  test('"Volver" lleva al inicio y quita el canal: lo que llega después no se agrega a nada', async ({ page }) => {
+  test('salir al inicio quita el canal del hilo: lo que llega después no se agrega a nada', async ({ page }) => {
     const e = await abrirChat(page);
-    await page.getByRole('button', { name: 'Volver' }).click();
+    await alInicio(page);
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await expect.poll(() => page.evaluate(() => sbn.getChannels().length)).toBe(0);
-    expect(e.emitirRealtime('chat_mensajes', 'INSERT', mensajeEquipo('07', 'Tarde'))).toBe(0);
+    // Queda solo el de los contadores de la barra (lo nuevo sigue sumando al número de Mensajes).
+    await expect.poll(() => page.evaluate(() => sbn.getChannels().filter(c => c.topic === 'realtime:chat-ninera').length)).toBe(0);
+    // Solo le llega al de los números de la barra: el hilo ya no escucha.
+    expect(e.emitirRealtime('chat_mensajes', 'INSERT', mensajeEquipo('07', 'Tarde'))).toBe(1);
     // Volver a entrar: un canal nuevo, que escucha.
     await boton(page, 'Mensajes').click();
     await expect(mensajes(page)).toHaveCount(3);
     await esperarCanal(page);
-    expect(e.emitirRealtime('chat_mensajes', 'INSERT', mensajeEquipo('08', 'Ahora sí'))).toBe(1);
+    expect(e.emitirRealtime('chat_mensajes', 'INSERT', mensajeEquipo('08', 'Ahora sí'))).toBe(CANALES_CON_EL_CHAT);
     await expect(mensajes(page)).toHaveCount(4);
     verificarLimpio(e);
   });
@@ -563,8 +580,8 @@ test.describe('entrar directo, base sin migrar, celular y textos', () => {
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.locator('h1')).toHaveText(TITULO_CHAT);
     await expect(mensajes(page)).toHaveCount(3);
-    // Una sola vez: después, "Volver" va al inicio de siempre.
-    await page.getByRole('button', { name: 'Volver' }).click();
+    // Una sola vez: después, Inicio va al inicio de siempre.
+    await alInicio(page);
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     verificarLimpio(e);
   });
@@ -580,7 +597,7 @@ test.describe('entrar directo, base sin migrar, celular y textos', () => {
     await expect(page.locator('h1')).toHaveText('Avisos');
     await expect(avisos(page)).toHaveCount(1);
     // Salió del chat: el canal ya no está.
-    await expect.poll(() => page.evaluate(() => sbn.getChannels().length)).toBe(0);
+    await expect.poll(() => page.evaluate(() => sbn.getChannels().filter(c => c.topic === 'realtime:chat-ninera').length)).toBe(0);
     await page.evaluate(() => { location.hash = '#chat'; });
     await expect(page.locator('h1')).toHaveText(TITULO_CHAT);
     verificarLimpio(e);
@@ -607,8 +624,9 @@ test.describe('entrar directo, base sin migrar, celular y textos', () => {
     const e = await abrir(page, { baseSinMigrar: 'etapa3' });
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await expect(page.locator('#proximos-sittings')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mi perfil' })).toBeVisible();
-    await expect(page.locator('#inicio-accesos')).toHaveCount(0);
+    await expect(page.locator('#barra-ninera [data-tab="perfil"]')).toBeVisible();
+    await expect(boton(page, 'Mensajes')).toBeHidden();
+    await expect(page.locator('#inicio-campanita')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Mensajes|Avisos/ })).toHaveCount(0);
     verificarLimpio(e, { ignorar: RUIDO_SIN_MIGRAR });
 
@@ -616,7 +634,7 @@ test.describe('entrar directo, base sin migrar, celular y textos', () => {
     const e2 = await abrir(otra, { baseSinMigrar: 'etapa3', consulta: '#chat' });
     await expect(otra.locator('#app')).toContainText('No tienes pedidos por ahora.');
     expect(new URL(otra.url()).hash).toBe('#inicio');
-    await expect(otra.locator('#inicio-accesos')).toHaveCount(0);
+    await expect(otra.locator('#inicio-campanita')).toHaveCount(0);
     await otra.evaluate(() => irA('#mis-avisos'));
     await expect(otra.locator('#app')).toContainText('No tienes pedidos por ahora.');
     expect(new URL(otra.url()).hash).toBe('#inicio');
@@ -645,7 +663,7 @@ test.describe('entrar directo, base sin migrar, celular y textos', () => {
     expect(campo.y + campo.height).toBeLessThanOrEqual(844);
     await page.screenshot({ path: testInfo.outputPath('ninera-chat-390.png'), animations: 'disabled' });
 
-    await page.getByRole('button', { name: 'Volver' }).click();
+    await alInicio(page);
     await boton(page, 'Avisos').click();
     await expect(avisos(page)).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
@@ -666,7 +684,7 @@ test.describe('entrar directo, base sin migrar, celular y textos', () => {
     await boton(page, 'Mensajes').click();
     await expect(mensajes(page)).toHaveCount(3);
     htmls.push(await page.locator('#app').innerHTML());
-    await page.getByRole('button', { name: 'Volver' }).click();
+    await alInicio(page);
     await boton(page, 'Avisos').click();
     await expect(avisos(page)).toHaveCount(1);
     htmls.push(await page.locator('#app').innerHTML());

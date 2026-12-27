@@ -225,6 +225,8 @@ async function cerrarSesionNinera(){
     return;
   }
   sesionNinera = null;
+  puertasPasadasNinera = false;
+  cerrarCanalContadoresNinera();
   // Otra cuenta (o la misma) que entre después vuelve a ver la pantalla obligatoria de avisos.
   avisosSalteadosEstaVez = false;
   // Los avisos de pedidos cerrados que quedaban a la vista son de esa cuenta (pedido.js).
@@ -343,8 +345,12 @@ function pantallaAvisos(){
   </main>`);
 }
 
-// Permiso bloqueado en el celular: los pasos para activarlos desde Ajustes (misma ruta #avisos).
-function pantallaAvisosBloqueados(){
+// Permiso bloqueado en el celular: los pasos para activarlos desde Ajustes (misma ruta #avisos). Desde la fila Avisos
+// del Perfil (rediseño, 23/11/2026) no es una puerta del arranque: en vez de "Seguir sin avisos", "Volver" al Perfil, y
+// "Ya los activé" vuelve ahí si salió bien.
+let avisosBloqueadosDesdePerfil = false;
+function pantallaAvisosBloqueados({ desdePerfil = false } = {}){
+  avisosBloqueadosDesdePerfil = desdePerfil;
   marcarRuta('#avisos');
   pintar(`<main class="pantalla">
     <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
@@ -353,7 +359,8 @@ function pantallaAvisosBloqueados(){
     <p class="intro"><strong>iPhone:</strong> Ajustes &gt; Notificaciones &gt; Parents' Break &gt; Permitir notificaciones.</p>
     <p class="intro"><strong>Android:</strong> mantén apretado el ícono de la app &gt; Información de la app &gt; Notificaciones &gt; actívalas.</p>
     <button class="btn primary ancho" onclick="conGuardado(this, ()=>reintentarAvisosNinera())">Ya los activé</button>
-    <button type="button" class="link-boton" onclick="seguirSinAvisosNinera()">Seguir sin avisos</button>
+    ${desdePerfil ? `<button type="button" class="link-boton" onclick="irA('#perfil')">Volver</button>`
+      : '<button type="button" class="link-boton" onclick="seguirSinAvisosNinera()">Seguir sin avisos</button>'}
   </main>`);
 }
 
@@ -376,6 +383,7 @@ async function reintentarAvisosNinera(){
   const ok = await suscribirAvisosNinera();
   if(!ok) return;
   toast('Avisos activados.');
+  if(avisosBloqueadosDesdePerfil) return irA('#perfil');
   return continuarDespuesDeInstalar();
 }
 
