@@ -6,6 +6,7 @@
     "test": "playwright test",
     "test:static": "playwright test tests/estatico.spec.js",
     "test:report": "playwright show-report",
+    "versionar": "node scripts/versionar.js",
     "beta": "node beta/levantar.mjs && node beta/servidor.js",
     "test:beta": "node beta/levantar.mjs && playwright test -c beta/playwright.config.js"
   },

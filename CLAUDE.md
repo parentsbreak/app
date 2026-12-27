@@ -56,6 +56,8 @@ marketing → postulantes → ninieras → familias → sittings → intermediac
   `SUPABASE_KEY`, escape, fechas (`todayISO()`, `currentMonthStr()`, `sumarDiasISO()`...),
   `normaliza`, `calcularEdad`, `toast`, `conGuardado`, `sbGuardar`, `copiarAlPortapapeles`. El
   cliente `sb` lo crea cada puerta (core.js en el panel).
+- Versión de los archivos (27/12/2026): después de tocar `js/`, `ninera/js/` o `ninera/estilos.css`, `npm run versionar`
+  (actualiza el `?v=` en las dos páginas; `estatico.spec.js` avisa si falta). Un conflicto solo de versiones se resuelve corriéndolo.
 - Son scripts clásicos, NO `type="module"`: hay ~335 handlers inline (onclick, onchange,
   oninput...) dentro del HTML que arma el JS, y llaman funciones globales por nombre.
 - Utilidades que viven fuera de lugar y se usan desde otros archivos: `renderModulo()` y la

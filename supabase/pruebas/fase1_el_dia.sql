@@ -230,11 +230,13 @@ select pg_temp.verificar('calificación fuera de 1 a 5, texto largo',
   pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000001', '14:30', false, null, 6, null, null, null)$$) = 'calificacion_invalida'
   and pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000001', '14:30', false, null, 0, null, null, null)$$) = 'calificacion_invalida'
   and pg_temp.error_de(format('select public.ninera_cerrar_sitting(%L, %L, false, %L, null, null, null, null)', 'e5700000-0000-4000-8000-000000000001', '14:30', repeat('a', 2001))) = 'texto_largo');
+-- El de hoy, a las 00:01: una hora más tarde todavía sería futura si se corre apenas pasada la medianoche (pasó el
+-- 27/12/2026 en el CI, a las 00:10).
 select pg_temp.verificar('el gasto: monto en 0 o enorme, sin "en qué", sin la foto (en el de hoy no subió ninguna)',
   pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000001', '14:30', false, null, null, null, null, null, 0, 'Taxi')$$) = 'gasto_invalido'
   and pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000001', '14:30', false, null, null, null, null, null, 100000, 'Taxi')$$) = 'gasto_invalido'
   and pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000001', '14:30', false, null, null, null, null, null, 350, '   ')$$) = 'gasto_sin_concepto'
-  and pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000002', '00:30', false, null, null, null, null, null, 350, 'Taxi')$$) = 'falta_comprobante');
+  and pg_temp.error_de($$select public.ninera_cerrar_sitting('e5700000-0000-4000-8000-000000000002', '00:01', false, null, null, null, null, null, 350, 'Taxi')$$) = 'falta_comprobante');
 select pg_temp.verificar('ningún intento fallido dejó cierre',
   (select count(*) = 0 from sitting_cierres));
 select pg_temp.verificar('cierra el de ayer a las 14:30 con gasto, comentarios y "Prefiero otros perfiles"',
