@@ -150,6 +150,20 @@ test.describe('la tarjeta del inicio', () => {
 });
 
 test.describe('índice y lecciones', () => {
+  test('"Es una emergencia": los teléfonos primero, y qué hacer', async ({ page }) => {
+    const e = await abrir(page);
+    await tarjeta(page).getByRole('button').click();
+    await page.getByRole('button', { name: /Es una emergencia/ }).click();
+    const hoja = page.locator('#modal-ninera');
+    await expect(hoja.locator('a')).toHaveText(['Llamar al 911', 'Intoxicaciones, CIAT: 1722']);
+    expect(await hoja.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')))).toEqual(['tel:911', 'tel:1722']);
+    await page.waitForTimeout(700); // la pausa del doble toque
+    await hoja.getByRole('button', { name: /Qué hacer/ }).click();
+    await expect(hoja).toHaveCount(0);
+    await expect(page.locator('h1')).toHaveText(AUXILIOS.lecciones.find(l => l.id === 'x3').titulo);
+    verificarLimpio(e);
+  });
+
   test('los 11 módulos por grupo, Protocolos y RCP obligatorios, con lo leído', async ({ page }) => {
     const e = await abrir(page, { guia: { progreso: leidas(['pr1', 'pr2', 'e1']) } });
     await tarjeta(page).getByRole('button').click();

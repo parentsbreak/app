@@ -412,6 +412,8 @@ test.describe('el cierre', () => {
     await page.locator('input[name="cierre-gasto"][value="no"]').check();
     await page.locator('#cierre-comentarios').fill('  El más chico tuvo fiebre, avisé a la madre.  ');
     await page.locator('input[name="cierre-estrellas"][value="4"]').check();
+    // Se pintan hasta la elegida.
+    await expect.poll(() => page.locator('.estrella').evaluateAll(xs => { const c = xs.map(x => getComputedStyle(x, '::before').color); return c.map(y => y === c[0]); })).toEqual([true, true, true, true, false]);
     await page.locator('input[name="cierre-volver"][value="otros"]').check();
     await page.locator('#cierre-jugaron').fill('Legos y cartas');
     await page.locator('#cierre-equipo').fill('La casa no tenía luz en el baño');

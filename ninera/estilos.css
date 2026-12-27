@@ -3,8 +3,8 @@
    (21/10/2026): nada de prefers-color-scheme: dark. Cada etapa suma lo que sus pantallas usan. */
 :root{
   color-scheme: only light;
-  --bg:#F6F5FB; --paper:#FFFFFF; --ink:#312F45; --ink-soft:#6C6A84; --line:#E3E1EE;
-  --accent:#757CBB; --accent-soft:#E7E8F5; --clay:#DF8386; --clay-soft:#FBE7E8; --clay-text:#B8555A;
+  --bg:#FFFFFF; --suave:#F3F2F9; --paper:#FFFFFF; --ink:#312F45; --ink-soft:#6C6A84; --line:#E3E1EE;
+  --accent:#757CBB; --accent-fuerte:#565DA6; --accent-soft:#E7E8F5; --clay:#DF8386; --clay-soft:#FBE7E8; --clay-text:#B8555A;
   --good:#3E7D4F; --good-soft:#E3EFE3; --warn:#B9862E; --warn-soft:#F7EBD4; --bad:#AB4B41; --bad-soft:#F5E1DD;
   --shadow-sm: 0 1px 2px rgba(49,47,69,.05), 0 1px 4px rgba(49,47,69,.05);
   --shadow-md: 0 6px 20px rgba(49,47,69,.10);
@@ -19,7 +19,7 @@
 *{box-sizing:border-box;}
 html{overflow-x:hidden;}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
-a{color:var(--accent);text-decoration:none;}
+a{color:var(--accent-fuerte);text-decoration:none;}
 a:hover{text-decoration:underline;}
 h1,h2,h3{font-family:'Baloo 2',sans-serif;margin:0;}
 h1{font-size:27px;font-weight:600;}
@@ -33,20 +33,19 @@ input[type=text],input[type=tel],input[type=date],input[type=time],input[type=nu
 }
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
-button:focus-visible{border-radius:8px;}
 textarea{resize:vertical;min-height:54px;}
 .field{margin-bottom:12px;}
 .warnbox{background:var(--warn-soft);border:1px solid #E4C888;border-radius:9px;padding:10px 13px;font-size:13px;color:#7A5A16;margin-top:14px;line-height:1.5;}
 
 /* Botones */
-.btn{min-height:44px;font-weight:600;font-size:14px;border-radius:10px;padding:11px 20px;border:none;cursor:pointer;font-family:'Inter',sans-serif;transition:transform var(--ease), box-shadow var(--ease), background var(--ease);}
-.btn.primary{background:#666EAE;color:#fff;box-shadow:var(--shadow-sm);}
-.btn.primary:hover:not(:disabled){background:#5D64A0;box-shadow:var(--shadow-md);}
+.btn{min-height:44px;font-weight:600;font-size:14px;border-radius:24px;padding:11px 20px;border:none;cursor:pointer;font-family:'Inter',sans-serif;transition:transform var(--ease), box-shadow var(--ease), background var(--ease);}
+.btn.primary{background:var(--accent-fuerte);color:#fff;box-shadow:var(--shadow-sm);}
+.btn.primary:hover:not(:disabled){background:#474E94;box-shadow:var(--shadow-md);}
 .btn.primary:active:not(:disabled){transform:scale(.98);}
 .btn.primary:disabled{background:#C7C6DA;cursor:not-allowed;}
 .btn[aria-busy="true"]{cursor:progress;opacity:.75;}
 .btn.ghost{background:none;border:1px solid var(--line);color:var(--ink-soft);}
-.btn.ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn.ghost:hover{border-color:var(--accent);color:var(--accent-fuerte);}
 
 /* Pantalla de carga: el símbolo late hasta que el JS pinta la app (igual que en el panel). */
 .pantallacarga{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--bg);padding:calc(24px + var(--sa-top)) 24px calc(24px + var(--sa-bottom));text-align:center;z-index:50;}
@@ -82,7 +81,7 @@ textarea{resize:vertical;min-height:54px;}
    Primero el iPhone: 16 px de margen a los costados, campos y botones grandes para el dedo, todo a
    ancho completo. En la compu, la misma columna centrada. */
 .pantalla{max-width:460px;margin:0 auto;padding:calc(28px + var(--sa-top)) 16px calc(40px + var(--sa-bottom));}
-.pantalla h1{font-size:26px;line-height:1.2;margin:0 0 10px;}
+.pantalla h1{font-size:25px;line-height:1.2;margin:0 0 10px;}
 .pantalla-logo{display:block;width:min(170px,50vw);height:auto;margin:0 auto 22px;}
 .pantalla-mensaje{text-align:center;padding-top:calc(56px + var(--sa-top));}
 .pantalla-mensaje .btn{margin-top:12px;}
@@ -90,13 +89,13 @@ textarea{resize:vertical;min-height:54px;}
 .intro{font-size:16px;line-height:1.5;color:var(--ink);margin:0 0 20px;overflow-wrap:anywhere;}
 .pantalla .field{margin-bottom:16px;}
 .pantalla label{font-size:14px;}
-.pantalla input[type=tel],.pantalla input[type=password]{padding:13px 14px;min-height:50px;border-radius:10px;}
-.btn.ancho{display:block;width:100%;min-height:50px;font-size:16px;}
+.pantalla input[type=tel],.pantalla input[type=password]{padding:13px 14px;min-height:50px;border-radius:14px;}
+.btn.ancho{display:block;width:100%;min-height:48px;font-size:15.5px;}
 .btn.ancho + .btn.ancho{margin-top:10px;}
 .btn[hidden]{display:none;}
 .error-form{color:var(--bad);font-size:14.5px;font-weight:600;line-height:1.4;margin:0 0 12px;}
 .error-form:empty{display:none;}
-.link-boton{display:block;margin:14px auto 0;background:none;border:none;color:var(--accent);font:600 15px 'Inter',sans-serif;padding:10px 8px;min-height:44px;cursor:pointer;}
+.link-boton{display:block;margin:14px auto 0;background:none;border:none;color:var(--accent-fuerte);font:600 15px 'Inter',sans-serif;padding:10px 8px;min-height:44px;cursor:pointer;}
 .link-boton:hover{text-decoration:underline;}
 .pasos{margin:0 0 18px;padding-left:22px;font-size:16px;line-height:1.5;}
 .pasos li{margin-bottom:8px;padding-left:4px;}
@@ -113,13 +112,13 @@ textarea{resize:vertical;min-height:54px;}
    Radios y casillas de 24 px (regla del celular del panel, 25/10/2026) dentro de renglones de 44 px
    o más: se marca tocando todo el renglón, no solo el cuadradito. */
 .grupo{border:none;margin:0 0 18px;padding:0;min-width:0;}
-.grupo legend{font-size:14px;font-weight:600;color:var(--ink-soft);margin-bottom:8px;padding:0;}
+.grupo legend{font:600 17px/1.3 'Baloo 2',sans-serif;color:var(--ink);margin-bottom:8px;padding:0;}
 .pantalla label.radio,.pantalla label.chk{display:flex;align-items:center;gap:12px;min-height:48px;padding:10px 14px;margin:0 0 8px;background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:16px;font-weight:500;color:var(--ink);cursor:pointer;overflow-wrap:anywhere;}
 .pantalla label.radio:has(input:checked),.pantalla label.chk:has(input:checked){border-color:var(--accent);background:var(--accent-soft);}
 .pantalla label.radio input,.pantalla label.chk input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--accent);}
 .aviso-info{background:var(--accent-soft);border-radius:10px;padding:10px 13px;font-size:14.5px;line-height:1.45;color:var(--ink);margin:4px 0 0;}
 .aviso-info[hidden],.aviso-info:empty{display:none;}
-.pantalla textarea{padding:13px 14px;min-height:96px;border-radius:10px;}
+.pantalla textarea{padding:13px 14px;min-height:96px;border-radius:14px;}
 /* Elegir una foto (htmlElegirFoto, base.js): la vista previa y el botón, uno al lado del otro. */
 .elegir-foto{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:4px 0;}
 .elegir-foto .btn,#perfil-cuenta-agregar{min-height:48px;background:var(--paper);color:var(--ink);border-color:var(--accent);}
@@ -129,7 +128,7 @@ textarea{resize:vertical;min-height:54px;}
 /* Cobro (27/12/2026): una tarjeta por cuenta. */
 .cuenta-perfil{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 14px 4px;margin:0 0 12px;}
 .cuenta-perfil .field{margin-bottom:12px;}
-.cuenta-perfil input,.cuenta-perfil select{min-height:50px;border-radius:10px;}
+.cuenta-perfil input,.cuenta-perfil select{min-height:50px;border-radius:14px;}
 .cuenta-otro{margin-top:8px;}
 .cuenta-otro[hidden]{display:none;}
 .etiqueta{display:block;font-size:14px;font-weight:600;color:var(--ink-soft);margin-bottom:6px;}
@@ -148,7 +147,7 @@ textarea{resize:vertical;min-height:54px;}
 .sitting-tarjeta:hover{border-color:var(--accent);}
 .sitting-tarjeta span{max-width:100%;}
 .sitting-horas{font-size:16px;font-weight:700;}
-.sitting-tipo{font-weight:600;color:var(--accent);}
+.sitting-tipo{font-weight:600;color:var(--accent-fuerte);}
 .detalle-sitting{margin:0 0 16px;}
 .detalle-sitting p{margin:0 0 8px;font-size:16px;line-height:1.45;color:var(--ink);}
 .detalle-sitting .detalle-cuando{font-weight:700;font-size:17px;}
@@ -169,18 +168,21 @@ a.btn.primary:hover{text-decoration:none;}
 .chat-hilo{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0 8px;}
 .chat-hilo .vacio{margin-bottom:10px;}
 .chat-falla .reintentar{margin-bottom:12px;}
-.chat-msg{max-width:85%;width:fit-content;margin:0 0 8px;padding:9px 13px;border-radius:14px;font-size:16px;line-height:1.4;overflow-wrap:anywhere;}
+.chat-msg{max-width:85%;width:fit-content;margin:0 0 8px;padding:9px 13px;border-radius:18px;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere;}
 .chat-msg span{display:block;}
-.chat-msg.equipo{margin-right:auto;background:var(--paper);border:1px solid var(--line);border-bottom-left-radius:4px;}
-.chat-msg.mio{margin-left:auto;background:#666EAE;color:#fff;border-bottom-right-radius:4px;}
-.chat-autor{font-size:13px;font-weight:700;color:var(--accent);margin-bottom:2px;}
+.chat-msg.equipo{margin-right:auto;background:var(--suave);border-bottom-left-radius:4px;}
+.chat-msg.mio{margin-left:auto;background:var(--accent-fuerte);color:#fff;border-bottom-right-radius:4px;}
+.chat-autor{font-size:13px;font-weight:700;color:var(--accent-fuerte);margin-bottom:2px;}
 .chat-texto{white-space:pre-wrap;}
 .chat-hora{font-size:12px;text-align:right;opacity:.75;margin-top:3px;}
 .chat-escribir{flex:none;padding-top:8px;border-top:1px solid var(--line);}
 .chat-escribir .error-form{margin:0 0 8px;}
 .chat-fila{display:flex;gap:8px;align-items:flex-end;}
-.pantalla-chat .chat-fila textarea{flex:1;min-width:0;min-height:50px;max-height:140px;resize:none;padding:12px 13px;border-radius:12px;}
-.chat-fila .btn{flex:none;min-height:50px;font-size:16px;}
+.pantalla-chat .chat-fila textarea{flex:1;min-width:0;min-height:48px;max-height:140px;resize:none;padding:12px 18px;border-radius:24px;}
+.chat-fila .chat-enviar{flex:none;display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;}
+.chat-rapidas{display:flex;gap:8px;margin:0 -16px 8px;padding:0 16px;overflow-x:auto;scrollbar-width:none;}
+.chat-rapidas button{flex:none;min-height:44px;padding:0 16px;border:none;border-radius:22px;background:var(--accent-soft);color:var(--accent-fuerte);font:600 14px 'Inter',sans-serif;cursor:pointer;}
+body.escribiendo .chat-rapidas{display:none;}
 .aviso-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;margin:0 0 10px;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);font:400 15px/1.4 'Inter',sans-serif;color:var(--ink);text-align:left;overflow-wrap:anywhere;}
 .aviso-item span{max-width:100%;}
 button.aviso-item{min-height:56px;cursor:pointer;transition:border-color var(--ease);}
@@ -197,7 +199,7 @@ button.aviso-item:hover{border-color:var(--accent);}
 .confirmbox{background:var(--paper);border-radius:16px;padding:22px 20px;max-width:380px;width:100%;box-shadow:var(--shadow-md);transform:translateY(8px) scale(.98);transition:transform 180ms cubic-bezier(.2,.8,.2,1);position:relative;overflow-wrap:anywhere;
   max-height:100%;overflow-y:auto; /* más alto que la pantalla, se cortaba arriba y no se llegaba a "Cerrar" (27/12/2026) */}
 .confirmoverlay.show .confirmbox{transform:translateY(0) scale(1);}
-.modal-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:none;background:var(--bg);color:var(--ink-soft);font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--ease), color var(--ease);}
+.modal-close{position:absolute;top:8px;right:8px;width:44px;height:44px;border-radius:50%;border:none;background:var(--suave);color:var(--ink-soft);font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--ease), color var(--ease);}
 .modal-close:hover{background:var(--clay-soft);color:var(--clay-text);}
 .modal-titulo{font-size:22px;margin:0 0 16px;padding-right:40px;}
 
@@ -218,10 +220,10 @@ button.aviso-item:hover{border-color:var(--accent);}
 .temp-opciones{display:flex;flex-wrap:wrap;gap:8px;}
 .temp-op{flex:1 1 calc(33% - 8px);min-width:96px;min-height:48px;padding:8px 10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;font:600 15px 'Inter',sans-serif;color:var(--ink);cursor:pointer;transition:border-color var(--ease), background var(--ease);}
 .temp-op:hover{border-color:var(--accent);}
-.temp-op[aria-pressed="true"]{background:#666EAE;border-color:#666EAE;color:#fff;}
+.temp-op[aria-pressed="true"]{background:var(--accent-fuerte);border-color:var(--accent-fuerte);color:#fff;}
 .temp-otro{margin-top:10px;}
 .temp-otro[hidden]{display:none;}
-.pantalla .temp-otro input[type=text]{padding:13px 14px;min-height:50px;border-radius:10px;}
+.pantalla .temp-otro input[type=text]{padding:13px 14px;min-height:50px;border-radius:14px;}
 #temp-resto-boton{margin-bottom:0;}
 
 /* ---- Pedidos (etapa 5, 02/11/2026, pedido.js) ----
@@ -253,11 +255,11 @@ button.aviso-item:hover{border-color:var(--accent);}
 .pantalla-pedido .helper{font-size:15px;}
 #motivo-otro{margin:0 0 12px;}
 #motivo-otro[hidden]{display:none;}
-.pantalla #motivo-otro input[type=text]{padding:13px 14px;min-height:50px;border-radius:10px;}
+.pantalla #motivo-otro input[type=text]{padding:13px 14px;min-height:50px;border-radius:14px;}
 .dias-grilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:0 0 16px;}
 .dia-op{min-height:48px;padding:8px 10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;font:600 15px 'Inter',sans-serif;color:var(--ink);cursor:pointer;transition:border-color var(--ease), background var(--ease);}
 .dia-op:hover{border-color:var(--accent);}
-.dia-op[aria-pressed="true"]{background:#666EAE;border-color:#666EAE;color:#fff;}
+.dia-op[aria-pressed="true"]{background:var(--accent-fuerte);border-color:var(--accent-fuerte);color:#fff;}
 .pantalla-pedido #dias-error:empty,.pantalla-pedido #motivo-error:empty{display:none;}
 
 /* ---- Guía (etapa 4, 02/11/2026) ---- */
@@ -272,20 +274,41 @@ button.aviso-item:hover{border-color:var(--accent);}
 .tarjeta-dia .dia-botones{margin-top:12px;}
 .tarjeta-dia .dia-error{margin:10px 0 0;}
 .pantalla-cierre .grupo{margin:18px 0;}
-.pantalla-cierre input[type=time],.pantalla-cierre input[type=number],.pantalla-cierre input[type=text]{padding:13px 14px;min-height:50px;border-radius:10px;}
-.pantalla-cierre .cierre-estrellas label.radio{font-size:18px;letter-spacing:2px;color:var(--accent);}
+.pantalla-cierre input[type=time],.pantalla-cierre input[type=number],.pantalla-cierre input[type=text]{padding:13px 14px;min-height:50px;border-radius:14px;}
+/* Las cinco estrellas en un renglón: se pintan hasta la elegida. El input queda encima, invisible, para el dedo y el teclado. */
+.pantalla-cierre .cierre-estrellas{display:flex;flex-wrap:wrap;}
+.cierre-estrellas legend{width:100%;}
+.pantalla-cierre .cierre-estrellas label.radio{position:relative;flex:1;max-width:64px;justify-content:center;min-height:56px;margin:0;padding:0;background:none;border:none;font-size:0;}
+.pantalla-cierre .cierre-estrellas label.radio::before{content:"★";font-size:38px;line-height:1;color:#D5D3E2;transition:color var(--ease);}
+.pantalla-cierre .cierre-estrellas label.radio:is(:has(input:checked),:has(~ label input:checked))::before{color:var(--clay);}
+.pantalla-cierre .cierre-estrellas label.radio input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.pantalla-cierre .cierre-estrellas label.radio:has(input:focus-visible){outline:2px solid var(--accent);border-radius:12px;}
 .guia-estado{background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-size:15px;line-height:1.45;}
 .guia-estado p{margin:0;}
 .guia-grupo{margin:18px 0;}
 .guia-grupo h2{font-size:17px;margin:0 0 8px;}
 .guia-modulo,.guia-leccion-fila{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:56px;text-align:left;padding:12px 14px;margin-bottom:8px;background:var(--paper);border:1px solid var(--line);border-radius:12px;font:15px 'Inter',sans-serif;color:var(--ink);cursor:pointer;}
 .guia-modulo-nombre{font-weight:700;}
+.guia-urgencia{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:0 0 20px;padding:14px 18px;border:none;border-radius:22px;background:#A8383F;color:#fff;font:400 14.5px/1.35 'Inter',sans-serif;text-align:left;cursor:pointer;}
+.guia-urgencia b{display:block;font:700 19px/1.2 'Baloo 2',sans-serif;}
+.guia-edades{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+@media (min-width:600px){ .guia-edades{grid-template-columns:repeat(3,minmax(0,1fr));} }
+.guia-edades h2{grid-column:1/-1;margin:0;}
+.guia-edades .guia-modulo{position:relative;justify-content:flex-end;min-height:134px;margin:0;border:none;border-radius:22px;overflow:hidden;}
+.guia-edades .guia-modulo:nth-of-type(4n+1){background:#FBE3E4;}
+.guia-edades .guia-modulo:nth-of-type(4n+2){background:#E7E8F8;}
+.guia-edades .guia-modulo:nth-of-type(4n+3){background:#FBEBD3;}
+.guia-edades .guia-modulo:nth-of-type(4n){background:#DFEFE4;}
+.guia-edades .guia-modulo-nombre{font:700 17px/1.2 'Baloo 2',sans-serif;}
+.guia-edades :is(.guia-modulo-detalle,.guia-modulo-avance){color:#4A4862;}
+.guia-edades .guia-modulo-avance.listo{color:#2E6140;}
+.guia-edad-dibujo{position:absolute;right:12px;top:8px;width:36px;height:54px;}
 .guia-modulo-detalle,.guia-modulo-avance{font-size:13px;color:var(--ink-soft);}
 .guia-modulo-avance.listo{color:var(--good);font-weight:600;}
 .guia-obligatorio{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--clay-soft);color:var(--clay-text);font-size:12px;font-weight:600;}
 .guia-leccion-fila{flex-direction:row;align-items:center;gap:12px;}
 .guia-leccion-fila small{display:block;font-size:13px;color:var(--ink-soft);margin-top:2px;}
-.guia-leccion-num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}
+.guia-leccion-num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-fuerte);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}
 /* El HTML de la lección (el de la guía original). */
 .guia-leccion{display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.5;margin:8px 0 18px;overflow-wrap:anywhere;}
 .guia-leccion h3{font-size:16px;margin:6px 0 0;}
@@ -343,16 +366,16 @@ button.aviso-item:hover{border-color:var(--accent);}
    para no chocar con los de la app; y "Para este sitting" (para-sitting.js). */
 .kit{display:flex;flex-direction:column;gap:10px;margin:0 0 18px;}
 .kit .kitnav{display:flex;flex-wrap:wrap;gap:6px;}
-.kit .kitnav button{font:600 14px 'Inter',sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;}
+.kit .kitnav button{font:600 14px 'Inter',sans-serif;border:1px solid var(--line);background:var(--suave);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;}
 .kit .kitnav button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:#fff;}
 .kit .sheet{border:1.5px solid var(--accent);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--paper);}
 .kit .sh-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;}
-.kit .sh-head h3{color:var(--accent);font-size:24px;margin:0;}
+.kit .sh-head h3{color:var(--accent-fuerte);font-size:24px;margin:0;}
 .kit .sh-head small{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--ink-soft);}
 .kit .sh-sub{color:var(--ink-soft);font-size:15px;margin:0;}
 .kit .sh-win{font-family:'Baloo 2',sans-serif;font-weight:600;font-size:19px;color:var(--clay);min-height:1.4em;margin:0;}
 .kit .chk{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
-.kit .chk button,.kit .words button{font:15px 'Inter',sans-serif;text-align:left;display:flex;gap:10px;align-items:center;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;cursor:pointer;}
+.kit .chk button,.kit .words button{font:15px 'Inter',sans-serif;text-align:left;display:flex;gap:10px;align-items:center;background:var(--suave);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;min-height:44px;cursor:pointer;}
 .kit .chk button::before,.kit .words button::before{content:"";flex:none;width:20px;height:20px;border:2px solid var(--accent);border-radius:5px;}
 .kit .chk button.on::before,.kit .words button.on::before{background:var(--accent);box-shadow:inset 0 0 0 3px var(--paper);}
 .kit .words button.on{text-decoration:line-through;color:var(--ink-soft);}
@@ -361,20 +384,20 @@ button.aviso-item:hover{border-color:var(--accent);}
 .kit .bingo button.on{background:var(--clay-soft);color:var(--ink-soft);}
 .kit .bingo button.on::after{content:"";position:absolute;inset:18%;border:3px solid var(--clay);border-radius:50%;}
 .kit .sopa{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;max-width:420px;}
-.kit .sopa button{font:500 16px ui-monospace,Menlo,monospace;aspect-ratio:1;min-width:0;padding:0;border:none;border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;}
+.kit .sopa button{font:500 16px ui-monospace,Menlo,monospace;aspect-ratio:1;min-width:0;padding:0;border:none;border-radius:6px;background:var(--suave);color:var(--ink);cursor:pointer;}
 .kit .sopa button.on{background:var(--clay);color:#fff;}
 .kit .words{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;}
-.kit .maze{width:100%;max-width:400px;height:auto;touch-action:none;background:var(--bg);border-radius:10px;}
-.kit .mini{align-self:flex-start;font:14px 'Inter',sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;}
+.kit .maze{width:100%;max-width:400px;height:auto;touch-action:none;background:var(--suave);border-radius:10px;}
+.kit .mini{align-self:flex-start;font:14px 'Inter',sans-serif;border:1px solid var(--line);background:var(--suave);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;}
 .kit .emos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
-.kit .emos button,.kit .dfeel button{font:600 14px 'Inter',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--bg);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:10px 4px;cursor:pointer;min-width:0;}
+.kit .emos button,.kit .dfeel button{font:600 14px 'Inter',sans-serif;display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--suave);color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:10px 4px;cursor:pointer;min-width:0;}
 .kit .emos button.on,.kit .dfeel button.on{border-color:var(--clay);background:var(--clay-soft);}
 .kit .emos svg{width:64px;height:64px;}
 .kit .dfeel{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
 .kit .dfeel svg{width:36px;height:36px;}
 .kit .dfeel button{font-size:12.5px;}
 .kit .ttt{display:grid;grid-template-columns:repeat(3,72px);gap:6px;}
-.kit .ttt button{width:72px;height:72px;font:700 35px 'Baloo 2',sans-serif;border:1.5px solid var(--accent);background:var(--paper);border-radius:10px;cursor:pointer;color:var(--accent);}
+.kit .ttt button{width:72px;height:72px;font:700 35px 'Baloo 2',sans-serif;border:1.5px solid var(--accent);background:var(--paper);border-radius:10px;cursor:pointer;color:var(--accent-fuerte);}
 .kit .ttt button.o{color:var(--clay);}
 .kit .diary{display:grid;grid-template-columns:1fr;gap:6px;}
 .kit .diary label{display:flex;flex-direction:column;gap:4px;margin:6px 0 0;}
@@ -406,7 +429,7 @@ button.aviso-item:hover{border-color:var(--accent);}
 .barra-ninera[hidden],body.escribiendo .barra-ninera{display:none;}
 .barra-ninera .tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;padding:4px 2px;background:none;border:none;color:var(--ink-soft);font:500 11.5px 'Inter',sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .barra-ninera .tab[hidden]{display:none;}
-.barra-ninera .tab[aria-current="page"]{color:#666EAE;font-weight:600;}
+.barra-ninera .tab[aria-current="page"]{color:var(--accent-fuerte);font-weight:600;}
 .barra-ninera .tab:focus-visible{outline-offset:-2px;}
 .icono{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;}
 .tab-numero{position:absolute;top:2px;left:calc(50% + 6px);min-width:18px;padding:0 5px;border-radius:9px;background:var(--clay-text);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;}
@@ -430,7 +453,7 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 /* El Perfil (rediseño, 23/11/2026): la tarjeta y los grupos de filas, como los ajustes del iPhone. Cada fila se toca
    entera (alto de 56 px o más) y lleva un ícono de línea, el título, el detalle y la flecha. */
 .pantalla-perfil h1{margin-bottom:14px;}
-.perfil-yo{display:flex;align-items:center;gap:14px;width:100%;padding:16px;background:var(--paper);border:1px solid var(--line);border-radius:20px;font:inherit;color:var(--ink);text-align:left;cursor:pointer;}
+.perfil-yo{display:flex;align-items:center;gap:14px;width:100%;padding:16px;background:var(--accent-fuerte);border:none;border-radius:24px;font:inherit;color:#fff;text-align:left;cursor:pointer;}
 .perfil-yo-fijo{cursor:default;}
 .avatar-caja{flex:none;display:grid;}
 .avatar,.avatar-foto{grid-area:1/1;width:58px;height:58px;border-radius:50%;}
@@ -439,12 +462,12 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .avatar-foto{object-fit:cover;border:1px solid var(--line);}
 .perfil-yo-texto{flex:1;min-width:0;overflow-wrap:anywhere;}
 .perfil-yo-texto b{display:block;font:700 19px/1.2 'Baloo 2',sans-serif;}
-.perfil-yo-texto small{display:block;margin-top:2px;color:var(--ink-soft);font-size:14px;}
-.perfil-grupo{margin-top:14px;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;}
-.perfil-grupo-titulo{margin:0;padding:12px 16px 4px;font:600 13px 'Inter',sans-serif;color:var(--ink-soft);}
-.fila-perfil{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;background:none;border:none;border-top:1px solid var(--line);font:500 15.5px 'Inter',sans-serif;color:var(--ink);text-align:left;cursor:pointer;}
-.perfil-grupo-titulo + .fila-perfil{border-top:none;}
-.fila-perfil > .icono{color:var(--accent);}
+.perfil-yo .chevron{color:#C9CCEE;}
+.perfil-yo-texto small{display:block;margin-top:2px;color:#E1E2F6;font-size:14px;}
+.perfil-grupo{margin-top:24px;}
+.perfil-grupo-titulo{margin:0;padding:0 0 4px;font:700 18px 'Baloo 2',sans-serif;}
+.fila-perfil{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 0;background:none;border:none;border-bottom:1px solid var(--line);font:500 15.5px 'Inter',sans-serif;color:var(--ink);text-align:left;cursor:pointer;}
+.fila-perfil > .icono{color:var(--accent-fuerte);}
 .fila-texto{flex:1;min-width:0;overflow-wrap:anywhere;}
 .fila-titulo{display:block;}
 .fila-texto small{display:block;margin-top:1px;color:var(--ink-soft);font-size:13.5px;font-weight:400;}
@@ -458,7 +481,7 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .pantalla-perfil .reintentar{margin:12px 0 4px;}
 .pantalla-perfil-editar h1{margin-bottom:16px;}
 .fila-fija{cursor:default;}
-.marca-accion{flex:none;padding:6px 12px;border-radius:999px;background:var(--accent-soft);color:#5D64A0;font-size:13px;font-weight:600;}
+.marca-accion{flex:none;padding:6px 12px;border-radius:999px;background:var(--accent-soft);color:#474E94;font-size:13px;font-weight:600;}
 
 /* La franja de arriba (index.html): tapa lo que se desplaza por debajo de la hora y la batería. Debajo de la pantalla de
    carga (50) y de los toasts y modales. */
@@ -505,7 +528,6 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .dia-hoy .dia-estado{margin:0 0 12px;padding:9px 12px;border-radius:12px;background:rgba(255,255,255,.12);font-size:14px;line-height:1.45;}
 .dia-hoy .dia-botones .helper{margin:0;text-align:center;font-size:14.5px;color:#E1E2F6;}
 .dia-llegar .btn.ancho{min-height:48px;background:rgba(255,255,255,.12);border-color:transparent;color:#fff;}
-.dia-hoy .btn.ancho,.pedido-tarjeta .btn.ancho{border-radius:14px;}
 .dia-llegar:not(:empty){margin-top:10px;}
 .dia-llegar .como-llegar{margin:10px 0 0;}
 .dia-hoy .dia-error{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#fff;}
@@ -530,7 +552,6 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .semana button:not(:disabled) i{background:var(--clay);}
 @media (prefers-reduced-motion: reduce){ .desliza-perilla,.desliza-texto{transition:none;} }
 /* La hoja de "Algo pasó": pegada abajo en el celular; más ancho, el cuadro del modal de siempre. */
-.hoja-opciones .btn.ancho{border-radius:14px;}
 .hoja-opciones .btn.ancho:not(.primary){color:var(--ink);}
 .hoja-olvidos{margin-top:18px;}
 .hoja .error-form{margin:12px 0 0;}

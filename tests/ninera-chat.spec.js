@@ -207,6 +207,25 @@ test.describe('chat con el equipo', () => {
     verificarLimpio(e);
   });
 
+  test('las respuestas rápidas se ponen en el campo sin pisar lo escrito ni mandarse solas; el campo crece', async ({ page }) => {
+    const e = await abrirChat(page);
+    const campo = page.locator('#chat-texto'), alto = () => campo.evaluate(x => x.offsetHeight);
+    await page.getByRole('button', { name: 'Tengo una duda' }).click();
+    await expect(campo).toHaveValue('Tengo una duda');
+    await expect(campo).toBeFocused();
+    await campo.fill('Llego bien.');
+    await page.evaluate(() => ponerRapidaChat('¡Gracias!'));
+    await expect(campo).toHaveValue('Llego bien. ¡Gracias!');
+    expect(e.escrituras.filter(w => w.tabla === 'rpc/ninera_enviar_mensaje')).toEqual([]);
+    const antes = await alto();
+    await campo.fill('uno\ndos\ntres');
+    expect(await alto()).toBeGreaterThan(antes + 20);
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(campo).toHaveValue('');
+    expect(await alto()).toBe(antes);
+    verificarLimpio(e);
+  });
+
   test('lo que escribe mientras se manda no se pierde', async ({ page }) => {
     const e = await abrirChat(page);
     e.demoraEscrituras = 500;
