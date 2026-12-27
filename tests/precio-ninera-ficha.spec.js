@@ -85,6 +85,8 @@ async function elegirNinera(page, texto, nombre) {
   await page.locator('#pnf-ninera-dropdown .autocomplete-item', { hasText: nombre }).click();
 }
 const guardar = page => page.locator('#pnf-guardar').click();
+// El pago se precarga con una lectura: sin esperarla, "Guardar" puede llegar antes y avisa que falta (CI, 27/12/2026).
+const pagoPrecargado = page => expect(page.locator('#pnf-pago')).not.toHaveValue('');
 
 /* ---------------- Ficha de la familia: la lista ---------------- */
 test.describe('ficha de la familia: la lista "Precio por niñera"', () => {
@@ -261,6 +263,7 @@ test.describe('ficha de la familia: "+ Agregar"', () => {
     await abrirFicha(page);
     await agregar(page);
     await elegirNinera(page, 'carla', 'Carla Ejemplo');
+    await pagoPrecargado(page);
     e.fallar = ({ tabla, metodo }) => {
       if (tabla !== 'precios_ninera_familia' || metodo !== 'POST') return undefined;
       e.db.precios_ninera_familia.push(precio(ID.fUno, ID.nCarla, 310, { nota: 'de la otra admin' }));
@@ -308,6 +311,7 @@ test.describe('ficha de la familia: "+ Agregar"', () => {
     await abrirFicha(page);
     await agregar(page);
     await elegirNinera(page, 'carla', 'Carla Ejemplo');
+    await pagoPrecargado(page);
     e.demoraEscrituras = 400;
     await page.locator('#pnf-guardar').dblclick();
     await expect(modal(page)).toHaveCount(0);
@@ -461,6 +465,7 @@ test.describe('ficha de la familia: los días previstos del fijo', () => {
     await abrirFicha(page);
     await agregar(page);
     await elegirNinera(page, 'carla', 'Carla Ejemplo');
+    await pagoPrecargado(page);
     await guardar(page);
     await expect(modal(page)).toHaveCount(0);
     await page.waitForTimeout(300);
@@ -475,6 +480,7 @@ test.describe('ficha de la familia: los días previstos del fijo', () => {
       ? r.fulfill({ status: 500, json: { code: 'XX000', message: 'falla simulada' } }) : r.fallback());
     await agregar(page);
     await elegirNinera(page, 'ana', 'Ana Ficticia');
+    await pagoPrecargado(page);
     await guardar(page);
     await expect(modal(page)).toHaveCount(0);
     await expect(toastMalo(page, 'se actualizan esta noche')).toBeVisible();
