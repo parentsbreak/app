@@ -505,12 +505,13 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .person-row .info .meta{font-size:11.5px;color:var(--ink-soft);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .person-row .badge-slot{width:130px;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:4px;}
 .person-row .rowbtns{display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;}
-@media (max-width:540px){
+/* Hasta 900 px (26/12/2026): en la tablet vertical, con el menú al costado, el nombre quedaba de 60 px y se partía. */
+@media (max-width:900px){
   .person-row{flex-wrap:wrap;row-gap:8px;}
   .person-row .badge-slot{flex-basis:100%;width:auto;order:2;flex-direction:row;align-items:center;flex-wrap:wrap;}
   .person-row .rowbtns{flex-basis:100%;justify-content:flex-start;order:3;}
-  .agendarow{flex-wrap:wrap;row-gap:4px;}
 }
+@media (max-width:540px){.agendarow{flex-wrap:wrap;row-gap:4px;}}
 .confirmbox.wide{max-width:640px;max-height:88vh;overflow-y:auto;}
 /* Nombres muy largos sin espacios (05/10/2026): que corten la línea en vez de estirar la ficha. */
 .confirmbox h2,.confirmbox .helper,.confirmbox td,.person-list .name,.agendarow{overflow-wrap:anywhere;}
@@ -646,8 +647,8 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 @media (max-width:760px){
   .mobile-topbar{display:flex;}
   .appshell{position:static;flex-direction:column;height:auto;padding-top:52px;}
-  .sidebar{position:fixed;top:0;left:0;height:100vh;width:250px;max-width:82vw;transform:translateX(-100%);transition:transform 220ms ease;z-index:50;box-shadow:0 0 40px rgba(0,0,0,.25);}
-  .sidebar.open{transform:translateX(0);}
+  .sidebar{position:fixed;top:0;left:0;height:100vh;width:250px;max-width:82vw;transform:translateX(-100%);transition:transform 220ms ease;z-index:50;}
+  .sidebar.open{transform:translateX(0);box-shadow:0 0 40px rgba(0,0,0,.25);} /* cerrado, la sombra asomaba como una franja gris */
   .sidebar-backdrop.show{display:block;}
   .notif-panel{top:58px;left:auto;right:8px;width:300px;max-width:calc(100vw - 16px);}
   .notif-btn.desktop{display:none;}
@@ -667,7 +668,9 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
      nativas de 13 px eran imposibles de tocar. */
   input[type=checkbox]{min-width:24px;min-height:24px;width:24px;height:24px;flex:none;accent-color:var(--accent);}
 }
-@media (max-width:640px){.grid2,.grid3{grid-template-columns:1fr;}.refrow{grid-template-columns:1fr;}.fichadl{grid-template-columns:1fr;}.hometiles{grid-template-columns:1fr;grid-auto-rows:auto;}.tile.hero{grid-column:span 1;grid-row:span 1;}}
+@media (max-width:640px){.inter-evt-horario{flex-wrap:wrap;}.inter-evt-horario select{padding-left:4px;padding-right:4px;min-width:0;}}
+@media (max-width:1024px){.fichadl-row textarea,#pedido-texto{font-size:16px;}} /* con menos, iPhone y iPad hacen zoom al tocar el campo */
+@media (max-width:640px){.grid2,.grid3{grid-template-columns:minmax(0,1fr);}.refrow{grid-template-columns:1fr;}.fichadl{grid-template-columns:1fr;}.hometiles{grid-template-columns:1fr;grid-auto-rows:auto;}.tile.hero{grid-column:span 1;grid-row:span 1;}}
 @media print{.subnav,.actions,.backbtn,button{display:none !important;}}
 @media (max-width:540px){
   .toaststack{top:auto;bottom:14px;right:14px;left:14px;}
@@ -693,21 +696,21 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
      el orden de los scripts es el mismo de siempre: primero esta librería, después comun.js
      (26/10/2026: helpers que comparte con la app de niñeras, ninera/index.html) y core.js. -->
 <script src="vendor/supabase-js-2.117.2.umd.js"></script>
-<script src="js/comun.js"></script>
-<script src="js/core.js"></script>
-<script src="js/auth.js"></script>
-<script src="js/app-shell.js"></script>
-<script src="js/finanzas.js"></script>
-<script src="js/juguetes.js"></script>
-<script src="js/agenda.js"></script>
-<script src="js/contratos.js"></script>
-<script src="js/marketing.js"></script>
-<script src="js/postulantes.js"></script>
-<script src="js/ninieras.js"></script>
-<script src="js/familias.js"></script>
-<script src="js/sittings.js"></script>
-<script src="js/intermediaciones.js"></script>
-<script src="js/pedidos.js"></script>
-<script src="js/bootstrap.js"></script>
+<script src="js/comun.js?v=81a9a2b3"></script>
+<script src="js/core.js?v=596abd33"></script>
+<script src="js/auth.js?v=5c0ab980"></script>
+<script src="js/app-shell.js?v=8e79b3f2"></script>
+<script src="js/finanzas.js?v=092503be"></script>
+<script src="js/juguetes.js?v=dd378399"></script>
+<script src="js/agenda.js?v=dcc47c98"></script>
+<script src="js/contratos.js?v=941790a5"></script>
+<script src="js/marketing.js?v=a5f15cd9"></script>
+<script src="js/postulantes.js?v=964ceed2"></script>
+<script src="js/ninieras.js?v=b2da7078"></script>
+<script src="js/familias.js?v=a636db97"></script>
+<script src="js/sittings.js?v=3bb2f18d"></script>
+<script src="js/intermediaciones.js?v=9f6a80ba"></script>
+<script src="js/pedidos.js?v=e8f07b8a"></script>
+<script src="js/bootstrap.js?v=0ad33953"></script>
 </body>
 </html>

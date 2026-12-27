@@ -5,7 +5,7 @@ description: Visión a largo plazo de Parents Break (19/10/2026) - apps de App S
 
 # Proyecto grande: apps y flujo de pedidos (19/10/2026, visión, sin fecha)
 
-Es parte de los Pendientes de `CLAUDE.md`: las mismas reglas de esa sección valen acá (sumar
+Es parte de `docs/pendientes.md`: las mismas reglas de esa sección valen acá (sumar
 con fecha, borrar lo que se hace, en el mismo PR).
 
 Es la dirección a largo plazo del sistema. No se construye de una: primero una propuesta

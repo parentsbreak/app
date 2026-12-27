@@ -104,14 +104,18 @@ test('entre el login y Hoy queda la pantalla de carga hasta que Hoy tiene sus da
 
 test('al cambiar de sección: el símbolo chico solo si tarda más de 300 ms', async ({ page }) => {
   const e = await abrirApp(page);
+  // Se mide a los cuántos ms apareció: con la máquina cargada la sección puede tardar más de 300 ms de verdad
+  // y ahí el símbolo sale bien (falló así en el CI, en Safari, el 27/12/2026). Antes de eso, nunca.
   await page.evaluate(() => {
-    window.__vioCarga = false;
-    new MutationObserver(() => { if (document.getElementById('carga-modulo')) window.__vioCarga = true; })
+    window.__cargaA = null;
+    const desde = performance.now();
+    new MutationObserver(() => { if (window.__cargaA === null && document.getElementById('carga-modulo')) window.__cargaA = performance.now() - desde; })
       .observe(document.body, { childList: true });
+    return setModulo('finanzas');
   });
-  await page.evaluate(() => setModulo('finanzas'));
   await esperarQuieta(page);
-  expect(await page.evaluate(() => window.__vioCarga)).toBe(false); // rápido: no se ve nada
+  const aparecio = await page.evaluate(() => window.__cargaA);
+  if (aparecio !== null) expect(aparecio).toBeGreaterThanOrEqual(290);
   e.demoraLecturas = 1500;
   const yendo = page.evaluate(() => setModulo(null));
   const ind = page.locator('#carga-modulo');

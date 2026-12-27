@@ -2331,7 +2331,7 @@ function abrirRecordatorioTemporada(){
   abrirModal(`
     <h2 style="margin:0 0 6px;padding-right:44px;">Pedir la temporada de Punta</h2>
     <div class="helper" style="margin:0 0 12px;">Mandales este mensaje a las niñeras por la lista de difusión. Lo que carguen se guarda solo en su ficha.${faltan?` Hoy hay ${faltan} sin temporada al día.`:''}</div>
-    <div style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;white-space:pre-wrap;font-size:14px;line-height:1.5;">${escaparHtml(mensajeDifusionTemporada())}</div>
+    <div style="background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.5;">${escaparHtml(mensajeDifusionTemporada())}</div>
     <div class="confirmbtns" style="margin-top:16px;">
       <a class="btn ghost" style="text-decoration:none;text-align:center;" href="https://wa.me/?text=${encodeURIComponent(mensajeDifusionTemporada())}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
       <button class="btn primary" onclick="copiarMensajeDifusionTemporada()">Copiar mensaje</button>

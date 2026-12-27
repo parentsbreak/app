@@ -723,7 +723,7 @@ function textoErrorEnvio(error){
     case 'pasado': return 'Este pedido es de un día que ya pasó.';
     case 'sin_familia': return TEXTO_PEDIDO_SIN_FAMILIA;
     case 'precio_invalido': return `El precio ${pedidoElegir?.s?.tipo==='traslado' ? 'por viaje' : 'por hora'} de ${quien} no es válido.`;
-    default: return `Error de conexión con la base: ${error?.message || error}`;
+    default: return textoErrorBase(error);
   }
 }
 

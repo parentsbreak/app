@@ -43,8 +43,8 @@ function iniciarRegistroErrores(cliente, puerta, pantalla){
   window.addEventListener('unhandledrejection', ev => {
     const r = ev.reason, msg = String((r && r.message) || r || '');
     if(esErrorDeConexion(msg)) return;
-    const linea = /\/(?:js|ninera)\/[\w./-]+:\d+/.exec((r && r.stack) || '');
-    registrarError('pantalla', linea ? linea[0] : 'promesa', (r && r.code) || null, msg);
+    const linea = /\/(?:js|ninera)\/[\w./-]+(?:\?v=\w+)?:\d+/.exec((r && r.stack) || '');
+    registrarError('pantalla', linea ? linea[0].replace(/\?v=\w+/, '') : 'promesa', (r && r.code) || null, msg);
   });
 }
 function esErrorDeConexion(msg){ return !navigator.onLine || /fetch|network|load failed|conexi|timeout|abort/i.test(msg); }

@@ -24,14 +24,14 @@ const ORDEN_SCRIPTS_NINERA = [
 const TODOS_LOS_SCRIPTS = [...new Set([...ORDEN_SCRIPTS, ...ORDEN_SCRIPTS_NINERA])];
 
 function scriptsDeIndex() {
-  return [...leer('index.html').matchAll(/<script\s+src="(js\/[^"]+)"/g)].map(m => m[1]);
+  return [...leer('index.html').matchAll(/<script\s+src="(js\/[^"?]+)[^"]*"/g)].map(m => m[1]);
 }
 
 // ninera/index.html pide sus archivos relativos a su carpeta: "js/base.js" es ninera/js/base.js
 // y "../js/comun.js" es el compartido. Se devuelven relativos a la raíz, como ORDEN_SCRIPTS_NINERA
 // (sin la librería de vendor/, que tiene su propio chequeo).
 function scriptsDeIndexNinera() {
-  return [...leer('ninera/index.html').matchAll(/<script\s+src="([^"]+)"/g)]
+  return [...leer('ninera/index.html').matchAll(/<script\s+src="([^"?]+)[^"]*"/g)]
     .map(m => m[1])
     .filter(src => !src.startsWith('../vendor/'))
     .map(src => src.startsWith('../') ? src.slice(3) : `ninera/${src}`);

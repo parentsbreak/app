@@ -2,7 +2,7 @@
 
 Este documento es para cualquier sesión nueva (Claude Code, Codex o un chat) que retome el trabajo. Complementa al `CLAUDE.md` de la raíz, no lo reemplaza:
 
-- `CLAUDE.md` tiene las reglas fijas, la arquitectura, las convenciones y la lista viva de pendientes. Es la fuente de verdad del sistema y se lee entero antes de tocar nada.
+- `CLAUDE.md` tiene las reglas fijas, la arquitectura, las convenciones y dónde está el resto (reglas por tema en `.claude/rules/`, pendientes en `docs/pendientes.md`). Es la fuente de verdad del sistema y se lee entero antes de tocar nada.
 - `docs/fase1/` tiene todo lo de la app de niñeras: reglas del negocio (`reglas-del-negocio.md`, obligatorio), alcance (`plan-fase1.md`), textos (`textos.md`, `textos-provisorios.md`), decisiones de diseño (`decisiones.md`) y el plan por etapas (`plan-implementacion.md`).
 - Este archivo cuenta **en qué estamos**, qué se decidió fuera del código desde el 08/11/2026 y **qué sigue**, con el plan detallado del rediseño de la app de niñeras.
 - La maqueta aprobada del rediseño está en `docs/maquetas/app-ninera.html`.
@@ -189,7 +189,7 @@ Rama `claude/ninera-esqueleto`. Plan ya aprobado por Diego el 23/11, con las not
 ### PR 3: la guía
 - Bug: el título de cada pregunta del repaso va **adentro** de la tarjeta.
 - Repaso de **a una pregunta por pantalla**, con barra de progreso y la explicación al contestar.
-- **Preguntas sin trampa**: reescribir en positivo las que preguntan "¿qué NO hacés?" (por ejemplo "Un chico convulsiona con fiebre. ¿Qué hacés?"), con la misma respuesta correcta reformulada. Listar en el PR cada pregunta antes y después: **el contenido es de Paulina y lo aprueba ella** antes del merge. Si cambia el contenido o la versión, actualizar también `app_config 'guia'` (las lecciones obligatorias) por migración, como dice el `CLAUDE.md`.
+- **Preguntas sin trampa**: reescribir en positivo las que preguntan "¿qué NO hacés?" (por ejemplo "Un chico convulsiona con fiebre. ¿Qué hacés?"), con la misma respuesta correcta reformulada. Listar en el PR cada pregunta antes y después: **el contenido es de Paulina y lo aprueba ella** antes del merge. Si cambia el contenido o la versión, actualizar también `app_config 'guia'` (las lecciones obligatorias) por migración, como dice `.claude/rules/ninera.md`.
 - **"0 de 7 leídas" después de firmar**: con la guía firmada y vigente, cada módulo muestra "Leída" con el check y la fecha de la firma; el contador aparece solo cuando falta algo (guía nueva, vencida o versión nueva).
 - **"Ver la guía como niñera"** desde el panel (en la ficha de la niñera o donde tenga más sentido), para que Paulina recorra todo (lecciones, repasos, firma de prueba) **sin que se guarde nada** en la base.
 
@@ -248,7 +248,7 @@ Diego no quiere probar paso a paso: el orquestador revisa lo visual y lo técnic
 
 ---
 
-## 10. Pendientes sueltos (además de los del `CLAUDE.md`)
+## 10. Pendientes sueltos (además de `docs/pendientes.md`)
 
 - **Suscripciones push viejas**: cuando Paulina, Delfina y Fede activen los avisos en la dirección nueva, borrar las de la dirección vieja (SQL B de `docs/mudanza-pages.md`, con respaldo y OK de Diego).
 - **Términos y condiciones**: falta el texto que se les manda a las madres nuevas. Lo arma el orquestador a fin de diciembre, partiendo de la página "Parents' Break: Información general y términos y condiciones" de setiembre. Más adelante, que la madre los acepte desde un link.

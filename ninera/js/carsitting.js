@@ -1,5 +1,5 @@
 // App de niñeras (fase 1, etapa 10, 02/11/2026): el carsitting (decisiones.md 6.7, textos.md 6). Textos en "tú".
-// La que hace traslados (Carsittings o Ambos en su perfil) carga una sola vez los datos del auto y de su licencia, con
+// La que hace traslados (Traslados o Ambos en su perfil) carga una sola vez los datos del auto y de su licencia, con
 // 7 fotos, y el equipo lo revisa. En el inicio, una tarjeta mientras falta (o si le pidieron corregir algo, con el
 // comentario); #carsitting es la pantalla (el link de los avisos) y la fila "Carsitting" del Perfil
 // vuelve a abrirla. Si ya estaba aprobada y lo actualiza, sigue aprobada mientras el equipo revisa lo nuevo.
@@ -64,7 +64,13 @@ async function cargarTarjetaCarsitting(){
 }
 
 /* ---- La pantalla (#carsitting) ---- */
-async function pantallaCarsitting(){
+// Se abre desde el inicio (o un aviso) o desde la fila del Perfil: "Volver" y el final llevan a donde estaba.
+let volverDeCarsitting = '#inicio';
+function abrirCarsittingDesdePerfil(){ return pantallaCarsitting('#perfil'); }
+function textoVolverCarsitting(){ return volverDeCarsitting === '#perfil' ? 'Volver al Perfil' : 'Volver al inicio'; }
+
+async function pantallaCarsitting(volver = '#inicio'){
+  volverDeCarsitting = volver;
   marcarRuta('#carsitting');
   mostrarCargaNinera();
   let c;
@@ -72,13 +78,13 @@ async function pantallaCarsitting(){
     c = await leerCarsittingNinera();
   }catch(err){
     console.error('[carsitting] al abrir', err);
-    pintarMensajeNinera(FALLA_CARGAR_CARSITTING, `<button type="button" class="btn primary ancho" onclick="pantallaCarsitting()">Reintentar</button>
-      <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>`);
+    pintarMensajeNinera(FALLA_CARGAR_CARSITTING, `<button type="button" class="btn primary ancho" onclick="pantallaCarsitting(volverDeCarsitting)">Reintentar</button>
+      <button type="button" class="link-boton" onclick="irA(volverDeCarsitting)">Volver</button>`);
     return;
   }
   if(carsittingNineraSinMigrar || !c) return renderInicio();
   if(!c.hace_traslados){
-    pintarMensajeNinera('Esto es para las que realizan traslados. Si los haces, márcalo en Servicios, en tu Perfil.', '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
+    pintarMensajeNinera('Esto es para las que realizan traslados. Si los haces, márcalo en Servicios, en tu Perfil.', `<button type="button" class="btn primary ancho" onclick="irA(volverDeCarsitting)">${textoVolverCarsitting()}</button>`);
     return;
   }
   fotosCarsittingElegidas = {};
@@ -110,16 +116,17 @@ async function pantallaCarsitting(){
       ${FOTOS_CARSITTING.map(([clave, etiqueta]) => `<div class="field">
         <label for="cs-foto-${clave}">${escaparHtml(etiqueta)}</label>
         ${fotos[clave] ? '<p class="helper cs-foto-ya">Ya la cargaste. Elige otra solo si quieres cambiarla.</p>' : ''}
-        <input type="file" id="cs-foto-${clave}" accept="image/*" onchange="elegirFotoCarsitting(${argJs(clave)}, this)">
+        ${htmlElegirFoto({ id: `cs-foto-${clave}`, que: etiqueta, alElegir: 'elegirFotoCarsitting', cargada: !!fotos[clave] })}
       </div>`).join('')}
     </fieldset>
     <p class="error-form" id="cs-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCarsitting())">Enviar</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
+    <button type="button" class="link-boton" onclick="irA(volverDeCarsitting)">Volver</button>
   </main>`);
 }
 
-function elegirFotoCarsitting(clave, input){
+function elegirFotoCarsitting(input){
+  const clave = input.id.replace('cs-foto-', '');
   const archivo = input.files && input.files[0];
   if(archivo) fotosCarsittingElegidas[clave] = archivo;
   else delete fotosCarsittingElegidas[clave];
@@ -187,6 +194,6 @@ async function enviarCarsitting(){
   }
   fotosCarsittingElegidas = {};
   fotosCarsittingSubidas = {};
-  await terminarGuardadoNinera(vigente, '¡Listo! El equipo va a revisar los datos del auto.', '#inicio', () => pintarMensajeNinera('¡Listo! Gracias.', `<p class="helper">El equipo lo va a revisar.</p>
-    <button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>`));
+  await terminarGuardadoNinera(vigente, '¡Listo! El equipo va a revisar los datos del auto.', volverDeCarsitting, () => pintarMensajeNinera('¡Listo! Gracias.', `<p class="helper">El equipo lo va a revisar.</p>
+    <button type="button" class="btn primary ancho" onclick="irA(volverDeCarsitting)">${textoVolverCarsitting()}</button>`));
 }
