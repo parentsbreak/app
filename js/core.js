@@ -1960,6 +1960,7 @@ let borradoresEnBase = true;
 const BORRADOR_BASE_CADA_MS = 5000;
 const vaABase = clave => clave.startsWith('entrevista:') && !clave.includes('~');
 const subidasBorrador = new Map(); // clave -> { timer, ultima }
+const borradosEnBase = new Map(); // clave -> cuándo se borró: una lectura que se adelanta al borrado no lo ofrece de nuevo
 const faltaTablaBorradores = error => !!error && (error.code==='PGRST205' || error.code==='42P01');
 function programarBorradorEnBase(clave, armar, ahora=false){
   if(!borradoresEnBase || !vaABase(clave) || !session?.user?.id) return;
@@ -1969,6 +1970,7 @@ function programarBorradorEnBase(clave, armar, ahora=false){
     subidasBorrador.set(clave, { ultima: Date.now() });
     const datos = armar();
     if(!datos || !session?.user?.id) return;
+    borradosEnBase.delete(clave);
     try{
       const { error } = await sb.from('borradores').upsert({ usuaria: session.user.id, clave, datos, actualizado_at: new Date().toISOString() }, { onConflict: 'usuaria,clave' });
       if(faltaTablaBorradores(error)) borradoresEnBase = false;
@@ -1982,6 +1984,7 @@ function borrarBorradorEnBase(clave){
   const previa = subidasBorrador.get(clave);
   if(previa){ clearTimeout(previa.timer); subidasBorrador.delete(clave); }
   if(!borradoresEnBase || !vaABase(clave) || !session?.user?.id) return;
+  borradosEnBase.set(clave, Date.now());
   sb.from('borradores').delete().eq('usuaria', session.user.id).eq('clave', clave)
     .then(({ error })=>{ if(faltaTablaBorradores(error)) borradoresEnBase = false; else if(error) console.warn('[borrador] no se pudo borrar en la base:', error.message); },
           e=>console.warn('[borrador] no se pudo borrar en la base:', e?.message || e));
@@ -1996,6 +1999,7 @@ async function traerBorradorDeLaBase({ clave, prefijo }){
     const { data, error } = await q;
     if(error){ if(faltaTablaBorradores(error)) borradoresEnBase = false; return null; }
     const f = (data||[])[0];
+    if(f && new Date(f.actualizado_at).getTime() <= borradosEnBase.get(f.clave)) return null;
     return f ? { clave: f.clave, datos: { ...(f.datos||{}), guardadoEl: f.actualizado_at } } : null;
   }catch(e){ return null; }
 }
