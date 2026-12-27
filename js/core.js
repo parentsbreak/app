@@ -4,9 +4,11 @@
 // pantalla en blanco (antes: "supabase is not defined" y nada más).
 const sb = (typeof supabase !== 'undefined' && typeof supabase.createClient === 'function')
   ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, experimental: { passkey: true } }
+      auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, experimental: { passkey: true } },
+      global: typeof fetchConRegistro === 'function' ? { fetch: fetchConRegistro } : {},
     })
   : null;
+if(typeof iniciarRegistroErrores === 'function') iniciarRegistroErrores(sb, 'panel', () => (typeof moduloActivo !== 'undefined' && moduloActivo) || 'hoy');
 
 /* ---- Pantalla de carga y error de arranque (05/10/2026, E4) ----
    Mientras arranca, se busca la sesión o se entra, se ve el símbolo latiendo (el HTML

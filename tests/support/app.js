@@ -292,7 +292,7 @@ async function abrirApp(page, opciones = {}) {
  *     y navigator.standalone del iPhone); false, abierta en el navegador
  */
 async function abrirAppNinera(page, opciones = {}) {
-  const { datos = {}, ninera = ID.nAna, sesion = true, ahora = '2026-10-04T12:00:00-03:00', ruta = '/ninera/', instalada = true, consulta = '', funciones = {}, baseSinMigrar = false } = opciones;
+  const { datos = {}, ninera = ID.nAna, sesion = true, ahora = '2026-10-04T12:00:00-03:00', ruta = '/ninera/', instalada = true, consulta = '', funciones = {}, baseSinMigrar = false, notch = false } = opciones;
   const estado = crearEstado(datos);
   Object.assign(estado.funciones, funciones);
   if (sesion) {
@@ -356,6 +356,17 @@ async function abrirAppNinera(page, opciones = {}) {
     };
     Object.defineProperty(navigator, 'standalone', { value: instalada, configurable: true });
   }, instalada);
+  // notch (rediseño, 23/11/2026): Chromium no tiene safe-area; la app usa --sa-top / --sa-bottom (estilos.css) y
+  // acá se pisan con lo de un iPhone 15 (47 px arriba, 34 abajo), como si env() los devolviera.
+  // Cuando corre el script todavía no hay <html>: se pone apenas existe.
+  if (notch) await page.addInitScript(() => {
+    const poner = () => {
+      document.documentElement.style.setProperty('--sa-top', '47px');
+      document.documentElement.style.setProperty('--sa-bottom', '34px');
+    };
+    if (document.documentElement) poner();
+    else new MutationObserver((_, obs) => { if (document.documentElement) { obs.disconnect(); poner(); } }).observe(document, { childList: true });
+  });
 
   await page.goto(ruta + consulta);
   await esperarQuieta(page);
@@ -389,7 +400,7 @@ function crearEstado(datos) {
     (db.pedidos_whatsapp = db.pedidos_whatsapp || []).push(fila);
     return { json: { pedido: fila } };
   } };
-  return { escrituras: [], errores: [], noSimulados: [], db, demoraEscrituras: 0, demoraLecturas: 0, fallar: null, rpc: {}, funciones, maxFilas: 1000 };
+  return { escrituras: [], errores: [], erroresRegistrados: [], noSimulados: [], db, demoraEscrituras: 0, demoraLecturas: 0, fallar: null, rpc: {}, funciones, maxFilas: 1000 };
 }
 
 /**
@@ -467,7 +478,24 @@ async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahor
     const metodo = req.method();
     if (!url.hostname.startsWith(REF_PROD + '.')) { estado.noSimulados.push(metodo + ' ' + req.url()); return route.abort(); }
 
+    // El registro de errores (27/12/2026) va aparte: no es una escritura que el test haya pedido.
+    if (url.pathname === '/rest/v1/rpc/registrar_error') {
+      estado.erroresRegistrados.push(req.postDataJSON());
+      return estado.registroCaido ? route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no existe' } }) : route.fulfill({ status: 204, body: '' });
+    }
+
     if (url.pathname.startsWith('/auth/v1/')) {
+      // Cambiar la contraseña desde el Perfil de la niñera (rediseño, 23/11/2026): PUT /auth/v1/user se anota y pasa
+      // por estado.fallar como el login ({status, code, message}: por ejemplo 'reauthentication_needed').
+      if (url.pathname === '/auth/v1/user' && metodo === 'PUT') {
+        let cuerpo; try { cuerpo = req.postDataJSON(); } catch { cuerpo = req.postData(); }
+        const falla = estado.fallar && estado.fallar({ tabla: url.pathname, metodo, cuerpo, params: Object.fromEntries(url.searchParams) });
+        if (falla === 'red') return route.abort('failed');
+        if (falla) return route.fulfill({ status: falla.status || 400, json: { code: falla.status || 400, error_code: falla.code || 'unexpected_failure', msg: falla.message || 'falla simulada', message: falla.message || 'falla simulada' } });
+        if (estado.demoraEscrituras) await new Promise(r => setTimeout(r, estado.demoraEscrituras));
+        estado.escrituras.push({ tabla: url.pathname, metodo, params: url.search, cuerpo });
+        return route.fulfill({ json: usuario });
+      }
       if (url.pathname === '/auth/v1/user') return route.fulfill({ json: usuario });
       // Login y cerrar sesión quedan anotados (app de niñeras, 26/10/2026: el test mira con qué
       // mail entra y que cierre solo este dispositivo) y pasan por estado.fallar como una

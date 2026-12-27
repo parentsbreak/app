@@ -31,20 +31,20 @@ seguir. Sin datos reales: solo "Familia (práctica)" (inventada) y textos invent
 ## 2. Avisos obligatorios (etapas 1 y 9)
 - [ ] iPhone: al entrar sale "Activa los avisos" sin "Ahora no" → tocar "Activar" muestra el permiso de iOS; aceptar → pasa al inicio.
 - [ ] Compu: ficha de la niñera > estado de la app → dice que tiene la app y los avisos activados.
-- [ ] iPhone: cerrar sesión y volver a entrar → no vuelve a pedir los avisos (ya están activos) y no queda el celular duplicado en push (Mi cuenta > cerrar sesión borra el de este celular).
+- [ ] iPhone: cerrar sesión y volver a entrar → no vuelve a pedir los avisos (ya están activos) y no queda el celular duplicado en push (Perfil > Cerrar sesión borra el de este celular).
 - [ ] (Al final de todo, opcional) Ajustes > Notificaciones > Parents' Break > desactivar y abrir la app → sale la pantalla con los pasos de Ajustes; seguirlos y tocar "Ya los activé" → vuelve al inicio. "Seguir sin avisos" deja el aviso rojo fijo arriba.
 
 ## 3. Perfil y foto (etapa 2)
-- [ ] iPhone: "Completa esto una sola vez" (o "Mi perfil" si ya lo completó): servicios, zonas y una cuenta bancaria inventada (0001234567) → guarda y vuelve al inicio sin perder lo escrito si el teclado tapa un campo.
+- [ ] iPhone: "Completa esto una sola vez" (o Perfil > Servicios, Zonas y Cobro si ya lo completó): servicios, zonas y una cuenta bancaria inventada (0001234567) → guarda y vuelve al inicio sin perder lo escrito si el teclado tapa un campo.
 - [ ] iPhone: subir una foto sacada en el momento con la cámara (no de la galería) → se sube aunque el iPhone la saque en HEIC; si no, el aviso dice qué formatos van (JPG, PNG o WEBP).
 - [ ] Compu: ficha de la niñera > "Perfil completado en la app" con la fecha y la foto propuesta > "Descartar" → la foto se va y el CV sigue con la de antes.
-- [ ] iPhone: "Mi perfil" > cambiar la zona y guardar con datos móviles (sin Wi-Fi) → guarda; la ficha del panel muestra "editó el perfil" con la hora.
+- [ ] iPhone: Perfil > Zonas > cambiar la zona y guardar con datos móviles (sin Wi-Fi) → guarda; la ficha del panel muestra "editó el perfil" con la hora.
 
 ## 4. Guía y firma (etapa 4)
 - [ ] iPhone: tarjeta de la guía en el inicio > leer Protocolos y RCP hasta el final con "Ya lo leí" → cada una queda marcada y pasa a la siguiente.
 - [ ] iPhone: los dos repasos, primero con una respuesta mal y después bien → la mal avisa y deja reintentar; la bien la aprueba.
 - [ ] iPhone: completar el resto de las obligatorias y firmar con el dedo → el trazo se ve bien, la página no se mueve al firmar, "Borrar" limpia; al mandar dice que quedó firmada.
-- [ ] iPhone: "Mi perfil" > RCP presencial > foto del certificado (con la cámara) → se sube y queda en el perfil.
+- [ ] iPhone: Perfil > RCP > foto del certificado (con la cámara) → se sube y queda en el perfil.
 - [ ] Panel en el iPhone (Safari): ficha de la niñera > fila "Guía" > "Ver firma" y "Ver certificado" → Safari abre la imagen (no la bloquea como ventana emergente).
 
 ## 5. Carsitting (etapa 10)
@@ -115,7 +115,14 @@ Con un tercer pedido de sitting de práctica para mañana, asignado a "Niñera (
 - [ ] Panel en el iPhone (Safari): el mismo CV > "Compartir" > WhatsApp → llega el PNG entero y nítido (abrirlo en el chat).
 - [ ] Panel en el iPhone: mandar un pedido nuevo de práctica y responder "Puedo" desde la app; en "Pedidos en curso" > "Perfiles para la madre" > "Compartir el CV de [niñera]" → WhatsApp recibe el CV (con una segunda niñera de práctica, los dos juntos). Después cancelar ese pedido.
 
-## 12. Al terminar
+## 12. La barra de abajo y el Perfil (rediseño, 23/11/2026)
+- [ ] iPhone (app instalada): en cada pantalla, el título y la campanita quedan debajo de la hora y la batería (también en el login, el cierre y la firma) → nada tapado arriba.
+- [ ] iPhone: la barra de abajo (Inicio, Mensajes, Guía, Perfil) queda arriba de la rayita de abajo y no tapa lo último del inicio al llegar al final.
+- [ ] iPhone: Mensajes > tocar el cuadro → el teclado abre, la barra se va y el cuadro queda a la vista; "Enviar" manda al primer toque; al cerrar el teclado la barra vuelve.
+- [ ] Compu: mandarle un mensaje por el chat con la app abierta en el inicio → el número de Mensajes sube solo, sin recargar.
+- [ ] Perfil > Avisos dice "Activados" (o "Apagados" con "Activarlos"); Perfil > Cambiar contraseña con una nueva → entra con la nueva después de cerrar sesión (con "Secure password change" apagado en Supabase).
+
+## 13. Al terminar
 - [ ] Ningún sitting ni traslado de práctica quedó marcado cobrado ni pagado (Por cobrar / Por pagar).
 - [ ] Anotar lo que falló y pasárselo a Claude para un PR por cada cosa.
 - [ ] Diego borra los datos de práctica con respaldo previo y su OK (`decisiones.md` 4.17), si no se van a usar más.
