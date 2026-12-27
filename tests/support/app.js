@@ -415,7 +415,8 @@ function crearEstado(datos) {
 async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahora, baseSinMigrar = false, sinEtapa5 = false, sinEtapa6 = false, sinEtapa4 = false, sinEtapa8 = false, sinEtapa10 = false, sinEtapa11 = false, sinEtapa11b = false, sinCv = false, sesionNinera = null, tablasSinMigrar = [] }) {
   const { db } = estado;
   const rls = reglasEtapa3(db, sesionNinera);
-  page.on('console', m => { if (m.type() === 'error') estado.errores.push('consola: ' + m.text()); });
+  // Safari anota el `preconnect` que corta la red de los tests; los pedidos de verdad se simulan igual. "Load failed" es su "Failed to fetch".
+  page.on('console', m => { if (m.type() === 'error' && !/^Failed to preconnect to /.test(m.text())) estado.errores.push('consola: ' + m.text().replace('Load failed', 'Failed to fetch')); });
   page.on('pageerror', e => estado.errores.push('excepción: ' + e.message));
 
   if (ahora) await page.clock.setFixedTime(new Date(ahora));
@@ -702,6 +703,11 @@ async function prepararPagina(page, estado, { usuario, claveSesion, sesion, ahor
     if (rechazo) {
       estado.rechazadas = (estado.rechazadas || 0) + 1;
       return route.fulfill({ status: rechazo.status, json: { code: rechazo.code, details: null, hint: null, message: rechazo.message } });
+    }
+    // asignaciones.familia_id es obligatorio (26/12/2026): la base rechaza un fijo sin familia.
+    if (tabla === 'asignaciones' && metodo === 'POST' && [].concat(cuerpo).some(f => f.familia_id == null)) {
+      estado.rechazadas = (estado.rechazadas || 0) + 1;
+      return route.fulfill({ status: 400, json: { code: '23502', message: 'null value in column "familia_id" of relation "asignaciones" violates not-null constraint' } });
     }
     estado.escrituras.push({ tabla, metodo, params: Object.fromEntries(params), cuerpo });
     // Lo que pone la base: precios_ninera_familia nace con creado_en y actualizado_en, y un trigger

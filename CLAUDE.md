@@ -214,6 +214,8 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   principales (verifica lo que se manda a la base).
 - `tests/fijos.spec.js`: vigencia de los fijos, cambio de niñera desde una fecha, registros
   vinculados a la asignación, historial de sittings, app nueva con base sin migrar.
+- `tests/horarios-medianoche.spec.js` (26/12/2026): fijos que pasan la medianoche (editar el horario, crearlo desde la ficha de la
+  familia, registrar un día) y el aviso de doble reserva con esos horarios y con los días de al lado, contra la cuenta minuto a minuto.
 - `tests/fechas.spec.js`: "hoy" a las 22:30, fin de mes y de año, semanas que cruzan de mes,
   celular con otra zona horaria.
 - `tests/finanzas.spec.js`: resumen del mes (facturado, cobrado, por cobrar, por pagar,
@@ -303,6 +305,10 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   Revisado, editar sittings, gastos extra, gastos generales y saldos, historial, base sin migrar).
 - `tests/intermediaciones.spec.js`: colocación de Enrique con una persona externa (sin
   `ninera_id`) o con una niñera de la lista, errores, doble toque, historial y ficha.
+- `tests/fijo-familia-nueva.spec.js` (26/12/2026): fijo de la Agenda con una familia que no está cargada (ficha ahí mismo, nombre
+  parecido o con un espacio, doble toque, otra admin que ya la creó, familias sin leer, base que falla, escape, 390 px) y el fijo desde un registro sin familia.
+- `tests/finanzas-lecturas.spec.js` (26/12/2026): cada lectura de Finanzas que falla (gastos extra, sus sittings, familias, niñeras,
+  fijos, saldo a favor, intermediaciones, lo que absorbe Parents Break): error y Reintentar, nunca un total incompleto.
 - `tests/finanzas-arreglos.spec.js`: copiar cuenta y monto en Por pagar, "Falta la cuenta", resumen
   sin semanas en curso y con meses anteriores, puntito rojo por eventos, error y Reintentar.
 - `tests/intermediaciones-lista.spec.js`: Intermediaciones en una pantalla (lista con tipo, fecha, monto y
@@ -696,6 +702,9 @@ reporte.
 - "Termina al día siguiente" (21/10/2026): con la casilla, el fin va antes que el inicio (o igual:
   24 h). Si no, `cruceMedianocheMalMarcado()` (core.js) avisa y no deja guardar, y `horasSitting()`
   devuelve null; antes se sumaban 24 h y se cobraban 26 horas.
+- Fijos que pasan la medianoche (26/12/2026): el fijo no guarda la casilla; un fin igual o antes del inicio es del día siguiente
+  (`fijoCruzaMedianoche`, core.js; en la base, `generar_previstos_fijos`). La doble reserva (`rangosSolapan`) usa la misma regla y mira
+  también el día anterior y el siguiente.
 - Precio a mano con motivo (21/10/2026): si el precio de un sitting no es el de la tarifa, el
   registro pide por qué (`precio_motivo`: descuento, extra, sin_servicio, otro); "Editar
   movimiento" lo pide si se cambia el monto. Sin la columna se guarda igual y se avisa
@@ -1045,6 +1054,10 @@ reporte.
   a la niñera y resta del resultado del mes. Los gastos van SIEMPRE aparte del precio: la app
   muestra "Traslado $X + gastos $Y = $Z" (`textoTotalConGastos`, core.js) y el PDF un único
   "Total a pagar" con la cuenta para transferir (app_config 'cuenta_cobro').
+- Fijos (26/12/2026): necesitan la familia cargada (`asignaciones.familia_id` es obligatorio). Desde la Agenda se crea ahí
+  mismo (`abrirFamiliaNuevaFijo`); si las familias no se pudieron leer, no se ofrece crear (sería una repetida).
+- Lecturas de Finanzas (26/12/2026): toda lectura que entra en un total o en el período de una tarjeta devuelve su `error` y la
+  pantalla muestra Reintentar. Nunca `|| []` ni `0` en silencio.
 - Fijos (13/10/2026): no se crean sin hora de inicio (no se generan solos) ni, si son de
   traslado, sin `cobro_traslado` y `pago_traslado` (`problemaFijoNuevo`, core.js); al crear uno
   se avisa si ya hay uno vigente igual (`avisarSiFijoDuplicado`).
@@ -1349,7 +1362,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   (fase 1, etapa 10).
 
 ### Errores encontrados en la auditoría (21/10/2026)
-- "Editar horarios futuros" (`guardarHorarioAsignacionFija`) no permite fijos que cruzan medianoche.
 - Finanzas: el balance termina siempre en el mes actual aunque se navegue a otro, y el subtítulo
   del margen no cambia de mes.
 - `chequearFijoNuevoContraTodo` corre dentro de un loop por día (fijo con horario por día);
@@ -1371,6 +1383,16 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,
   27/10/2026): conviene una vista o RPC con los conteos por niñera (30 días, total, última fecha).
+
+### Encontrado en la revisión del 26/12/2026
+- Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
+  Son lecturas rechazadas, pero hay que simular con `context.route`.
+- Avisos de doble reserva de más (solo avisan): `chequearDobleReservaDB` (core.js) cuenta los registros cancelados, los días pausados y el
+  día de un fijo que hizo una reemplazante; y un sitting nuevo con "es fijo" (sittings.js) choca con el registro recién guardado.
+- `chequearFamiliaYaCubierta` (core.js) mira solo el mismo día: no ve a otra niñera en la madrugada siguiente.
+- "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
+- Los errores del navegador no quedan en ningún lado: guardarlos en una tabla y avisarle a Diego antes de que entren niñeras reales.
+- El respaldo diario no incluye los archivos de Storage (fotos, tickets, firmas).
 
 ### WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de
