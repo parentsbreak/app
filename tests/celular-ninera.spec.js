@@ -128,7 +128,7 @@ test.describe('edición de una niñera vieja sin celular', () => {
     await expect(modal(page)).toHaveCount(0);
     await expect(toasts(page).last()).toHaveText('Cambios guardados.');
     expect(ediciones(e)).toHaveLength(1);
-    expect(ediciones(e)[0].cuerpo).toMatchObject({ telefono: '099 000 009', tipo: 'Niñera' });
+    expect(ediciones(e)[0].cuerpo).toEqual({ telefono: '099 000 009' });
     verificarLimpio(e);
   });
 
@@ -152,7 +152,7 @@ test.describe('edición de una niñera vieja sin celular', () => {
     await guardar(page);
     await expect(modal(page)).toHaveCount(0);
     expect(ediciones(e)).toHaveLength(1);
-    expect(ediciones(e)[0].cuerpo).toMatchObject({ telefono: null, tipo: 'Traslados' });
+    expect(ediciones(e)[0].cuerpo).toEqual({ tipo: 'Traslados' });
     verificarLimpio(e);
   });
 });
