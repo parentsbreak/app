@@ -8,7 +8,7 @@ const PUERTO = Number(process.env.PUERTO_TESTS || 4173);
 
 // Lo que corre también en el motor de Safari (27/12/2026): las apps de niñeras y de madres, que se usan
 // desde el iPhone, y lo básico del panel. Va aparte de la suite completa, que sigue en Chromium.
-const EN_SAFARI = /((?:ninera|familia)-[\w-]+|arranque|humo|login-alcanzable|modo-claro|red-cortada)\.spec\.js$/;
+const EN_SAFARI = /((?:ninera|madre)-[\w-]+|arranque|humo|login-alcanzable|modo-claro|red-cortada)\.spec\.js$/;
 
 module.exports = defineConfig({
   testDir: './tests',
