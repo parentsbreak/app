@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   playwright:
-    runs-on: ubuntu-latest
+    # Fija en 24.04 (26/12/2026): ubuntu-latest pasó a 26.04 y Playwright 1.56.1 no instala Chromium ahí. Se puede subir
+    # junto con la versión de Playwright.
+    runs-on: ubuntu-24.04
     # 25 minutos (27/10/2026): con 15, dos corridas se cancelaron porque instalar Chromium tardó 10.
     timeout-minutes: 40
     steps:
@@ -22,11 +24,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright test --project=escritorio
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: reporte-playwright
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # La app de niñeras y lo básico del panel en el motor de Safari (27/12/2026): es lo que usan todas en el iPhone.
+  safari:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --project=iphone
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reporte-safari
           path: |
             playwright-report/
             test-results/
