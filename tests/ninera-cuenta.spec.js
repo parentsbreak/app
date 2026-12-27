@@ -101,8 +101,8 @@ const RUIDO_RED = /Failed to load resource|ERR_FAILED|Failed to fetch/;
 // worker por unos de mentira. permiso: lo que responde requestPermission; suscripta: el registro ya
 // tiene una suscripción (y su endpoint quedó guardado en la base desde este celular). bloqueado: el
 // permiso ya está en 'denied' al abrir (Notification.permission), como un celular donde lo bloqueó antes.
-async function fingirAvisos(page, { permiso = 'granted', suscripta = false, bloqueado = false } = {}) {
-  await page.addInitScript(({ permiso, suscripta, bloqueado, uid }) => {
+async function fingirAvisos(page, { permiso = 'granted', suscripta = false, bloqueado = false, sinPush = false } = {}) {
+  await page.addInitScript(({ permiso, suscripta, bloqueado, sinPush, uid }) => {
     const suscripcion = {
       endpoint: 'https://push.ejemplo.test/suscripcion-1',
       toJSON() { return { endpoint: this.endpoint, keys: { p256dh: 'clave-p256dh-ficticia', auth: 'clave-auth-ficticia' } }; },
@@ -128,9 +128,11 @@ async function fingirAvisos(page, { permiso = 'granted', suscripta = false, bloq
     };
     navigator.serviceWorker.register = async () => registro;
     navigator.serviceWorker.getRegistration = async () => registro;
+    if (!window.Notification) window.Notification = {}; // el motor de Safari de los tests no trae avisos
+    if (sinPush) delete window.PushManager; else if (!window.PushManager) window.PushManager = {};
     Object.defineProperty(Notification, 'permission', { get: () => permisoActual, configurable: true });
     Notification.requestPermission = async () => { window.__pedidosDePermiso++; permisoActual = permiso; return permiso; };
-  }, { permiso, suscripta, bloqueado, uid: USUARIO_NINERA.id });
+  }, { permiso, suscripta, bloqueado, sinPush, uid: USUARIO_NINERA.id });
 }
 
 // Pasa la pantalla obligatoria de avisos como lo haría quien no puede activarlos: toca "Activar avisos",
@@ -487,8 +489,7 @@ test.describe('instalar la app', () => {
 
   test('en el navegador del iPhone (sin avisos): el inicio pide instalarla en vez de "Avisos apagados"', async ({ page }) => {
     // Safari sin instalar no tiene PushManager.
-    await page.addInitScript(() => { delete window.PushManager; });
-    const e = await abrir(page, { instalada: false });
+    const e = await abrir(page, { instalada: false }, { sinPush: true });
     await page.getByRole('button', { name: 'Ya la instalé' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await expect(page.locator('#inicio-avisos')).toContainText('Instala la app para recibir los pedidos.');
@@ -499,8 +500,12 @@ test.describe('instalar la app', () => {
     verificarLimpio(e);
   });
 
-  test('"Copiar el link" copia la dirección de la app; si el portapapeles no anda, la muestra para copiar a mano', async ({ page, context }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test('"Copiar el link" copia la dirección de la app; si el portapapeles no anda, la muestra para copiar a mano', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    else await page.addInitScript(() => { // el motor de Safari de los tests no deja leer el portapapeles
+      let copiado = '';
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { copiado = t; }, readText: async () => copiado } });
+    });
     const e = await abrir(page, { instalada: false });
     await page.getByRole('button', { name: 'Copiar el link' }).click();
     await expect(page.locator('.toaststack')).toContainText('Link copiado.');
@@ -626,8 +631,7 @@ test.describe('avisos', () => {
   });
 
   test('celular que no puede recibir avisos: sin pantalla de avisos', async ({ page }) => {
-    await page.addInitScript(() => { delete window.PushManager; });
-    const e = await abrir(page, {}, { permiso: 'default', suscripta: false });
+    const e = await abrir(page, {}, { permiso: 'default', suscripta: false, sinPush: true });
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await expect(page.locator('#app')).not.toContainText('Activa los avisos');
     verificarLimpio(e);
