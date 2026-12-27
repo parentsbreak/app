@@ -135,6 +135,21 @@ test.describe('la tarjeta del traslado', () => {
     verificarLimpio(e);
   });
 
+  test('"Ya los dejé" con internet lenta: si se fue a Mensajes, el cierre no le saca lo escrito', async ({ page }) => {
+    const e = await abrir(page, { hora: '18:05' });
+    await botones(page).click();
+    await expect(botones(page)).toHaveText(['Ya los dejé']);
+    await pasoLaPausa(page);
+    e.demoraEscrituras = 1200;
+    await botones(page).click();
+    await page.locator('#barra-ninera').getByText('Mensajes').click();
+    await page.locator('textarea').fill('Una pregunta');
+    await expect(page.getByText('Cuando puedas, cierra el traslado desde Inicio.')).toBeVisible();
+    await expect(page).toHaveURL(/#chat$/);
+    await expect(page.locator('textarea')).toHaveValue('Una pregunta');
+    verificarLimpio(e);
+  });
+
   test('un fijo: solo "Ya los busqué" y, ya empezado, "Ya los dejé"; sin pedido, la zona de la casa (decisiones 4.10)', async ({ page }) => {
     const e = await abrir(page, { hora: '17:00', datos: datosTraslado({ fijo: true }) });
     await expect(botones(page)).toHaveText(['Ya los busqué']);

@@ -1168,7 +1168,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Llegaron los padres" aparezca
   solo al volver a la app.
 - Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
-  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Ninguno se mergea sin la revisión de capturas del orquestador.
+  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).
 - Servicios del Perfil (26/12/2026, para el PR 4 del rediseño): con Carsittings o Ambos todavía dice "Pronto vas a poder cargar los datos
   del auto desde aquí.", y eso ya se carga en la fila Carsitting (etapa 10).
 - Carsitting desde el Perfil (26/12/2026): "Volver" y el final del envío llevan al Inicio y no al Perfil.

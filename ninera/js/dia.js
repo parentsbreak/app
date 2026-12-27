@@ -293,7 +293,11 @@ async function marcarEventoDia(id, tipo, minutos){
   }
   avisarCambioBajoElDedo();
   if(hoja && hoja.isConnected) cerrarModalNinera();
-  if(tipo === 'deje') return pantallaCierreSitting(id);
+  if(tipo === 'deje'){
+    // Con internet lenta pudo irse al chat mientras guardaba: el cierre le sacaba la pantalla con lo escrito.
+    if(rutaActual() !== '#inicio') return toast('Listo. Cuando puedas, cierra el traslado desde Inicio.');
+    return pantallaCierreSitting(id);
+  }
   await cargarTarjetaDia();
   avisarCambioBajoElDedo();
 }
