@@ -464,7 +464,7 @@ async function cargarFinanzas(){
   // También familias y fijos (26/12/2026): sin los fijos, una semana en curso contaba como para pagar.
   const errorMes = e1||e2||e3||e4||e5||inter.error;
   if(errorMes){
-    summary.innerHTML = '';
+    summary.innerHTML = `<div style="grid-column:1/-1;">${errorConReintentoHtml(errorMes)}</div>`; // arriba de todo: sin esto las tarjetas desaparecían sin aviso
     ['fin-movs','fin-margen-tabla','fin-revisar'].forEach(id=>{ const el = document.getElementById(id); if(el) el.innerHTML = errorConReintentoHtml(errorMes); });
     return;
   }
