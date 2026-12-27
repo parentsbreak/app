@@ -26,7 +26,7 @@ function renderNinieras(body){
     <div id="nin-temporadas-wrap"></div>
     <div id="nin-carsitting-wrap"></div>
     <div id="nin-utilizacion-wrap"></div>
-    <div style="display:flex;justify-content:flex-end;margin-bottom:10px;"><button class="btn primary" onclick="abrirModalNuevaNinera()">+ Agregar niñera</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-bottom:10px;"><a class="btn" id="nin-ver-guia" href="ninera/?vista=guia" target="_blank" rel="noopener" style="text-decoration:none;">Ver la guía como niñera</a><button class="btn primary" onclick="abrirModalNuevaNinera()">+ Agregar niñera</button></div>
     <div class="card" style="padding:14px 18px;"><div class="grid2">
       <div class="field" style="margin:0;"><label>Buscar (nombre, universidad, idioma...)</label><input type="text" id="filt-nombre" autocomplete="off" placeholder="Escribí para filtrar..." oninput="filtrarNinieras()"></div>
       <div class="field" style="margin:0;"><label>Tipo</label><select id="filt-tipo" onchange="filtrarNinieras()"><option value="">Todas</option><option>Niñera</option><option>Traslados</option><option>Ambas</option></select></div>

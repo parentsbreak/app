@@ -36,6 +36,15 @@ const aprobados = (ids, en = '2026-10-03T12:00:00.000Z') => ids.map(id => ({ nin
 const firma = en => ({ id: 'f9200000-0000-4000-8000-000000000001', ninera_id: ID.nAna, version: '2026.10', nombre: 'Ana Ficticia', firma_ruta: `firmas/${ID.nAna}/x.png`, firmado_en: en });
 const tarjeta = page => page.locator('#inicio-guia .tarjeta-guia');
 const rpcs = (e, nombre) => e.escrituras.filter(w => w.tabla === `rpc/${nombre}`).map(w => w.cuerpo);
+// El repaso va de a una pregunta: contesta bien desde la que está en pantalla hasta la última.
+async function contestarRepaso(page, modulo, desde = 0) {
+  for (let i = desde; i < modulo.repaso.length; i++) {
+    await expect(page.locator('.guia-pregunta')).toHaveAttribute('data-pregunta', String(i));
+    await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque
+    await page.locator('.guia-opcion').nth(modulo.repaso[i].a).click();
+    if (i < modulo.repaso.length - 1) await page.getByRole('button', { name: 'Siguiente pregunta' }).click();
+  }
+}
 const errorForm = page => page.locator('#guia-error');
 async function abrirModulo(page, nombre) {
   await page.locator('.guia-modulo', { hasText: nombre }).click();
@@ -149,6 +158,9 @@ test.describe('índice y lecciones', () => {
     await expect(page.locator('.guia-obligatorio')).toHaveCount(2);
     await expect(page.locator('.guia-modulo', { hasText: 'Protocolos' })).toContainText(`2 de ${PROTOCOLOS.lecciones.length} leídas`);
     await expect(page.locator('.guia-modulo', { hasText: 'Bebés' })).toContainText('1 de 5 leídas');
+    // Sin empezar: el obligatorio cuenta lo que falta; los demás, solo cuántas lecciones trae.
+    await expect(page.locator('.guia-modulo[data-modulo="auxilios"] .guia-modulo-avance')).toHaveText(`0 de ${AUXILIOS.lecciones.length} leídas`);
+    await expect(page.locator('.guia-modulo[data-modulo="autismo"] .guia-modulo-avance')).toHaveText(/^\d+ lecciones$/);
     expect(await page.locator('main').textContent()).not.toMatch(PLATA);
     verificarLimpio(e);
   });
@@ -208,35 +220,185 @@ test.describe('índice y lecciones', () => {
   });
 });
 
+// Rediseño (27/12/2026): Diego firmó y la guía volvía a decir "0 de 7 leídas".
+test.describe('después de firmar', () => {
+  const avance = (page, id) => page.locator(`.guia-modulo[data-modulo="${id}"] .guia-modulo-avance`);
+  test('con la firma vigente, Protocolos y RCP figuran leídos con la fecha, aunque la base no tenga lo leído', async ({ page }) => {
+    // Firmó el 03/10 a las 22:30 de Montevideo (en UTC ya es 04).
+    const e = await abrir(page, { guia: { firmas: [firma('2026-10-04T01:30:00.000Z')], progreso: leidas(['e1']) } });
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
+    await expect(page.locator('main')).toContainText('Tu guía está al día.');
+    await expect(avance(page, 'protocolos')).toHaveText('✓ Leída, la firmaste el 03/10/2026');
+    await expect(avance(page, 'auxilios')).toHaveText('✓ Leída, la firmaste el 03/10/2026');
+    // La firma no cubre los otros módulos.
+    await expect(avance(page, 'bebes')).toHaveText('1 de 5 leídas');
+    await abrirModulo(page, 'Protocolos');
+    await expect(page.locator('.guia-leccion-num')).toHaveText(PROTOCOLOS.lecciones.map(() => '✓'));
+    await expect(page.getByRole('button', { name: '✓ Repaso aprobado (hacerlo de nuevo)' })).toBeVisible();
+    verificarLimpio(e);
+  });
+
+  test('vencida la firma o con una versión nueva de la guía, vuelve el contador', async ({ page }) => {
+    const e = await abrir(page, { guia: { firmas: [{ ...firma('2026-10-02T12:00:00.000Z'), version: '2025.10' }], progreso: leidas(['pr1']) } });
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
+    await expect(page.locator('main')).toContainText('Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.');
+    await expect(avance(page, 'protocolos')).toHaveText(`1 de ${PROTOCOLOS.lecciones.length} leídas`);
+    e.db.guia_firmas[0].firmado_en = '2025-10-01T12:00:00.000Z';
+    e.db.guia_progreso = [];
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
+    await expect(page.locator('.guia-estado')).toContainText('Repasa la guía.');
+    await expect(avance(page, 'protocolos')).toHaveText(`0 de ${PROTOCOLOS.lecciones.length} leídas`);
+    verificarLimpio(e);
+  });
+
+  test('todo leído y sin el repaso: lo dice', async ({ page }) => {
+    const e = await abrir(page, { guia: { progreso: leidas(OBLIGATORIAS), repasos: aprobados(['protocolos']) } });
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
+    await expect(avance(page, 'protocolos')).toHaveText('✓ Terminado');
+    await expect(avance(page, 'auxilios')).toHaveText('Te falta el repaso');
+    verificarLimpio(e);
+  });
+});
+
 test.describe('repaso', () => {
-  test('mal: "No es esa." con la explicación y el botón gris; todas bien: se aprueba (cuerpo exacto)', async ({ page }) => {
+  const seguir = page => page.locator('#guia-seguir-repaso');
+  const explicacion = page => page.locator('#guia-explicacion');
+
+  test('de a una pregunta: mal, la explicación y no sigue; bien, la próxima; la última aprueba (cuerpo exacto)', async ({ page }) => {
     const e = await abrir(page);
     await page.evaluate(() => pantallaRepasoGuia('protocolos'));
     await expect(page.locator('h1')).toHaveText('Repaso: Protocolos');
     const preguntas = PROTOCOLOS.repaso;
-    const boton = page.getByRole('button', { name: 'Terminar el repaso' });
-    const mala = preguntas[0].a === 0 ? 1 : 0;
-    await page.locator('.guia-pregunta[data-pregunta="0"] .guia-opcion').nth(mala).click();
-    await expect(page.locator('#guia-explicacion-0')).toHaveText(`No es esa. ${preguntas[0].e}`);
-    await expect(boton).toBeDisabled();
-    for (let i = 0; i < preguntas.length; i++) await page.locator(`.guia-pregunta[data-pregunta="${i}"] .guia-opcion`).nth(preguntas[i].a).click();
-    await expect(page.locator('#guia-explicacion-0')).toHaveText(`Bien. ${preguntas[0].e}`);
-    await expect(boton).toBeEnabled();
-    await boton.click();
+    await expect(page.locator('.guia-pregunta')).toHaveCount(1);
+    // El título va adentro de la tarjeta (antes quedaba montado sobre el borde).
+    const caja = await page.locator('.guia-pregunta').boundingBox(), titulo = await page.locator('.guia-pregunta h2').boundingBox();
+    expect(titulo.y).toBeGreaterThan(caja.y + 8);
+    await expect(page.locator('.guia-pregunta h2')).toHaveText(preguntas[0].q);
+    await expect(page.locator('.guia-repaso-paso')).toHaveText(`Pregunta 1 de ${preguntas.length}`);
+    await expect(page.locator('.guia-progreso .ok')).toHaveCount(1);
+    await expect(seguir(page)).toHaveText('Siguiente pregunta');
+    await expect(seguir(page)).toBeDisabled();
+    await page.locator('.guia-opcion').nth(preguntas[0].a === 0 ? 1 : 0).click();
+    await expect(explicacion(page)).toHaveText(`No es esa. ${preguntas[0].e}`);
+    await expect(seguir(page)).toBeDisabled();
+    await page.locator('.guia-opcion').nth(preguntas[0].a).click();
+    await expect(explicacion(page)).toHaveText(`Bien. ${preguntas[0].e}`);
+    await expect(page.locator('.guia-opcion.mal')).toHaveCount(0);
+    await seguir(page).click();
+    await expect(page.locator('.guia-pregunta h2')).toHaveText(preguntas[1].q);
+    await expect(page.locator('.guia-pregunta h2')).toBeFocused();
+    await expect(page.locator('.guia-repaso-paso')).toHaveText(`Pregunta 2 de ${preguntas.length}`);
+    await expect(page.locator('.guia-progreso .ok')).toHaveCount(2);
+    await expect(explicacion(page)).toHaveText('');
+    await contestarRepaso(page, PROTOCOLOS, 1);
+    await expect(seguir(page)).toHaveText('Terminar el repaso');
+    await seguir(page).click();
     await expect(page.locator('.toaststack .toast').last()).toHaveText('¡Repaso aprobado!');
     expect(rpcs(e, 'ninera_aprobar_repaso')).toEqual([{ p_modulo_id: 'protocolos', p_version: '2026.10' }]);
     await expect(page.locator('h1')).toHaveText('Protocolos');
     verificarLimpio(e);
   });
 
-  test('si aprobar falla, el aviso queda y lo respondido sigue', async ({ page }) => {
+  test('si aprobar falla, el aviso queda y lo respondido sigue; doble toque: una sola vez', async ({ page }) => {
     const e = await abrir(page);
     await page.evaluate(() => pantallaRepasoGuia('protocolos'));
-    for (let i = 0; i < PROTOCOLOS.repaso.length; i++) await page.locator(`.guia-pregunta[data-pregunta="${i}"] .guia-opcion`).nth(PROTOCOLOS.repaso[i].a).click();
+    await contestarRepaso(page, PROTOCOLOS);
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_aprobar_repaso' ? { status: 500, message: 'se cayó' } : null;
-    await page.getByRole('button', { name: 'Terminar el repaso' }).click();
+    await seguir(page).click();
     await expect(errorForm(page)).toHaveText(FALLA_GUARDAR);
-    await expect(page.locator('.guia-opcion.bien')).toHaveCount(PROTOCOLOS.repaso.length);
+    await expect(page.locator('.guia-opcion.bien')).toHaveCount(1);
+    const antes = rpcs(e, 'ninera_aprobar_repaso').length;
+    e.fallar = null;
+    e.demoraEscrituras = 400;
+    await seguir(page).dblclick();
+    await expect(page.locator('h1')).toHaveText('Protocolos');
+    expect(rpcs(e, 'ninera_aprobar_repaso')).toHaveLength(antes + 1);
+    verificarLimpio(e, { ignorar: RUIDO });
+  });
+
+  test('con internet lenta, si se fue a Mensajes no se le saca la pantalla ("Ya lo leí" y el repaso)', async ({ page }) => {
+    const e = await abrir(page);
+    await page.evaluate(() => pantallaLeccionGuia('protocolos', 'pr1'));
+    e.demoraEscrituras = 900;
+    await page.getByRole('button', { name: 'Ya lo leí' }).click();
+    await page.locator('#barra-ninera [data-tab="mensajes"]').click();
+    await page.locator('textarea').fill('Una pregunta');
+    await expect.poll(() => (e.db.guia_progreso || []).length).toBe(1);
+    await page.waitForTimeout(400);
+    await expect(page.locator('textarea')).toHaveValue('Una pregunta');
+    await page.evaluate(() => pantallaRepasoGuia('protocolos'));
+    await contestarRepaso(page, PROTOCOLOS);
+    await seguir(page).click();
+    await page.locator('#barra-ninera [data-tab="mensajes"]').click();
+    await page.locator('textarea').fill('Otra pregunta');
+    await expect(page.locator('.toaststack .toast').last()).toHaveText('¡Repaso aprobado!');
+    await page.waitForTimeout(400);
+    await expect(page.locator('textarea')).toHaveValue('Otra pregunta');
+    verificarLimpio(e);
+  });
+
+  test('todas las preguntas entran a 375 px, con la explicación', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const e = await abrir(page);
+    for (const m of CONTENIDO.modulos.filter(x => x.repaso.length)) {
+      await page.evaluate(id => pantallaRepasoGuia(id), m.id);
+      for (let i = 0; i < m.repaso.length; i++) {
+        await expect(page.locator('.guia-pregunta h2')).toHaveText(m.repaso[i].q);
+        await page.evaluate(j => responderRepasoGuia(j), m.repaso[i].a);
+        await expect(explicacion(page)).toHaveClass(/bien/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${m.id} ${i}`).toBeLessThanOrEqual(375);
+        if (i < m.repaso.length - 1) await page.evaluate(() => siguientePreguntaGuia());
+      }
+    }
+    verificarLimpio(e);
+  });
+});
+
+// "Ver la guía como niñera" (27/12/2026): el panel abre ninera/?vista=guia para que Paulina la recorra sin guardar.
+test.describe('la guía vista desde el panel', () => {
+  for (const sesion of [false, true]) {
+    test(`recorre lección, repaso y firma sin guardar nada (${sesion ? 'con una sesión de niñera en ese navegador' : 'sin sesión'})`, async ({ page }) => {
+      const datos = datosBase();
+      Object.assign(datos, { guia_firmas: [], guia_progreso: [], guia_repasos: [] });
+      const e = await abrirAppNinera(page, { datos, sesion, consulta: '?vista=guia' });
+      await expect(page.locator('h1')).toHaveText('Guía');
+      await expect(page.locator('.guia-vista-previa')).toContainText('Es una prueba: no se guarda nada.');
+      await expect(page.locator('.guia-vista-previa a')).toHaveAttribute('href', '../');
+      await expect(page.locator('#barra-ninera')).toBeHidden();
+      await abrirModulo(page, 'Protocolos');
+      await page.locator('.guia-leccion-fila').first().click();
+      await page.getByRole('button', { name: 'Ya lo leí' }).click();
+      await expect(page.locator('h1')).toHaveText(PROTOCOLOS.lecciones[1].titulo);
+      await expect(page.locator('.guia-vista-previa')).toBeVisible();
+      await page.getByRole('button', { name: 'Volver a Protocolos' }).click();
+      await expect(page.locator('.guia-leccion-num').first()).toHaveText('✓');
+      await page.getByRole('button', { name: 'Hacer el repaso' }).click();
+      await contestarRepaso(page, PROTOCOLOS);
+      await page.getByRole('button', { name: 'Terminar el repaso' }).click();
+      await expect(page.getByRole('button', { name: '✓ Repaso aprobado (hacerlo de nuevo)' })).toBeVisible();
+      await page.getByRole('button', { name: 'Volver a la guía' }).click();
+      await page.getByRole('button', { name: 'Probar la firma sin leer todo' }).click();
+      await page.locator('#firma-declaracion').check();
+      await page.fill('#firma-nombre', 'Prueba Inventada');
+      await dibujarFirma(page);
+      await page.getByRole('button', { name: 'Firmar', exact: true }).click();
+      await expect(page.locator('h1')).toHaveText('¡Listo! Ya puedes recibir pedidos.');
+      await page.getByRole('button', { name: 'Volver a la guía' }).click();
+      await expect(page.locator('.guia-modulo[data-modulo="protocolos"] .guia-modulo-avance')).toHaveText('✓ Leída, la firmaste el 04/10/2026');
+      expect(e.escrituras).toEqual([]);
+      expect([e.db.guia_firmas, e.db.guia_progreso, e.db.guia_repasos]).toEqual([[], [], []]);
+      // Al recargar empieza de cero.
+      await page.reload();
+      await expect(page.locator('.guia-modulo[data-modulo="protocolos"] .guia-modulo-avance')).toHaveText(`0 de ${PROTOCOLOS.lecciones.length} leídas`);
+      verificarLimpio(e);
+    });
+  }
+
+  test('si la guía no carga, lo dice y deja reintentar', async ({ page }) => {
+    await page.route('**/guia/contenido.json', r => r.abort());
+    const e = await abrirAppNinera(page, { datos: datosBase(), sesion: false, consulta: '?vista=guia' });
+    await expect(page.locator('#pantalla-error')).toContainText('No pudimos abrir la guía.');
+    await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
     verificarLimpio(e, { ignorar: RUIDO });
   });
 });
@@ -248,7 +410,7 @@ test.describe('la firma', () => {
   test('el último repaso lleva a la firma; firma con el dedo: sube la imagen del día, firma y puede recibir pedidos', async ({ page }) => {
     const e = await abrir(page, { guia: casiTodo });
     await page.evaluate(() => pantallaRepasoGuia('auxilios'));
-    for (let i = 0; i < AUXILIOS.repaso.length; i++) await page.locator(`.guia-pregunta[data-pregunta="${i}"] .guia-opcion`).nth(AUXILIOS.repaso[i].a).click();
+    await contestarRepaso(page, AUXILIOS);
     await page.getByRole('button', { name: 'Terminar el repaso' }).click();
     await expect(page.locator('h1')).toHaveText('Firma de la guía');
     // Lo que falta, de a uno.

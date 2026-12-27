@@ -9,8 +9,8 @@ let guiaContenidoPromesa = null;
 let guiaEstadoNinera = null;
 // Base sin la migración de la etapa 4 (las RPC dan 404 PGRST202): ni tarjeta ni pantalla.
 let guiaNineraSinMigrar = false;
-// Lo respondido en el repaso que está en pantalla: índice de la pregunta -> opción elegida.
-let repasoRespuestas = {};
+// El repaso que está en pantalla (rediseño, 27/12/2026: una pregunta por vez): el módulo y por cuál va.
+let repasoGuia = null; // { modulo, i }
 let firmaTrazada = false;
 
 const FALLA_ABRIR_GUIA = 'No pudimos abrir la guía. Revisa tu conexión a internet y vuelve a intentar.';
@@ -31,8 +31,44 @@ function cargarContenidoGuia(){
   return guiaContenidoPromesa;
 }
 
+/* ---- "Ver la guía como niñera" (rediseño, 27/12/2026) ----
+   El panel abre ninera/?vista=guia para que Paulina recorra lecciones, repasos y firma como los ve una niñera, sin
+   cuenta y sin guardar nada: lo leído y lo aprobado viven en esta variable y se pierden al recargar. Todo lo que la
+   guía guarda pasa por guardarEnGuia() y guardarImagenFirma(), que acá no llaman a la base. */
+let vistaPreviaGuia = null; // { leidas, aprobados, firmada }; null: la app de verdad
+function abrirVistaPreviaGuia(){
+  vistaPreviaGuia = { leidas: new Set(), aprobados: new Set(), firmada: false };
+  return pantallaGuiaNinera();
+}
+function estadoVistaPreviaGuia(guia){
+  const { leidas, aprobados, firmada } = vistaPreviaGuia;
+  const obligatorios = guia.modulos.filter(m => m.obligatorio);
+  return {
+    completa: obligatorios.every(m => m.lecciones.every(l => leidas.has(l.id)) && aprobados.has(m.id)),
+    firma_vigente: firmada, puede: firmada, motivo: firmada ? null : 'sin_guia', hasta: null,
+    ultima_firma: firmada ? new Date().toISOString() : null, version_firma: firmada ? guia.version : null,
+    lecciones_leidas: [...leidas], repasos_aprobados: [...aprobados], lecciones_ciclo: [...leidas], repasos_ciclo: [...aprobados],
+  };
+}
+async function guardarEnGuia(funcion, datos){
+  if(vistaPreviaGuia){
+    if(funcion === 'ninera_marcar_leida') vistaPreviaGuia.leidas.add(datos.p_leccion_id);
+    if(funcion === 'ninera_aprobar_repaso') vistaPreviaGuia.aprobados.add(datos.p_modulo_id);
+    if(funcion === 'ninera_firmar_guia') vistaPreviaGuia.firmada = true;
+    return;
+  }
+  const { error } = await sbn.rpc(funcion, datos);
+  if(error) throw error;
+}
+async function guardarImagenFirma(blob){
+  if(vistaPreviaGuia) return;
+  const { error } = await sbn.storage.from('ninieras-privado').upload(`firmas/${nineraIdSesion}/${todayISO()}.png`, blob, { upsert: true, contentType: 'image/png' });
+  if(error) throw error;
+}
+
 // La fila de ninera_estado_guia(), o null con la base sin migrar (o sin ficha). Un error de red tira.
 async function cargarEstadoGuia(){
+  if(vistaPreviaGuia) return estadoVistaPreviaGuia(await cargarContenidoGuia());
   const { data, error } = await sbn.rpc('ninera_estado_guia');
   if(error){
     if(error.code === 'PGRST202'){ guiaNineraSinMigrar = true; return null; }
@@ -49,13 +85,30 @@ function fechaGuiaNinera(iso){ return iso ? `${String(iso).slice(8, 10)}/${Strin
 // ese día ya no lo tiene completo (orquestador, 02/11/2026). La base sigue devolviendo el día del vencimiento.
 function ultimoDiaGuiaNinera(hasta){ return hasta ? fechaGuiaNinera(sumarDiasISO(String(hasta).slice(0, 10), -1)) : ''; }
 
+// La firma dice que leyó Protocolos y RCP: mientras vale, esos módulos figuran leídos y no "0 de 7 leídas" (rediseño,
+// 27/12/2026, lo encontró Diego después de firmar). Con una versión nueva de la guía (e.version_nueva, la pone
+// cargarGuiaParaPantalla) vuelve el contador. Los demás módulos no los cubre la firma: cuentan lo leído.
+function cubiertoPorFirmaGuia(modulo, e){ return !!(modulo.obligatorio && e.firma_vigente && !e.version_nueva); }
 // Lo leído que cuenta: en los obligatorios, sin la firma vigente, solo lo del ciclo nuevo (después de la última
 // firma: hay que releer para firmar de nuevo); en el resto, lo leído alguna vez.
 function leidasGuia(modulo, e){
-  return new Set(modulo.obligatorio && !e.firma_vigente ? (e.lecciones_ciclo || []) : (e.lecciones_leidas || []));
+  if(cubiertoPorFirmaGuia(modulo, e)) return new Set(modulo.lecciones.map(l => l.id));
+  return new Set(modulo.obligatorio ? (e.lecciones_ciclo || []) : (e.lecciones_leidas || []));
 }
 function repasoAprobadoGuia(modulo, e){
-  return (modulo.obligatorio && !e.firma_vigente ? (e.repasos_ciclo || []) : (e.repasos_aprobados || [])).includes(modulo.id);
+  if(cubiertoPorFirmaGuia(modulo, e)) return true;
+  return (modulo.obligatorio ? (e.repasos_ciclo || []) : (e.repasos_aprobados || [])).includes(modulo.id);
+}
+// dd/mm/aaaa de la firma, en Montevideo.
+function fechaFirmaGuia(e){ return e.ultima_firma ? fechaNegocioISO(new Date(e.ultima_firma)).split('-').reverse().join('/') : ''; }
+// El renglón de avance de cada módulo en el índice. El contador, solo si empezó y le falta algo.
+function avanceModuloGuia(modulo, e){
+  if(cubiertoPorFirmaGuia(modulo, e)) return `✓ Leída, la firmaste el ${fechaFirmaGuia(e)}`;
+  if(moduloTerminadoGuia(modulo, e)) return '✓ Terminado';
+  const leidas = leidasGuia(modulo, e), total = modulo.lecciones.length;
+  const n = modulo.lecciones.filter(l => leidas.has(l.id)).length;
+  if(n === total) return 'Te falta el repaso';
+  return n || modulo.obligatorio ? `${n} de ${total} leídas` : `${total} ${total === 1 ? 'lección' : 'lecciones'}`;
 }
 function moduloTerminadoGuia(modulo, e){
   const leidas = leidasGuia(modulo, e);
@@ -116,7 +169,10 @@ function cabeceraGuia(titulo){
   return `<header class="cabecera">
       <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
       <h1>${escaparHtml(titulo)}</h1>
-    </header>`;
+    </header>${vistaPreviaGuia ? `<div class="guia-vista-previa" role="note">
+      <p><b>Así la ve una niñera.</b> Es una prueba: no se guarda nada.</p>
+      <a href="../">Volver al panel</a>
+    </div>` : ''}`;
 }
 
 // Carga el contenido y el estado; si algo falla, avisa y vuelve al inicio. Devuelve { guia, e } o null (también si
@@ -129,12 +185,14 @@ async function cargarGuiaParaPantalla(){
   }catch(err){
     console.error('[guía] al abrir', err);
     if(!vigente()) return null;
+    if(vistaPreviaGuia){ mostrarErrorNinera('No pudimos abrir la guía.', 'Revisa tu conexión a internet y vuelve a intentar.'); return null; }
     toast(FALLA_ABRIR_GUIA, 'bad');
     if(rutaActual() !== '#inicio') await renderInicio();
     return null;
   }
   if(!vigente()) return null;
   if(!e){ await renderInicio(); return null; }
+  e.version_nueva = !!(e.firma_vigente && e.version_firma !== guia.version);
   return { guia, e };
 }
 
@@ -158,22 +216,29 @@ async function pantallaGuiaNinera(){
   });
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
-    ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : '<p class="helper">Tu guía está al día.</p>'}
+    ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : `<p class="helper">${e.version_nueva ? 'Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.' : 'Tu guía está al día.'}</p>`}
     ${grupos.map(g => `<section class="guia-grupo">
       <h2>${escaparHtml(g.nombre)}</h2>
-      ${g.modulos.map(m => {
-        const leidas = leidasGuia(m, e);
-        const n = m.lecciones.filter(l => leidas.has(l.id)).length;
-        const listo = moduloTerminadoGuia(m, e);
-        return `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
+      ${g.modulos.map(m => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
           <span class="guia-modulo-nombre">${escaparHtml(m.nombre)}${m.obligatorio ? ' <span class="guia-obligatorio">Obligatorio</span>' : ''}</span>
           <span class="guia-modulo-detalle">${escaparHtml(m.edad)}</span>
-          <span class="guia-modulo-avance">${listo ? '✓ Terminado' : escaparHtml(`${n} de ${m.lecciones.length} leídas`)}</span>
-        </button>`;
-      }).join('')}
+          <span class="guia-modulo-avance${moduloTerminadoGuia(m, e) ? ' listo' : ''}">${escaparHtml(avanceModuloGuia(m, e))}</span>
+        </button>`).join('')}
     </section>`).join('')}
     ${e.completa && !e.firma_vigente ? '<button type="button" class="btn primary ancho" onclick="pantallaFirmaGuia()">Firmar la guía</button>' : ''}
+    ${vistaPreviaGuia && !e.completa && !e.firma_vigente ? '<button type="button" class="btn ghost ancho" onclick="saltarAFirmaVistaPrevia()">Probar la firma sin leer todo</button>' : ''}
   </main>`);
+}
+
+// Solo en la vista del panel: da por leído lo obligatorio, para ver la firma sin pasar por las 20 lecciones.
+async function saltarAFirmaVistaPrevia(){
+  const cargada = await cargarGuiaParaPantalla();
+  if(!cargada || !vistaPreviaGuia) return;
+  cargada.guia.modulos.filter(m => m.obligatorio).forEach(m => {
+    m.lecciones.forEach(l => vistaPreviaGuia.leidas.add(l.id));
+    vistaPreviaGuia.aprobados.add(m.id);
+  });
+  return pantallaFirmaGuia();
 }
 
 async function pantallaModuloGuia(moduloId){
@@ -239,17 +304,19 @@ async function pantallaLeccionGuia(moduloId, leccionId, { sittingId } = {}){
 // empezar: si se borrara, la pantalla subiría y un segundo toque rápido caería en "Volver" (02/11/2026, lo encontró
 // el test del doble toque).
 async function marcarLeidaGuia(moduloId, leccionId, sittingId){
+  const vigente = tomarTurnoNinera();
   const aviso = document.getElementById('guia-error');
   let guia;
   try{
     guia = await cargarContenidoGuia();
-    const { error } = await sbn.rpc('ninera_marcar_leida', { p_leccion_id: leccionId, p_version: guia.version });
-    if(error) throw error;
+    await guardarEnGuia('ninera_marcar_leida', { p_leccion_id: leccionId, p_version: guia.version });
   }catch(err){
     console.error('[guía] al marcar leída', err);
-    if(aviso) aviso.textContent = /no_autorizada/.test(err?.message || '') ? CUENTA_NO_ACTIVA : FALLA_GUARDAR_GUIA;
+    avisarFallaGuardadoNinera(vigente, aviso, /no_autorizada/.test(err?.message || '') ? CUENTA_NO_ACTIVA : FALLA_GUARDAR_GUIA);
     return;
   }
+  if(!vigente()) return; // se fue a otra pantalla mientras guardaba: ya quedó anotada
+  avisarCambioBajoElDedo(); // la próxima lección trae su "Ya lo leí" en el mismo lugar
   if(sittingId) return pantallaParaSitting(sittingId);
   const m = guia.modulos.find(x => x.id === moduloId);
   const i = m.lecciones.findIndex(x => x.id === leccionId);
@@ -257,7 +324,9 @@ async function marcarLeidaGuia(moduloId, leccionId, sittingId){
   return pantallaModuloGuia(moduloId);
 }
 
-/* ---- Repaso: todas bien para aprobarlo, reintentos libres y la explicación al instante (decisiones 4.6) ---- */
+/* ---- Repaso (rediseño, 27/12/2026) ----
+   Una pregunta por pantalla, con la barra de progreso. Se sigue recién con la correcta (todas bien para aprobarlo),
+   con reintentos libres y la explicación al instante (decisiones 4.6). */
 
 async function pantallaRepasoGuia(moduloId){
   let guia;
@@ -270,64 +339,72 @@ async function pantallaRepasoGuia(moduloId){
   }
   const m = guia.modulos.find(x => x.id === moduloId);
   if(!m || !m.repaso.length) return pantallaGuiaNinera();
-  repasoRespuestas = {};
+  repasoGuia = { modulo: m, i: 0 };
   marcarRuta('#guia');
+  pintarPreguntaGuia();
+}
+
+function pintarPreguntaGuia(){
+  const { modulo: m, i } = repasoGuia;
+  const r = m.repaso[i], total = m.repaso.length, ultima = i === total - 1;
+  const seguir = ultima
+    ? `<button type="button" class="btn primary ancho" id="guia-seguir-repaso" disabled onclick="conGuardado(this, ()=>aprobarRepasoGuia())">Terminar el repaso</button>`
+    : '<button type="button" class="btn primary ancho" id="guia-seguir-repaso" disabled onclick="siguientePreguntaGuia()">Siguiente pregunta</button>';
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia(`Repaso: ${m.nombre}`)}
-    <p class="helper">Elige una respuesta en cada pregunta. Para aprobar, todas tienen que estar bien.</p>
-    ${m.repaso.map((r, i) => `<fieldset class="guia-pregunta" data-pregunta="${i}">
-      <legend>${escaparHtml(r.q)}</legend>
-      ${r.o.map((op, j) => `<button type="button" class="guia-opcion" aria-pressed="false" data-opcion="${j}" onclick="responderRepasoGuia(${argJs(m.id)}, ${i}, ${j})">${escaparHtml(op)}</button>`).join('')}
-      <p class="guia-explicacion" id="guia-explicacion-${i}" aria-live="polite"></p>
-    </fieldset>`).join('')}
+    <p class="helper guia-repaso-paso">Pregunta ${i + 1} de ${total}</p>
+    <div class="guia-progreso" aria-hidden="true">${m.repaso.map((_, k) => `<i${k <= i ? ' class="ok"' : ''}></i>`).join('')}</div>
+    <section class="guia-pregunta" data-pregunta="${i}" aria-labelledby="guia-pregunta-titulo">
+      <h2 id="guia-pregunta-titulo" tabindex="-1">${escaparHtml(r.q)}</h2>
+      ${r.o.map((op, j) => `<button type="button" class="guia-opcion" aria-pressed="false" data-opcion="${j}" onclick="responderRepasoGuia(${j})">${escaparHtml(op)}</button>`).join('')}
+      <p class="guia-explicacion" id="guia-explicacion" aria-live="polite"></p>
+    </section>
     <p class="error-form" id="guia-error" role="alert"></p>
-    <button type="button" class="btn primary ancho" id="guia-terminar-repaso" disabled onclick="conGuardado(this, ()=>aprobarRepasoGuia(${argJs(m.id)}))">Terminar el repaso</button>
+    ${seguir}
     <button type="button" class="link-boton" onclick="pantallaModuloGuia(${argJs(m.id)})">Volver a ${escaparHtml(m.nombre)}</button>
   </main>`);
 }
 
-function responderRepasoGuia(moduloId, i, j){
-  cargarContenidoGuia().then(g => {
-    const m = g.modulos.find(x => x.id === moduloId);
-    const r = m && m.repaso[i];
-    if(!r) return;
-    repasoRespuestas[i] = j;
-    const caja = document.querySelector(`.guia-pregunta[data-pregunta="${i}"]`);
-    if(!caja) return;
-    caja.querySelectorAll('.guia-opcion').forEach(b => {
-      const k = Number(b.dataset.opcion);
-      b.setAttribute('aria-pressed', String(k === j));
-      b.classList.toggle('bien', k === j && j === r.a);
-      b.classList.toggle('mal', k === j && j !== r.a);
-    });
-    const exp = document.getElementById(`guia-explicacion-${i}`);
-    if(exp){
-      exp.className = 'guia-explicacion ' + (j === r.a ? 'bien' : 'mal');
-      exp.textContent = `${j === r.a ? 'Bien.' : 'No es esa.'} ${r.e}`;
-    }
-    const todasBien = m.repaso.every((x, k) => repasoRespuestas[k] === x.a);
-    const boton = document.getElementById('guia-terminar-repaso');
-    if(boton && !boton.dataset.guardando) boton.disabled = !todasBien;
-  });
+function siguientePreguntaGuia(){
+  if(!repasoGuia || repasoGuia.i >= repasoGuia.modulo.repaso.length - 1) return;
+  repasoGuia.i++;
+  pintarPreguntaGuia();
+  avisarCambioBajoElDedo(); // donde estaba "Siguiente pregunta" puede haber quedado una opción de la que sigue
+  document.getElementById('guia-pregunta-titulo').focus({ preventScroll: true }); // el lector de pantalla lee la nueva
 }
 
-async function aprobarRepasoGuia(moduloId){
+function responderRepasoGuia(j){
+  const r = repasoGuia && repasoGuia.modulo.repaso[repasoGuia.i];
+  const seguir = document.getElementById('guia-seguir-repaso');
+  if(!r || !seguir || seguir.dataset.guardando) return;
+  const bien = j === r.a;
+  document.querySelectorAll('.guia-pregunta .guia-opcion').forEach((b, k) => {
+    b.setAttribute('aria-pressed', String(k === j));
+    b.classList.toggle('bien', k === j && bien);
+    b.classList.toggle('mal', k === j && !bien);
+  });
+  const exp = document.getElementById('guia-explicacion');
+  exp.className = 'guia-explicacion ' + (bien ? 'bien' : 'mal');
+  exp.innerHTML = `<b>${bien ? 'Bien.' : 'No es esa.'}</b> ${escaparHtml(r.e)}`;
+  seguir.disabled = !bien;
+}
+
+async function aprobarRepasoGuia(){
+  const moduloId = repasoGuia.modulo.id;
+  const vigente = tomarTurnoNinera();
   const aviso = document.getElementById('guia-error'); // no se borra al empezar (ver marcarLeidaGuia)
-  let guia;
   try{
-    guia = await cargarContenidoGuia();
-    const m = guia.modulos.find(x => x.id === moduloId);
-    // Por las dudas: solo con todas bien (el botón ya está gris si no).
-    if(!m || !m.repaso.every((x, k) => repasoRespuestas[k] === x.a)) return;
-    const { error } = await sbn.rpc('ninera_aprobar_repaso', { p_modulo_id: moduloId, p_version: guia.version });
-    if(error) throw error;
+    const guia = await cargarContenidoGuia();
+    await guardarEnGuia('ninera_aprobar_repaso', { p_modulo_id: moduloId, p_version: guia.version });
   }catch(err){
     console.error('[guía] al aprobar el repaso', err);
-    if(aviso) aviso.textContent = /no_autorizada/.test(err?.message || '') ? CUENTA_NO_ACTIVA : FALLA_GUARDAR_GUIA;
+    avisarFallaGuardadoNinera(vigente, aviso, /no_autorizada/.test(err?.message || '') ? CUENTA_NO_ACTIVA : FALLA_GUARDAR_GUIA);
     return;
   }
   toast('¡Repaso aprobado!');
+  if(!vigente()) return; // ya se fue a otra pantalla
   const e = await cargarEstadoGuia().catch(() => null);
+  if(!vigente()) return;
   // Con Protocolos y RCP terminados, directo a firmar.
   if(e && e.completa && !e.firma_vigente) return pantallaFirmaGuia();
   return pantallaModuloGuia(moduloId);
@@ -422,6 +499,7 @@ async function firmarGuia(){
   if(!document.getElementById('firma-declaracion').checked){ aviso.textContent = 'Marca la casilla para confirmar que leíste la guía.'; return; }
   if(nombre.length < 3){ aviso.textContent = 'Escribe tu nombre completo.'; return; }
   if(!firmaTrazada){ aviso.textContent = 'Firma con el dedo en el recuadro.'; return; }
+  const vigente = tomarTurnoNinera();
   let guia;
   try{
     guia = await cargarContenidoGuia();
@@ -433,30 +511,33 @@ async function firmarGuia(){
   const blob = await new Promise(ok => lienzo.toBlob(ok, 'image/png'));
   if(!blob){ aviso.textContent = FALLA_SUBIR_FIRMA; return; }
   try{
-    const { error } = await sbn.storage.from('ninieras-privado').upload(`firmas/${nineraIdSesion}/${todayISO()}.png`, blob, { upsert: true, contentType: 'image/png' });
-    if(error) throw error;
+    await guardarImagenFirma(blob);
   }catch(err){
     console.error('[guía] al subir la firma', err);
-    aviso.textContent = FALLA_SUBIR_FIRMA;
+    avisarFallaGuardadoNinera(vigente, aviso, FALLA_SUBIR_FIRMA);
     return;
   }
   try{
-    const { error } = await sbn.rpc('ninera_firmar_guia', { p_nombre: nombre, p_version: guia.version });
-    if(error) throw error;
+    await guardarEnGuia('ninera_firmar_guia', { p_nombre: nombre, p_version: guia.version });
   }catch(err){
     console.error('[guía] al guardar la firma', err);
     const motivo = err?.message || '';
-    aviso.textContent = /no_autorizada/.test(motivo) ? CUENTA_NO_ACTIVA
+    avisarFallaGuardadoNinera(vigente, aviso, /no_autorizada/.test(motivo) ? CUENTA_NO_ACTIVA
       : /guia_incompleta/.test(motivo) ? 'Te falta terminar Protocolos y RCP antes de firmar.'
       : /nombre_invalido/.test(motivo) ? 'Escribe tu nombre completo.'
-      : FALLA_GUARDAR_GUIA;
+      : FALLA_GUARDAR_GUIA);
     return;
   }
+  await terminarGuardadoNinera(vigente, '¡Listo! Ya puedes recibir pedidos.', '#guia', pantallaGuiaFirmada);
+}
+function pantallaGuiaFirmada(){
   marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('¡Listo! Ya puedes recibir pedidos.')}
     <p>Esta guía no reemplaza un curso presencial de RCP: si hiciste uno, cárgalo en tu perfil.</p>
-    <button type="button" class="btn primary ancho" onclick="irA('#perfil')">Ir a Perfil</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver al inicio</button>
+    ${vistaPreviaGuia
+      ? '<button type="button" class="btn primary ancho" onclick="pantallaGuiaNinera()">Volver a la guía</button>'
+      : `<button type="button" class="btn primary ancho" onclick="irA('#perfil')">Ir a Perfil</button>
+    <button type="button" class="link-boton" onclick="renderInicio()">Volver al inicio</button>`}
   </main>`);
 }

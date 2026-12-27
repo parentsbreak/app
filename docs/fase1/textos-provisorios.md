@@ -288,11 +288,14 @@ App de niñeras (tú, PROVISORIOS salvo los de textos.md 6):
   nuevo antes del [dd/mm] para seguir recibiendo pedidos." Botón "Repasar".
 - Vencida la gracia: "Repasa la guía" / "Hace un año que hiciste Protocolos y RCP. Hasta que los repases y firmes de nuevo no te
   llegarán pedidos."
-- Pie del inicio: "La guía". Índice: "Guía", "Tu guía está al día.", "Obligatorio", "[n] de [m] leídas", "✓ Terminado", "Firmar la
+- Pie del inicio: "La guía". Índice: "Guía", "Tu guía está al día.", "Obligatorio", "[n] de [m] leídas", "[m] lecciones" (sin empezar), "Te falta el repaso", "✓ Terminado",
+  "✓ Leída, la firmaste el [03/10/2026]", "Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.", "Firmar la
   guía", "Volver".
 - Módulo: "Hacer el repaso" / "✓ Repaso aprobado (hacerlo de nuevo)", "Volver a la guía". Lección: "Ya lo leí", "Volver a [módulo]".
-- Repaso: "Repaso: [módulo]", "Elige una respuesta en cada pregunta. Para aprobar, todas tienen que estar bien.", "Bien. [explicación]",
+- Repaso: "Repaso: [módulo]", "Pregunta [1] de [3]", "Siguiente pregunta", "Bien. [explicación]",
   "No es esa. [explicación]", "Terminar el repaso", "¡Repaso aprobado!".
+- Desde el panel (27/12/2026), en Niñeras: "Ver la guía como niñera". Arriba de cada pantalla: "Así la ve una niñera. Es una prueba: no se
+  guarda nada.", "Volver al panel"; en el índice, "Probar la firma sin leer todo".
 - Firma: "Firma de la guía", "Una vez por año confirmas que leíste Protocolos y RCP.", la declaración "Leí y entendí la guía de
   Protocolos y RCP y primeros auxilios de Parents' Break." (decisiones 4.7), "Tu nombre completo", "Firma con el dedo", "Borrar la
   firma", "Firmar". Faltas: "Marca la casilla para confirmar que leíste la guía.", "Escribe tu nombre completo.", "Firma con el dedo en
