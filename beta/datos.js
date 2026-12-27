@@ -9,6 +9,9 @@ const CUENTAS = {
   sinAcceso: { id: 'a0000000-0000-4000-8000-000000000003', email: 'sinacceso@ejemplo.test' },
   practica: { id: ID.uPractica, email: '59899000091@ninieras.parentsbreak.invalid', celular: '099 000 091' },
   carla: { id: ID.uCarla, email: '59898000003@ninieras.parentsbreak.invalid', celular: '098 000 003' },
+  // Una por familia, para probar que ninguna llega a la otra.
+  madreUno: { id: 'a0000000-0000-4000-8000-000000000011', email: '59899100011@familias.parentsbreak.invalid' },
+  madreDos: { id: 'a0000000-0000-4000-8000-000000000012', email: '59899100012@familias.parentsbreak.invalid' },
 };
 // En el orden que piden las claves foráneas. Lo que no está no hace falta para el recorrido.
 const TABLAS = ['zona_grupos', 'familias', 'hijos_familia', 'ninieras', 'asignaciones', 'solicitudes', 'sittings_traslados', 'app_config',
@@ -55,6 +58,9 @@ async function sembrar(beta) {
   Object.assign(datos.solicitudes.find(s => s.id === ID.sPractica), { fecha: dia(5), cobro_familia: 1140 });
   for (const n of datos.ninieras) if (n.user_id) Object.assign(n, { app_activada_en: new Date().toISOString(), perfil_app_en: new Date().toISOString() });
   for (const tabla of TABLAS) await insertar(tabla, datos[tabla]);
+  await insertar('familia_cuentas', [
+    { familia_id: ID.fUno, nombre: 'Madre Uno', celular: '59899100011', user_id: CUENTAS.madreUno.id },
+    { familia_id: ID.fDos, nombre: 'Madre Dos', celular: '59899100012', user_id: CUENTAS.madreDos.id }]);
   await insertar('chat_mensajes', [{ ninera_id: ID.nPractica, de: 'admin', autor: 'Prueba', texto: 'Hola' }]);
   await insertar('gastos_extra', [{ sitting_id: datos.sittings_traslados[0].id, concepto: 'Boleto', monto: 100, pagado_por: 'ninera', comprobante: 'inventado.jpg' }]);
   await insertar('ajustes_saldo', [{ sujeto: 'familia', familia_id: ID.fUno, nombre: 'Familia Prueba Uno', monto: 100, motivo: 'Inventado' }]);

@@ -1,0 +1,19 @@
+---
+paths:
+  - "familia/**"
+  - "supabase/**"
+  - "beta/**"
+---
+# App de madres (`familia/`, en construcción)
+
+Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
+
+- Cuentas (27/12/2026, migración `20261229_cuentas_familias`): `familia_cuentas` son los adultos que entran, varios por familia y un celular en una
+  sola. La admin carga nombre y celular ya normalizado (`normalizarCelular`); `user_id` lo vincula solo el servidor.
+- Toda función de la madre arranca de `familia_actual()` (o `familia_cuenta_actual()` si importa qué adulto es) y nunca recibe el id de la familia. Da
+  null si la cuenta también es de una niñera o de una admin, aunque estén de baja.
+- Nada de políticas para la madre sobre las tablas: no lee ninguna directo. `beta/permisos.spec.js` lo controla tabla por tabla.
+- El mail sintético es `<celular>@familias.parentsbreak.invalid`: la misma persona puede ser niñera y madre, con dos cuentas.
+- Corregir el celular o dar de baja anula el link que ya salió. Borrar el adulto o la familia borra la cuenta de Auth.
+- Lo que la madre nunca ve: lo que cobra la niñera, márgenes, notas internas, teléfono, apellido, cuenta bancaria y salud de la niñera, lo que
+  las niñeras escriben de su casa, quién dijo que no, y nada de otra familia.
