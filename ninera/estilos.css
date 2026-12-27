@@ -208,28 +208,29 @@ button.aviso-item:hover{border-color:var(--accent);}
 #temp-resto-boton{margin-bottom:0;}
 
 /* ---- Pedidos (etapa 5, 02/11/2026, pedido.js) ----
-   "Pedidos por responder" y "Esperando confirmación" arriba de los próximos sittings. Una tarjeta por
+   "Pedidos para responder" y "Esperando confirmación" arriba de los próximos sittings. Una tarjeta por
    pedido; "Puedo" / "No puedo" a lo ancho y altos para el dedo. */
 #inicio-pedidos{margin-bottom:6px;}
 #inicio-pedidos .aviso-info{margin:0 0 14px;}
 #pedidos-lista .vacio + .reintentar{margin-top:12px;}
 .pedidos{margin:0 0 22px;}
 .pedidos h2{font-size:21px;margin:0 0 8px;}
-.pedido-tarjeta{background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);padding:16px;margin:0 0 12px;overflow-wrap:anywhere;scroll-margin-top:16px;}
+.pedido-tarjeta{background:var(--paper);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow-sm);padding:16px;margin:0 0 12px;overflow-wrap:anywhere;scroll-margin-top:16px;}
 .pedido-seleccionada{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft), var(--shadow-sm);}
-.pedido-dato-principal{margin:0 0 12px;font-size:16px;line-height:1.45;}
 .aviso-pedido{margin:0 0 12px;}
 .como-llegar{margin:0 0 10px;}
 .como-llegar[hidden]{display:none;}
 .como-llegar .btn.ancho + .btn.ancho{margin-top:10px;}
 .pedido-destacado{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft), var(--shadow-sm);}
 .pedido-limite{margin:0 0 6px;font-size:14px;font-weight:700;color:var(--clay-text);}
-.pedido-dia{font-size:20px;margin:0 0 6px;}
-.pedido-datos p{margin:0 0 3px;font-size:16px;line-height:1.45;}
+.pedido-dia{font-size:21px;font-weight:700;line-height:1.2;margin:0 0 6px;}
+.pedido-datos p{margin:0 0 2px;font-size:15px;line-height:1.45;color:var(--ink-soft);}
+.pedido-datos b{color:var(--ink);font-weight:600;}
+.pedido-datos + .btn{margin-top:14px;}
 .pedido-dijiste{margin:12px 0 2px;font-size:16px;font-weight:700;color:var(--good);}
 .pedido-tarjeta .helper{margin:2px 0 0;font-size:15px;}
-.pedido-botones{margin-top:14px;}
-.pedido-botones .btn.ancho + .btn.ancho{margin-top:10px;}
+.pedido-botones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;}
+.pedido-botones .btn.ancho + .btn.ancho{margin-top:0;}
 .pedido-error:empty{display:none;}
 .pedido-error{margin:10px 0 0;}
 .pantalla-pedido .helper{font-size:15px;}
@@ -300,10 +301,6 @@ button.aviso-item:hover{border-color:var(--accent);}
 .firma-lienzo{display:block;width:100%;height:180px;border:1px dashed var(--ink-soft);border-radius:10px;background:#fff;touch-action:none;}
 /* Etapa 8: la ficha de la familia y los cambios de horario. */
 
-.dia-ficha{margin:10px 0 0;}
-.dia-llegar:not(:empty){margin:10px 0 0;}
-.dia-llegar .como-llegar{margin:10px 0 0;}
-.dia-ficha-ayuda{font-size:14px;color:var(--ink-soft);line-height:1.45;margin:4px 0 0;}
 .tarjeta-cambio.destacada{box-shadow:0 0 0 2px var(--accent-soft), var(--shadow-sm);}
 .aviso-cambio{margin:0 0 18px;}
 .detalle-ficha{border-top:1px solid var(--line);padding-top:14px;margin-top:16px;}
@@ -437,3 +434,41 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 /* La franja de arriba (index.html): tapa lo que se desplaza por debajo de la hora y la batería. Debajo de la pantalla de
    carga (50) y de los toasts y modales. */
 .franja-notch{position:fixed;top:0;left:0;right:0;height:var(--sa-top);background:var(--bg);z-index:45;}
+
+/* ---- La tarjeta de hoy (rediseño, 27/12/2026, dia.js; maqueta docs/maquetas/app-ninera.html) ----
+   La hora grande, el recorrido y un solo botón. La línea entre dos pasos la dibuja el segundo, de centro a centro. */
+.dia-hoy{margin-bottom:22px;overflow-wrap:anywhere;}
+.dia-caja{background:var(--paper);border:1.5px solid var(--clay);border-radius:22px;padding:18px;}
+.dia-hoy .dia-cuando{font-size:30px;font-weight:700;line-height:1.05;letter-spacing:-.01em;}
+.dia-donde{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--ink-soft);}
+.dia-donde b{color:var(--ink);font-weight:600;}
+.recorrido{display:flex;list-style:none;margin:18px 0 16px;padding:0;}
+.paso{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.3;color:var(--ink-soft);text-align:center;}
+.paso + .paso::before{content:"";position:absolute;top:13px;right:50%;width:100%;height:2px;background:var(--line);}
+.paso.hecho + .paso::before{background:var(--good);}
+.paso-marca{position:relative;z-index:1;display:grid;place-items:center;width:28px;height:28px;margin-bottom:8px;border:2px solid var(--line);border-radius:50%;background:var(--paper);font-size:13px;font-weight:600;}
+.paso.hecho .paso-marca{background:var(--good);border-color:var(--good);color:#fff;}
+.paso.ahora .paso-marca{border-color:var(--clay);box-shadow:0 0 0 5px var(--clay-soft);color:var(--ink);}
+.paso.ahora{color:var(--ink);font-weight:600;}
+.paso-hora{font-variant-numeric:tabular-nums;font-size:12.5px;}
+.dia-hoy .dia-estado{margin:0 0 12px;padding:9px 12px;border-radius:12px;background:var(--accent-soft);font-size:14.5px;line-height:1.45;}
+.dia-hoy .dia-botones .helper{margin:0;text-align:center;font-size:14.5px;}
+.dia-hoy .btn.ancho,.pedido-tarjeta .btn.ancho{border-radius:14px;}
+.dia-llegar:not(:empty){margin-top:10px;}
+.dia-llegar .como-llegar{margin:10px 0 0;}
+.dia-hoy .dia-error{margin:12px 0 0;}
+.dia-algo{display:block;margin:6px auto -8px;padding:8px 18px;min-height:44px;background:none;border:none;color:var(--clay-text);font:600 15px 'Inter',sans-serif;cursor:pointer;}
+.dia-atajos{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:10px;margin-top:12px;}
+.dia-atajo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px;background:var(--paper);border:1px solid var(--line);border-radius:16px;color:var(--ink);font:600 14.5px/1.3 'Inter',sans-serif;text-align:left;cursor:pointer;transition:border-color var(--ease);}
+.dia-atajo:hover{border-color:var(--accent);}
+.dia-atajo .icono{color:var(--accent);margin-bottom:6px;}
+.dia-atajo small{font-weight:400;font-size:13px;color:var(--ink-soft);}
+/* La hoja de "Algo pasó": pegada abajo en el celular; más ancho, el cuadro del modal de siempre. */
+.hoja-opciones .btn.ancho{border-radius:14px;color:var(--ink);}
+.hoja-olvidos{margin-top:18px;}
+.hoja .error-form{margin:12px 0 0;}
+@media (max-width:540px){
+  .confirmoverlay.hoja{align-items:flex-end;padding:calc(16px + var(--sa-top)) 0 0;}
+  .hoja .confirmbox{max-width:none;max-height:100%;overflow-y:auto;border-radius:22px 22px 0 0;padding-bottom:calc(20px + var(--sa-bottom));transform:translateY(100%);}
+}
+@media (prefers-reduced-motion: reduce){ .hoja .confirmbox{transition:none;} }

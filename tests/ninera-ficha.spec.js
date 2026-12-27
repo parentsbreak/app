@@ -44,7 +44,7 @@ async function abrir(page, { hora = '17:00', datos = datosBase(), fichas = [fich
   }
   return e;
 }
-const tarjetaDia = page => page.locator(`#inicio-dia .tarjeta-dia[data-sitting="${SID}"]`);
+const tarjetaDia = page => page.locator(`#inicio-dia .dia-hoy[data-sitting="${SID}"]`);
 const rpcs = (e, nombre) => e.escrituras.filter(w => w.tabla === `rpc/${nombre}`).map(w => w.cuerpo);
 async function abrirFicha(page) {
   await tarjetaDia(page).getByRole('button', { name: 'Ficha de la familia' }).click();
@@ -54,7 +54,7 @@ async function abrirFicha(page) {
 test.describe('la ficha de la familia', () => {
   test('en la tarjeta del día, debajo de los botones; precargada con la última de la familia, sin las casillas ni quién la hizo', async ({ page }) => {
     const e = await abrir(page);
-    await expect(tarjetaDia(page).locator('.dia-ficha')).toContainText('Repásala con los padres antes de que se vayan.');
+    await expect(tarjetaDia(page).locator('.dia-atajo').first()).toHaveText(/Ficha de la familia\s*Alergias, sueño, comidas/);
     // No se mezcla con los botones de lo que toca según la hora.
     await expect(tarjetaDia(page).locator('.dia-botones button', { hasText: 'Ficha de la familia' })).toHaveCount(0);
     await abrirFicha(page);
@@ -179,7 +179,7 @@ test.describe('la ficha de la familia', () => {
   test('base sin la migración de la etapa 8: ni botón de la ficha ni tarjeta de cambios, y el detalle sin la ficha', async ({ page }) => {
     const e = await abrir(page, { baseSinMigrar: 'etapa8', cambios: [cambio()] });
     await expect(tarjetaDia(page)).toBeVisible();
-    await expect(page.locator('.dia-ficha')).toHaveCount(0);
+    await expect(page.locator('.dia-atajo', { hasText: 'Ficha de la familia' })).toHaveCount(0);
     await expect(page.locator('#inicio-cambios .tarjeta-cambio')).toHaveCount(0);
     await page.locator('#proximos-sittings-lista .sitting-tarjeta', { hasText: '18:00' }).first().click();
     await expect(page.locator('#modal-ninera .detalle-cuando')).toBeVisible();
@@ -204,7 +204,7 @@ test.describe('los cambios de horario', () => {
     const e = await abrir(page, { cambios: [cambio()] });
     await expect(tarjetaCambio(page).locator('h2')).toHaveText('Cambió el horario de tu sitting');
     await expect(tarjetaCambio(page).locator('.dia-cuando')).toHaveText('Martes 06/10, de 17:00 a 21:00.');
-    await expect(tarjetaCambio(page).locator('.helper')).toHaveText('Familia: Familia U., en Pocitos');
+    await expect(tarjetaCambio(page).locator('.helper')).toHaveText('Familia U., en Pocitos');
     const orden = await page.evaluate(() => [...document.querySelectorAll('main > *')].map(x => x.id).filter(Boolean));
     expect(orden.indexOf('inicio-cambios')).toBeLessThan(orden.indexOf('inicio-dia'));
     await tarjetaCambio(page).getByRole('button', { name: 'Ok' }).click();

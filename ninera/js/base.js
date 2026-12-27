@@ -140,10 +140,11 @@ function esErrorDeRedAuth(error){
 /* ---- Modal mínimo (copiar a mano, el detalle de un sitting) ----
    copiarAlPortapapeles (js/comun.js) lo usa cuando el navegador no deja copiar. Mismo aspecto que
    el del panel (confirmoverlay / confirmbox), sin borradores: acá no hay formularios largos. */
-function abrirModalNinera(html){
+// hoja: sube desde abajo en el celular ("Algo pasó", dia.js); en la tablet y la compu, el cuadro de siempre.
+function abrirModalNinera(html, { hoja = false } = {}){
   cerrarModalNinera();
   const overlay = document.createElement('div');
-  overlay.className = 'confirmoverlay';
+  overlay.className = `confirmoverlay${hoja ? ' hoja' : ''}`;
   overlay.id = 'modal-ninera';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');

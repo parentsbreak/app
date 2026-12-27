@@ -128,8 +128,8 @@ async function cargarProximosSittings(){
   // Puede haber cambiado de pantalla mientras cargaba: se busca de nuevo.
   const actual = document.getElementById('proximos-sittings-lista');
   if(actual) actual.innerHTML = filas.length ? htmlSittingsNinera(filas) : '<p class="vacio">No tienes sittings próximos.</p>';
-  // "Cómo llegar" de la tarjeta del traslado usa estas direcciones (dia.js): la tarjeta puede haberse pintado antes.
-  pintarComoLlegarDia();
+  // La tarjeta del día usa estos chicos y direcciones (dia.js): puede haberse pintado antes.
+  refrescarTarjetasDia();
 }
 
 // "Hoy", "Mañana" o "jue 30/10". Al mediodía, como sumarDiasISO: la zona horaria del celular nunca
@@ -139,6 +139,12 @@ function textoDiaNinera(fechaISO, hoyISO){
   if(fechaISO === sumarDiasISO(hoyISO, 1)) return 'Mañana';
   const d = new Date(fechaISO + 'T12:00:00');
   return `${DIAS_CORTOS_NINERA[d.getDay()]} ${fechaISO.slice(8, 10)}/${fechaISO.slice(5, 7)}`;
+}
+
+// "Familia de Carolina A."; si la familia está cargada como "Familia Pérez", la base manda "Familia P." y se deja así
+// (antes decía "Familia: Familia P."). madre viene de madre_nombre_inicial(): nunca el apellido completo.
+function textoFamiliaNinera(madre){
+  return /^(la )?familia\b/i.test(madre) ? madre.charAt(0).toUpperCase() + madre.slice(1) : `Familia de ${madre}`;
 }
 
 function horaCortaNinera(h){ return String(h).slice(0, 5); }
@@ -167,7 +173,7 @@ function htmlSittingsNinera(filas, hoyISO = todayISO()){
     ${d.filas.map(s => `<button type="button" class="sitting-tarjeta" onclick="abrirDetalleSittingNinera(${argJs(s.id)})">
       <span class="sitting-horas">${escaparHtml(horasSittingNinera(s))}</span>
       <span class="sitting-tipo">${escaparHtml(tipoSittingNinera(s))}${s.zona ? ` · ${escaparHtml(s.tipo === 'traslado' && s.destino_zona ? `${s.zona} a ${s.destino_zona}` : s.zona)}` : ''}</span>
-      ${s.madre ? `<span>Familia: ${escaparHtml(s.madre)}</span>` : ''}
+      ${s.madre ? `<span>${escaparHtml(textoFamiliaNinera(s.madre))}</span>` : ''}
       ${s.chicos ? `<span>Chicos: ${escaparHtml(s.chicos)}</span>` : ''}
     </button>`).join('')}`).join('');
 }
@@ -228,7 +234,7 @@ function abrirDetalleSittingNinera(id, { titulo } = {}){
     <div class="detalle-sitting">
       <p class="detalle-cuando">${escaparHtml(textoDiaNinera(s.fecha, todayISO()))}, ${escaparHtml(horasSittingNinera(s))}${s.horario_aproximado ? ` ${MARCA_APROXIMADA_NINERA}` : ''}</p>
       ${traslado && s.destino_zona ? linea('Zonas', `de ${s.zona || '?'} a ${s.destino_zona}`) : linea('Zona', s.zona)}
-      ${linea('Familia', s.madre)}
+      ${s.madre ? `<p>${escaparHtml(textoFamiliaNinera(s.madre))}</p>` : ''}
       ${linea('Chicos', s.chicos)}
       ${donde}
       ${linea('Indicaciones', s.notas_para_ninera)}
@@ -299,7 +305,7 @@ function armarIcsSitting(s, ahora = new Date()){
     cuando = [`DTSTART;${tz}:${momentoIcsNinera(s.fecha, inicio)}`, `DTEND;${tz}:${momentoIcsNinera(s.fecha, fin)}`];
   }
   const descripcion = [
-    s.madre ? `Familia: ${s.madre}` : '',
+    s.madre ? textoFamiliaNinera(s.madre) : '',
     s.chicos ? `Chicos: ${s.chicos}` : '',
     s.tipo === 'traslado' && s.origen ? `Desde: ${s.origen}` : '',
     s.tipo === 'traslado' && s.destino ? `Hasta: ${s.destino}` : '',

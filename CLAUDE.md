@@ -913,6 +913,11 @@ reporte.
   anual; las sin app, igual que siempre. Los pide la regla `programar_avisos_temporada()` (1/10 al 31/12, de 9 a
   21 h, claves `temporada:<año>:<id>` y `:q<n>`, recordatorio cada 15 días desde su primer aviso). `textoQuincenas`,
   `TEMP_MESES_LARGO`, `LUGARES_TEMPORADA` y `resumenLugaresTemporada` viven en `comun.js` (las usan las dos puertas).
+- Tarjeta de hoy en la app de niñeras (27/12/2026, rediseño PR 2): qué se ofrece lo decide `pasosDiaNinera(s, ahora)` (dia.js, pura): el
+  recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede
+  marcar, así nadie queda trabada por saltearse uno). Un botón nuevo del día va ahí, nunca suelto en la tarjeta. La tarjeta se rearma
+  sola con la hora (`refrescarTarjetasDia`, sin ir a la base). Las hojas desde abajo son `abrirModalNinera(html, { hoja: true })`. La
+  familia se escribe siempre con `textoFamiliaNinera(madre)` ("Familia de Carolina A.", "Familia P."), nunca "Familia: ".
 - Esqueleto de la app de niñeras (23/11/2026, rediseño PR 1, maqueta `docs/maquetas/app-ninera.html`): una sola barra
   abajo (`#barra-ninera`, base.js) fuera de `#app`, que `marcarRuta` muestra solo después de las puertas del arranque y en
   las rutas de `RUTAS_CON_BARRA` (#inicio, #mis-avisos, #chat, #guia, #perfil); una pantalla nueva que vive en la ruta de una
@@ -1148,6 +1153,8 @@ producción (PR #104, 03/11/2026: migración `20261109_traslados_app` aplicada y
 (el día y el cierre de los traslados) hecha, mergeada y en producción (PR #106, 03/11/2026: migración `20261110_dia_traslados` aplicada; `decisiones.md` 6.10); etapa 12 (la guía según el sitting y los juegos, pedido de Paulina y Delfina) hecha, mergeada y en producción (PR #110, 03/11/2026: migración `20261111_guia_sitting` aplicada; `decisiones.md` 6.11). La prueba con niñeras reales arranca recién con todas las etapas y la sesión final del iPhone, con OK de Diego para apagar `solo_practica` (orquestador, 02/11/2026). La lista de esa sesión (todo lo de "probar en un iPhone real" de estos Pendientes y de `docs/fase1`, como un recorrido con la niñera y la familia de práctica): `docs/fase1/prueba-iphone.md` (03/11/2026); lo que se pruebe ahí se borra de acá. Orden (27/10/2026): 2, 3, 9
 (temporada, adelantada; usa la cola de avisos de la 3), 4, 5, 6, 7, 8, 10, 11. Los textos
 provisorios para las dueñas están en `textos-provisorios.md`.
+- Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Llegaron los padres" aparezca
+  solo al volver a la app.
 - Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
   antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Ninguno se mergea sin la revisión de capturas del orquestador.
 - Servicios del Perfil (26/12/2026, para el PR 4 del rediseño): con Carsittings o Ambos todavía dice "Pronto vas a poder cargar los datos

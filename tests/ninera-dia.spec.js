@@ -26,19 +26,33 @@ async function abrir(page, { hora = '17:00', datos = datosBase(), ...opciones } 
   if (!opciones.ruta) await expect(page.locator('#inicio-dia[data-cargada]')).toBeAttached();
   return e;
 }
-const tarjeta = page => page.locator(`#inicio-dia .tarjeta-dia[data-sitting="${SID}"]`);
+const tarjeta = page => page.locator(`#inicio-dia .dia-hoy[data-sitting="${SID}"]`);
 const botones = page => tarjeta(page).locator('.dia-botones button');
 const rpcs = (e, nombre) => e.escrituras.filter(w => w.tabla === `rpc/${nombre}`).map(w => w.cuerpo);
 const avisosAdmin = e => (e.db.avisos || []).filter(a => a.para_admin && a.clave.startsWith('admin:sitting:')).map(a => a.titulo);
+// "Algo pasó" abre la hoja con los problemas y lo que se olvidó de marcar.
+const hoja = page => page.locator('#modal-ninera');
+async function algoPaso(page, opcion) {
+  await tarjeta(page).getByRole('button', { name: 'Algo pasó' }).click();
+  await expect(hoja(page).locator('h2')).toHaveText('Algo pasó');
+  if (opcion) await hoja(page).getByRole('button', { name: opcion }).click();
+}
+const opcionesHoja = page => hoja(page).locator('.hoja-opciones button');
+const cerrarHoja = page => hoja(page).getByRole('button', { name: 'Cerrar' }).click();
+// El recorrido: "✓ Salí 17:20", "2 Entrar (ahora)".
+const recorrido = page => tarjeta(page).locator('.recorrido .paso').evaluateAll(ps => ps.map(p =>
+  [...p.children].map(x => x.textContent).join(' ') + (p.getAttribute('aria-current') === 'step' ? ' (ahora)' : '')));
 async function abrirCierre(page) {
-  await tarjeta(page).getByRole('button', { name: 'Llegaron los padres' }).click();
+  // Antes de la hora de fin y sin "Ya entré", está en "Algo pasó".
+  if (await botones(page).filter({ hasText: 'Llegaron los padres' }).count()) await botones(page).click();
+  else await algoPaso(page, 'Llegaron los padres');
   await expect(page.locator('h1')).toHaveText('¿Hasta qué hora estuviste?');
 }
 
 test.describe('la tarjeta del día', () => {
   test('antes de las 3 horas previas no hay tarjeta; el sitting sigue en "Próximos sittings"', async ({ page }) => {
     const e = await abrir(page, { hora: '14:59' });
-    await expect(page.locator('#inicio-dia .tarjeta-dia')).toHaveCount(0);
+    await expect(page.locator('#inicio-dia .dia-hoy')).toHaveCount(0);
     await expect(page.locator('#proximos-sittings-lista')).toContainText('18:00');
     expect(e.lecturasRpc.map(w => w.tabla)).toContain('rpc/ninera_mi_dia');
     verificarLimpio(e);
@@ -46,10 +60,15 @@ test.describe('la tarjeta del día', () => {
 
   test('desde 3 horas antes: el horario, la zona, la madre y los botones de antes de llegar', async ({ page }) => {
     const e = await abrir(page, { hora: '15:00' });
-    await expect(tarjeta(page).locator('h2')).toHaveText('Sitting de hoy');
-    await expect(tarjeta(page).locator('.dia-cuando')).toHaveText('18:00 a 22:00, en Pocitos');
-    await expect(tarjeta(page).locator('.helper')).toHaveText('Familia: Familia U.');
-    await expect(botones(page)).toHaveText(['Estoy saliendo', 'Voy a llegar tarde', 'Ya entré', 'Estoy afuera y no me abren', 'No encuentro la casa']);
+    await expect(tarjeta(page).locator('h2')).toHaveText('18:00 a 22:00');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Sitting en Pocitos, con 2 chicos (3 y 5 años). Familia U.');
+    expect(await recorrido(page)).toEqual(['1 Salir (ahora)', '2 Entrar', '3 Cerrar']);
+    // Un solo botón grande; lo demás, en "Algo pasó" (también "Ya entré", si se olvidó de "Estoy saliendo").
+    await expect(botones(page)).toHaveText(['Estoy saliendo']);
+    await expect(botones(page)).toHaveClass(/primary/);
+    await algoPaso(page);
+    await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Ya entré']);
+    await cerrarHoja(page);
     // La tarjeta va arriba de todo, antes de los pedidos y los sittings.
     const orden = await page.evaluate(() => [...document.querySelectorAll('main > *')].map(x => x.id).filter(Boolean));
     expect(orden.indexOf('inicio-dia')).toBeLessThan(orden.indexOf('proximos-sittings'));
@@ -59,8 +78,8 @@ test.describe('la tarjeta del día', () => {
   test('"Estoy saliendo": cuerpo exacto, la hora en la tarjeta y sin aviso al equipo', async ({ page }) => {
     const e = await abrir(page, { hora: '17:20' });
     await tarjeta(page).getByRole('button', { name: 'Estoy saliendo' }).click();
-    await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Saliste a las 17:20.']);
-    await expect(tarjeta(page).getByRole('button', { name: 'Estoy saliendo' })).toHaveCount(0);
+    await expect(botones(page)).toHaveText(['Ya entré']);
+    expect(await recorrido(page)).toEqual(['✓ Salí 17:20', '2 Entrar (ahora)', '3 Cerrar']);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'saliendo' }]);
     expect(avisosAdmin(e)).toEqual([]);
     verificarLimpio(e);
@@ -68,7 +87,7 @@ test.describe('la tarjeta del día', () => {
 
   test('"Voy a llegar tarde": la demora en un toque, el aviso al equipo y se puede cambiar', async ({ page }) => {
     const e = await abrir(page, { hora: '17:50' });
-    await tarjeta(page).getByRole('button', { name: 'Voy a llegar tarde' }).click();
+    await algoPaso(page, 'Voy a llegar tarde');
     await expect(page.locator('#modal-ninera h2')).toHaveText('¿Cuánta demora aproximada tienes?');
     await expect(page.locator('#modal-ninera .helper')).toHaveText('Le avisamos al equipo.');
     await expect(page.locator('#modal-ninera button.btn')).toHaveText(['10 min', '20 min', '30 min o más']);
@@ -77,7 +96,7 @@ test.describe('la tarjeta del día', () => {
     await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Avisaste que llegas 20 min tarde. Le avisamos al equipo.']);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'tarde', p_minutos: 20 }]);
     expect(avisosAdmin(e)).toEqual(['Ana Ficticia va a llegar 20 min tarde']);
-    await tarjeta(page).getByRole('button', { name: 'Voy a llegar tarde' }).click();
+    await algoPaso(page, 'Voy a llegar tarde');
     await page.locator('#modal-ninera').getByRole('button', { name: '30 min o más' }).click();
     await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Avisaste que llegas 30 min o más tarde. Le avisamos al equipo.']);
     expect(avisosAdmin(e)).toEqual(['Ana Ficticia va a llegar 20 min tarde', 'Ana Ficticia va a llegar 30 min o más tarde']);
@@ -86,21 +105,29 @@ test.describe('la tarjeta del día', () => {
 
   test('"Estoy afuera y no me abren" y "No encuentro la casa": avisan y quedan escritos', async ({ page }) => {
     const e = await abrir(page, { hora: '18:05' });
-    await tarjeta(page).getByRole('button', { name: 'Estoy afuera y no me abren' }).click();
+    await algoPaso(page, 'Estoy afuera y no me abren');
+    await expect(hoja(page)).toHaveCount(0);
     await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Avisaste que no te abren. Le avisamos al equipo.']);
-    await tarjeta(page).getByRole('button', { name: 'No encuentro la casa' }).click();
+    await algoPaso(page, 'No encuentro la casa');
     await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Avisaste que no te abren. Le avisamos al equipo.', 'Avisaste que no encuentras la casa. Le avisamos al equipo.']);
     expect(avisosAdmin(e)).toEqual(['Ana Ficticia está afuera y no le abren', 'Ana Ficticia no encuentra la casa']);
+    // Lo que ya avisó no se vuelve a ofrecer.
+    await algoPaso(page);
+    await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Llegaron los padres']);
     verificarLimpio(e);
   });
 
   test('ya empezó: sin "Estoy saliendo"; "Ya entré" deja solo "Llegaron los padres"', async ({ page }) => {
     const e = await abrir(page, { hora: '18:10' });
-    await expect(botones(page)).toHaveText(['Voy a llegar tarde', 'Ya entré', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Llegaron los padres']);
+    await expect(botones(page)).toHaveText(['Ya entré']);
+    await algoPaso(page);
+    await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Llegaron los padres']);
+    await cerrarHoja(page);
     await tarjeta(page).getByRole('button', { name: 'Ya entré' }).click();
-    await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Entraste a las 18:10.']);
     await expect(botones(page)).toHaveText(['Llegaron los padres']);
     await expect(botones(page)).toHaveClass(/primary/);
+    expect(await recorrido(page)).toEqual(['1 Salir', '✓ Entré 18:10', '3 Cerrar (ahora)']);
+    await expect(tarjeta(page).getByRole('button', { name: 'Algo pasó' })).toHaveCount(0);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'entre' }]);
     verificarLimpio(e);
   });
@@ -110,12 +137,70 @@ test.describe('la tarjeta del día', () => {
     Object.assign(d.sittings_traslados.find(s => s.id === SID), { asignacion_id: ID.aFijo });
     const e = await abrir(page, { hora: '17:00', datos: d });
     await expect(botones(page)).toHaveText(['Ya entré']);
+    expect(await recorrido(page)).toEqual(['1 Entrar (ahora)', '2 Cerrar']);
+    await expect(tarjeta(page).getByRole('button', { name: 'Algo pasó' })).toHaveCount(0);
+    // Ya empezado: "Ya entré" es opcional, así que también puede cerrar.
+    const d2 = datosBase();
+    Object.assign(d2.sittings_traslados.find(s => s.id === SID), { asignacion_id: ID.aFijo });
+    const e2 = await abrir(page, { hora: '18:10', datos: d2 });
+    await expect(botones(page)).toHaveText(['Ya entré']);
+    await algoPaso(page);
+    await expect(opcionesHoja(page)).toHaveText(['Llegaron los padres']);
+    await opcionesHoja(page).click();
+    await expect(page.locator('h1')).toHaveText('¿Hasta qué hora estuviste?');
+    await expect(hoja(page)).toHaveCount(0);
+    verificarLimpio(e);
+    verificarLimpio(e2);
+  });
+
+  test('entró antes de la hora: no hay nada para tocar y, al empezar, "Llegaron los padres" aparece solo', async ({ page }) => {
+    const e = await abrir(page, { hora: '17:50' });
+    await algoPaso(page, 'Ya entré');
+    await expect(hoja(page)).toHaveCount(0);
+    await expect(botones(page)).toHaveCount(0);
+    await expect(tarjeta(page).locator('.dia-botones')).toHaveText('Cuando lleguen los padres, lo cierras desde aquí.');
+    expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'entre' }]);
+    // Vuelve a la app a las 18:05, sin otra lectura de la base.
+    const lecturas = e.lecturasRpc.length;
+    await page.evaluate(() => { const d = Date.parse('2026-10-04T18:05:00-03:00'); Date.now = () => d; document.dispatchEvent(new Event('visibilitychange')); });
+    await expect(botones(page)).toHaveText(['Llegaron los padres']);
+    expect(e.lecturasRpc.length - lecturas).toBe(e.lecturasRpc.slice(lecturas).filter(w => w.tabla !== 'rpc/ninera_mi_dia').length);
+    verificarLimpio(e);
+  });
+
+  test('pasada la hora de fin sin "Ya entré": cerrar es lo que toca, y "Ya entré" sigue en "Algo pasó"', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:30' });
+    await expect(botones(page)).toHaveText(['Llegaron los padres']);
+    await algoPaso(page);
+    await expect(opcionesHoja(page)).toHaveText(['Voy a llegar tarde', 'Estoy afuera y no me abren', 'No encuentro la casa', 'Ya entré']);
+    verificarLimpio(e);
+  });
+
+  test('si falla un aviso desde "Algo pasó", la hoja queda abierta con el error y se reintenta', async ({ page }) => {
+    const e = await abrir(page, { hora: '18:05' });
+    e.fallar = ({ tabla }) => tabla === 'rpc/ninera_marcar_evento' ? 'red' : null;
+    await algoPaso(page, 'No encuentro la casa');
+    await expect(hoja(page).locator('.error-form')).toHaveText(FALLA_GUARDAR);
+    e.fallar = null;
+    await hoja(page).getByRole('button', { name: 'No encuentro la casa' }).click();
+    await expect(hoja(page)).toHaveCount(0);
+    await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Avisaste que no encuentras la casa. Le avisamos al equipo.']);
+    verificarLimpio(e, RUIDO);
+  });
+
+  test('cruza la medianoche: lo dice; con la madre cargada por su nombre, "Familia de Carolina P."', async ({ page }) => {
+    const d = datosBase();
+    Object.assign(d.sittings_traslados.find(s => s.id === SID), { hora_fin: '02:00:00', termina_dia_siguiente: true });
+    d.familias.find(f => f.id === ID.fUno).nombre = 'Carolina Prueba';
+    const e = await abrir(page, { hora: '17:00', datos: d });
+    await expect(tarjeta(page).locator('h2')).toHaveText('18:00 a 02:00');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Termina al día siguiente. Sitting en Pocitos, con 2 chicos (3 y 5 años). Familia de Carolina P.');
     verificarLimpio(e);
   });
 
   test('el de ayer sin cerrar: "Sitting de ayer" con "Llegaron los padres"; cerrado o revisado ya no está', async ({ page }) => {
     const e = await abrir(page, { hora: '2026-10-05T09:00' });
-    await expect(tarjeta(page).locator('h2')).toHaveText('Sitting de ayer');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Sitting de ayer en Pocitos. Familia U.');
     await expect(botones(page)).toContainText(['Llegaron los padres']);
     verificarLimpio(e);
   });
@@ -130,7 +215,7 @@ test.describe('la tarjeta del día', () => {
     const boton = tarjeta(page).getByRole('button', { name: 'Ya entré' });
     await boton.click();
     await boton.click({ force: true }).catch(() => {});
-    await expect(tarjeta(page).locator('.dia-estado')).toHaveText(['Entraste a las 18:10.']);
+    await expect(tarjeta(page).locator('.paso.hecho')).toHaveText(/Entré\s*18:10/);
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'entre' }]);
     verificarLimpio(e, RUIDO);
   });
@@ -207,7 +292,7 @@ test.describe('el cierre', () => {
     // Ya cerrado: en el inicio no hay tarjeta.
     await page.getByRole('button', { name: 'Volver al inicio' }).click();
     await expect(page.locator('#inicio-dia[data-cargada]')).toBeAttached();
-    await expect(page.locator('#inicio-dia .tarjeta-dia')).toHaveCount(0);
+    await expect(page.locator('#inicio-dia .dia-hoy')).toHaveCount(0);
     verificarLimpio(e);
   });
 
@@ -288,7 +373,7 @@ test.describe('el cierre', () => {
 
   test('pasada la medianoche: "Terminó al día siguiente" y se manda con la marca', async ({ page }) => {
     const e = await abrir(page, { hora: '2026-10-05T00:30' });
-    await expect(tarjeta(page).locator('h2')).toHaveText('Sitting de ayer');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Sitting de ayer en Pocitos. Familia U.');
     await abrirCierre(page);
     await page.locator('#cierre-hora').fill('00:15');
     await expect(page.locator('#cierre-diferencia')).toHaveText('2 h 15 min más de lo previsto (22:00). Terminó al día siguiente.');
@@ -321,7 +406,7 @@ test.describe('el cierre', () => {
 test.describe('lo demás', () => {
   test('base sin la migración del día: ni tarjeta ni cierre, y el resto anda', async ({ page }) => {
     const e = await abrir(page, { hora: '22:30', baseSinMigrar: 'etapa7' });
-    await expect(page.locator('#inicio-dia .tarjeta-dia')).toHaveCount(0);
+    await expect(page.locator('#inicio-dia .dia-hoy')).toHaveCount(0);
     await expect(page.locator('#proximos-sittings-lista')).toContainText('18:00');
     await page.evaluate(id => irA(`#sitting/${id}/cierre`), SID);
     await expect(page.locator('h1')).toHaveText('Hola, Ana');

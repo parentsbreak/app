@@ -1,4 +1,4 @@
-// App de niñeras (fase 1, etapa 5, tarea 5.7, 02/11/2026): "Pedidos por responder", "Esperando confirmación",
+// App de niñeras (fase 1, etapa 5, tarea 5.7, 02/11/2026): "Pedidos para responder", "Esperando confirmación",
 // "Puedo" / "No puedo" (con el motivo y los días que no puede) y abrir un pedido desde un push
 // (#pedido/<id>). Todo contra el simulador. Hoy en el simulador es el domingo 04/10/2026 a las 12:00 de
 // Montevideo. La niñera de los tests es "Niñera (práctica)"; su pedido es de "Familia (práctica)" (la
@@ -17,7 +17,7 @@ const SIN_PEDIDOS = 'No tienes pedidos por ahora.';
 const CERRADO = 'Este pedido ya no está abierto.';
 const FALLA_RESPONDER = 'No pudimos enviar tu respuesta. Revisa tu conexión a internet y vuelve a intentar.';
 const FALLA_CARGAR = 'No pudimos cargar tus pedidos. Revisa tu conexión a internet y vuelve a intentar.';
-const HORARIO = '20:00 – 23:00 (aproximada, se puede extender)';
+const HORARIO = '20:00 a 23:00 (aproximada, se puede extender)';
 
 function filaSn(extra = {}) {
   return { id: SN, solicitud_id: SOL, ninera_id: ID.nPractica, ninera_nombre: 'Niñera (práctica)', pago_ninera: null, estado: 'invitada', created_at: '2026-10-04T14:50:00Z',
@@ -44,13 +44,13 @@ const boton = (page, nombre) => page.getByRole('button', { name: nombre, exact: 
 test.describe('pedidos por responder', () => {
   test('la tarjeta con los textos de textos.md, sin la familia ni la dirección ni plata fuera del precio por hora', async ({ page }) => {
     const e = await abrir(page);
-    await expect(porResponder(page).locator('h2')).toHaveText('Pedidos por responder');
+    await expect(porResponder(page).locator('h2')).toHaveText('Pedidos para responder');
     const t = tarjeta(page);
     await expect(t).toBeVisible();
     await expect(t.locator('.pedido-limite')).toHaveText('Responde antes de las 12:30');
     await expect(t.locator('.pedido-dia')).toHaveText('Martes 06/10');
     const lineas = await t.locator('.pedido-datos p').allTextContents();
-    expect(lineas).toEqual([HORARIO, 'Zona: Pocitos', '1 chico (4 años)', 'Precio por hora: $1.250']);
+    expect(lineas).toEqual([`${HORARIO} en Pocitos`, '1 chico (4 años)', 'Precio por hora: $1.250']);
     await expect(boton(page, 'Puedo')).toBeVisible();
     await expect(boton(page, 'No puedo')).toBeVisible();
     // No hay sección de "Esperando confirmación" sin pedidos aceptados.
@@ -87,31 +87,31 @@ test.describe('pedidos por responder', () => {
   test('sin la marca de horario aproximado, el horario va solo; con la marca, "(aproximada, se puede extender)"', async ({ page }) => {
     const d = datos({ solicitud: { horario_aproximado: false } });
     const e = await abrir(page, { datos: d });
-    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 – 23:00');
+    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 a 23:00 en Pocitos');
     Object.assign(e.db.solicitudes.find(s => s.id === SOL), { horario_aproximado: true });
     await page.reload();
-    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 – 23:00 (aproximada, se puede extender)');
+    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00 a 23:00 (aproximada, se puede extender) en Pocitos');
     verificarLimpio(e);
   });
 
   test('sin hora de fin, que cruza la medianoche, sin chicos cargados y con la zona de la familia', async ({ page }) => {
     const d = datos({ solicitud: { hora_fin: null } });
     const e = await abrir(page, { datos: d });
-    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00, sin hora de fin');
+    await expect(tarjeta(page).locator('.pedido-datos p').first()).toHaveText('20:00, sin hora de fin, en Pocitos');
     Object.assign(e.db.solicitudes.find(s => s.id === SOL), { hora_fin: '00:30:00', termina_dia_siguiente: true, zona: null });
     e.db.hijos_familia = e.db.hijos_familia.filter(h => h.familia_id !== ID.fPractica);
     await page.reload();
     const lineas = tarjeta(page).locator('.pedido-datos p');
-    await expect(lineas.first()).toHaveText('20:00 – 00:30 del día siguiente (aproximada, se puede extender)');
+    await expect(lineas.first()).toHaveText('20:00 a 00:30 del día siguiente (aproximada, se puede extender) en Pocitos');
     // La familia no tiene chicos cargados uno por uno: sin esa línea. La zona sale de la ficha.
-    expect(await lineas.allTextContents()).toEqual(['20:00 – 00:30 del día siguiente (aproximada, se puede extender)', 'Zona: Pocitos', 'Precio por hora: $1.250']);
+    expect(await lineas.allTextContents()).toEqual(['20:00 a 00:30 del día siguiente (aproximada, se puede extender) en Pocitos', 'Precio por hora: $1.250']);
     verificarLimpio(e);
   });
 
   test('un dato tramposo en la zona se muestra como texto y no se ejecuta', async ({ page }) => {
     const d = datos({ solicitud: { zona: '<img src=x onerror="window.__roto=1">Pocitos' } });
     const e = await abrir(page, { datos: d });
-    await expect(tarjeta(page)).toContainText('Zona: <img src=x onerror="window.__roto=1">Pocitos');
+    await expect(tarjeta(page)).toContainText('<img src=x onerror="window.__roto=1">Pocitos');
     expect(await page.evaluate(() => window.__roto)).toBeUndefined();
     await expect(tarjeta(page).locator('img')).toHaveCount(0);
     verificarLimpio(e);
