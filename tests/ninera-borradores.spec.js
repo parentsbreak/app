@@ -82,18 +82,35 @@ test('a los 3 días, o si es de otra cuenta, no vuelve; cerrar sesión lo borra'
   await page.fill('#ficha-chicos', 'Dos');
   const [clave] = await claves(page);
   expect(clave).toContain(ID.nAna);
+  await volver(page); // antes de cambiar el guardado: ya no se escribe más
   await page.evaluate(k => {
     const b = JSON.parse(localStorage.getItem(k));
     localStorage.setItem(k.replace(/:[^:]+:ficha/, ':otra-cuenta:ficha'), JSON.stringify(b));
     localStorage.setItem(k, JSON.stringify({ ...b, guardado: b.guardado - 4 * 864e5 }));
   }, clave);
-  await volver(page);
   await ir(page, FICHA);
   await expect(page.locator('#ficha-direccion')).toHaveValue('Calle Falsa 123');
   await expect(page.locator('#ficha-chicos')).toHaveValue('');
   await expect(aviso(page)).toHaveCount(0);
+  // El vencido se borra solo al abrir la app; el de la otra cuenta, que no venció, sigue hasta cerrar sesión.
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ guardado: Date.now() - 4 * 864e5, campos: { 'ficha-chicos': 'Dos' } })), clave);
+  await page.reload();
+  await expect(page.locator('#ficha-direccion')).toHaveValue('Calle Falsa 123');
+  expect(await claves(page)).toEqual([expect.stringContaining('otra-cuenta')]);
   await page.evaluate(() => cerrarSesionNinera());
   await expect(page).toHaveURL(/#login/);
+  expect(await claves(page)).toEqual([]);
+  verificarLimpio(e);
+});
+
+test('se guardó pero la respuesta no llegó: al volver no dice que falta enviarlo', async ({ page }) => {
+  const e = await abrir(page, { ruta: FICHA });
+  await page.fill('#ficha-chicos', 'Dos');
+  await volver(page);
+  e.db.fichas_familia[0].datos.chicos = 'Dos';
+  await ir(page, FICHA);
+  await expect(page.locator('#ficha-chicos')).toHaveValue('Dos');
+  await expect(aviso(page)).toHaveCount(0);
   expect(await claves(page)).toEqual([]);
   verificarLimpio(e);
 });

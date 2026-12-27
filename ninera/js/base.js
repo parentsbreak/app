@@ -44,22 +44,26 @@ function leerCamposNinera(raiz){
   });
   return v;
 }
-function leerBorradorNinera(que){
+function borradorVigenteNinera(clave){
   let b = null;
-  try{ b = JSON.parse(leerLocalNinera(claveBorradorNinera(que))); }catch(e){}
-  if(!b || !b.campos || !(Date.now() - b.guardado < BORRADOR_NINERA_MS)) return null;
-  return b.campos;
+  try{ b = JSON.parse(leerLocalNinera(clave)); }catch(e){}
+  return b && b.campos && Date.now() - b.guardado < BORRADOR_NINERA_MS ? b.campos : null;
 }
 function borrarBorradorNinera(que){ borrarLocalNinera(claveBorradorNinera(que)); }
-function borrarBorradoresNinera(){
-  try{ Object.keys(localStorage).filter(k => k.startsWith(PREFIJO_BORRADOR_NINERA)).forEach(borrarLocalNinera); }catch(e){}
+function borrarBorradoresNinera({ soloVencidos = false } = {}){
+  try{
+    Object.keys(localStorage).filter(k => k.startsWith(PREFIJO_BORRADOR_NINERA) && !(soloVencidos && borradorVigenteNinera(k)))
+      .forEach(borrarLocalNinera);
+  }catch(e){}
 }
+// Al abrir la app, con o sin sesión: los de un sitting que ya pasó no se vuelven a abrir y traen datos de la familia.
+borrarBorradoresNinera({ soloVencidos: true });
 // Después de pintar el formulario: pone lo que había quedado y desde ahí guarda con cada cambio.
 function cuidarLoEscritoNinera(que, alPoner){
   const raiz = document.querySelector('main.pantalla');
   if(!raiz) return;
   const alAbrir = leerCamposNinera(raiz);
-  const guardado = leerBorradorNinera(que);
+  const guardado = borradorVigenteNinera(claveBorradorNinera(que));
   if(guardado){
     raiz.querySelectorAll('input, textarea').forEach(el => {
       const clave = el.type === 'radio' ? `radio:${el.name}` : el.id;
@@ -68,8 +72,11 @@ function cuidarLoEscritoNinera(que, alPoner){
       else if(el.type === 'checkbox') el.checked = guardado[clave] === true;
       else el.value = guardado[clave];
     });
-    raiz.querySelector('.cabecera')?.insertAdjacentHTML('afterend', '<p class="aviso-info" id="aviso-borrador" role="status">Quedó lo que habías escrito. Todavía no se envió.</p>');
     if(alPoner) alPoner();
+    // Si ya es lo mismo que hay en la base (se guardó y la respuesta no llegó), no queda nada sin enviar.
+    const ahora = leerCamposNinera(raiz);
+    if(Object.keys(ahora).every(k => ahora[k] === alAbrir[k])) borrarBorradorNinera(que);
+    else raiz.querySelector('.cabecera')?.insertAdjacentHTML('afterend', '<p class="aviso-info" id="aviso-borrador" role="status">Quedó lo que habías escrito. Todavía no se envió.</p>');
   }
   const guardar = () => {
     const ahora = leerCamposNinera(raiz);
