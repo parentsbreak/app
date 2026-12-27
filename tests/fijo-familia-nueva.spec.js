@@ -101,7 +101,7 @@ test('si la base no deja crear la familia, lo dice, no se pierde nada y no se cr
   await crearBtn(page).click();
   e.fallar = ({ tabla }) => tabla === 'familias' ? { message: 'falla simulada' } : undefined;
   await ficha(page).locator('button', { hasText: 'Crear familia' }).click();
-  await expect(page.locator('#agendafam-warn')).toContainText('falla simulada');
+  await expect(page.locator('#agendafam-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
   await expect(page.locator('#agenda-repetir-ninera')).toHaveValue('Carla Ejemplo');
   expect(e.escrituras).toEqual([]);
   verificarLimpio(e, RUIDO);

@@ -257,7 +257,7 @@ test.describe('en la ficha de la familia', () => {
     await page.fill('#var-pago-valor', '50');
     e.fallar = ({ tabla }) => tabla === 'variantes_precio' ? { message: 'permiso denegado' } : undefined;
     await page.locator('#variante-guardar').click();
-    await expect(page.locator('#variante-warn')).toContainText('permiso denegado');
+    await expect(page.locator('#variante-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#fam-variantes .variante-ficha')).toHaveCount(0);
     verificarLimpio(e, { ignorar: [/Failed to load resource|\[Supabase\]/] });
   });

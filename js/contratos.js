@@ -214,7 +214,7 @@ async function addContrato(){
   const fecha = document.getElementById('leg-reg-fecha').value || null;
   if(!parte_nombre){ toast('Falta el nombre.', 'bad'); return; }
   const { error } = await sb.from('contratos').insert({tipo, parte_nombre, fecha, estado:'borrador'});
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   document.getElementById('leg-reg-nombre').value = '';
   toast('Agregado al registro.');
   cargarContratos();
@@ -244,14 +244,14 @@ async function cambiarEstadoContrato(id, estado){
   const { error } = await sb.from('contratos').update({estado}).eq('id', id);
   // Si falla, se vuelve a pintar con lo guardado: el selector no puede quedar mostrando un
   // estado que no se guardó (testing exploratorio, 05/10/2026).
-  if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); cargarContratos(); return; }
+  if(error){ toast('No se pudo actualizar: '+motivoError(error), 'bad'); cargarContratos(); return; }
   toast('Estado actualizado.');
   cargarContratos();
 }
 async function eliminarContrato(id){
   if(!(await confirmarAccion('¿Eliminar este contrato del registro? No se puede deshacer.'))) return;
   const { error } = await sb.from('contratos').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   toast('Eliminado.');
   cargarContratos();
 }

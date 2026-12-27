@@ -102,7 +102,7 @@ test('si la base falla al guardar, el modal queda abierto con el error y no apar
   await page.locator('#inter-enrique-ninera').pressSequentially('Persona Nueva');
   e.fallar = ({ tabla }) => tabla === 'intermediaciones_enrique' ? { message: 'permiso denegado' } : undefined;
   await page.locator('#editmodal button', { hasText: 'Guardar colocación' }).click();
-  await expect(page.locator('#inter-enrique-warn')).toContainText('permiso denegado');
+  await expect(page.locator('#inter-enrique-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
   await expect(page.locator('#editmodal.show')).toHaveCount(1);
   await expect(filas(page)).toHaveCount(3);
   verificarLimpio(e, { ignorar: [/Failed to load resource|\[Supabase\]/] });

@@ -274,7 +274,7 @@ test.describe('fallas', () => {
       ? r.fulfill({ status: 500, json: { code: 'XX000', message: 'se cayó' } }) : r.fallback());
     const p = pendiente(porCobrar(page), 'Familia Prueba Uno');
     await p.locator('.fin-pend-cabeza').click();
-    await expect(p.locator('.fin-det')).toContainText('No se pudo cargar el detalle (se cayó)');
+    await expect(p.locator('.fin-det')).toContainText('No se pudo cargar el detalle (probá de nuevo y avisale a Diego si sigue pasando)');
     // Sin el detalle no hay botones para marcar (cerrándola vuelve "Marcar todo cobrado").
     await expect(p.locator('button', { hasText: /^Marcar/ })).toHaveCount(0);
     expect(cobrados(e)).toEqual([]);

@@ -995,7 +995,7 @@ function esFaltaColumnaLlamada(error, columna){
   return !!error && (error.code==='PGRST204' || error.code==='42703') && new RegExp(`\\b${columna}\\b`).test(error.message || '');
 }
 function avisarResultadoAsignacion({errorRegistro, faltaFin}){
-  if(errorRegistro) toast('Quedó asignado, pero no se pudo cargar en Sittings & traslados: '+errorRegistro.message, 'bad');
+  if(errorRegistro) toast('Quedó asignado, pero no se pudo cargar en Sittings & traslados: '+motivoError(errorRegistro), 'bad');
   else if(faltaFin) toast('Asignado. Falta la hora de fin: el cobro se calcula cuando la cargues en Sittings & traslados.');
   else toast('Asignado — ya quedó cargado en Sittings & traslados.');
 }
@@ -1513,7 +1513,7 @@ async function guardarHorarioAsignacionFija(asigId){
     if(e2){
       const { error: e3 } = await sb.from('asignaciones').delete().eq('id', creada.id);
       if(warn) warn.innerHTML = e3
-        ? `<div class="warnbox">No se pudo cerrar el horario anterior y tampoco deshacer el nuevo: quedaron los dos. Abrí "Editar vigencia y tipo" en el fijo anterior y poné "hasta" el día antes del cambio. (${escaparHtml(e2.message)})</div>`
+        ? `<div class="warnbox">No se pudo cerrar el horario anterior y tampoco deshacer el nuevo: quedaron los dos. Abrí "Editar vigencia y tipo" en el fijo anterior y poné "hasta" el día antes del cambio. (${escaparHtml(motivoError(e2))})</div>`
         : errBox(e2);
       return;
     }
@@ -1638,7 +1638,7 @@ async function registrarExcepcionFija(id){
       cancelado: true, cobro_familia: 0, pago_ninera: 0, cobrado: true, pagado: true,
       generado_automatico: false, notas: `${s._previsto.ninera_nombre} no va — sin reemplazo`,
     }).eq('id', s._previsto.id);
-    if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+    if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
     cerrarModal();
     await cargarAgendaSolicitudes();
     toast('Listo: ese día no va nadie.');
@@ -1661,7 +1661,7 @@ async function registrarExcepcionFija(id){
     pagado: true,
     notas: `${a.ninera_nombre} no fue — sin reemplazo`,
   });
-  if(error){ toast('No se pudo registrar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo registrar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   await cargarAgendaSolicitudes();
   actualizarAgendaBadge();
@@ -1834,7 +1834,7 @@ async function cambiarNineraAsignacionFija(asigId){
       // Sin cerrar la vieja quedarían dos fijos superpuestos: se deshace la nueva.
       const { error: e3 } = await sb.from('asignaciones').delete().eq('id', creada.id);
       warn.innerHTML = e3
-        ? `<div class="warnbox">No se pudo cerrar el fijo anterior y tampoco deshacer el nuevo: quedaron los dos. Abrí "Editar vigencia y tipo" en el de ${escaparHtml(a.ninera_nombre)} y poné "hasta" el día antes del cambio. (${escaparHtml(e2.message)})</div>`
+        ? `<div class="warnbox">No se pudo cerrar el fijo anterior y tampoco deshacer el nuevo: quedaron los dos. Abrí "Editar vigencia y tipo" en el de ${escaparHtml(a.ninera_nombre)} y poné "hasta" el día antes del cambio. (${escaparHtml(motivoError(e2))})</div>`
         : errBox(e2);
       return;
     }
@@ -1853,7 +1853,7 @@ async function cambiarNineraAsignacionFija(asigId){
    corregirlos sin SQL. Se abre desde el fijo en la Agenda y desde la ficha de la familia. */
 async function abrirModalVigenciaAsignacion(asigId){
   const { data: a, error } = await sb.from('asignaciones').select('*, familias(nombre)').eq('id', asigId).single();
-  if(error || !a){ toast('No se pudo abrir la asignación: '+(error?.message||'no existe'), 'bad'); return; }
+  if(error || !a){ toast('No se pudo abrir la asignación: '+(error ? motivoError(error) : 'no existe'), 'bad'); return; }
   const diasTxt = (a.dias||[]).map(d=>DIAS_CORTO[d]||d).join(' ');
   // Precio fijo por traslado (06/10/2026): solo si la base ya tiene las columnas.
   const conPrecio = 'cobro_traslado' in a;
@@ -1891,7 +1891,7 @@ async function guardarVigenciaAsignacion(asigId){
   const warn = document.getElementById('vig-warn');
   if(!desde){ warn.innerHTML = '<div class="warnbox">Cargá desde cuándo corre el fijo.</div>'; return; }
   if(hasta && hasta < desde){ warn.innerHTML = '<div class="warnbox">"Hasta" no puede ser antes que "desde".</div>'; return; }
-  if(asignacionesSinVigencia){ warn.innerHTML = '<div class="warnbox">La base todavía no tiene vigencia de los fijos (falta la migración). Avisale a Diego.</div>'; return; }
+  if(asignacionesSinVigencia){ warn.innerHTML = '<div class="warnbox">La base todavía no tiene vigencia de los fijos. Avisale a Diego.</div>'; return; }
   const cambios = {vigente_desde: desde, vigente_hasta: hasta, tipo};
   const inicioRealEl = document.getElementById('vig-inicio-real');
   if(inicioRealEl) cambios.inicio_real = inicioRealEl.value || null;
@@ -1905,7 +1905,7 @@ async function guardarVigenciaAsignacion(asigId){
   }
   const { data: actualizada, error } = await escribirAsignacion(p=>sb.from('asignaciones').update(p).eq('id', asigId).select().maybeSingle(), cambios);
   if(error){ warn.innerHTML = errBox(error); return; }
-  if(asignacionesSinVigencia){ warn.innerHTML = '<div class="warnbox">La base todavía no tiene vigencia de los fijos (falta la migración). Avisale a Diego.</div>'; return; }
+  if(asignacionesSinVigencia){ warn.innerHTML = '<div class="warnbox">La base todavía no tiene vigencia de los fijos. Avisale a Diego.</div>'; return; }
   cerrarModal();
   await sincronizarPrevistosFijos();
   // Precio nuevo del traslado: también para el de hoy (06/10/2026). Un cambio de vigencia no
@@ -1924,7 +1924,7 @@ async function guardarVigenciaAsignacion(asigId){
    como estaba, con sus registros vinculados. Se abre desde la Agenda y desde la ficha. */
 async function abrirModalTerminarFijo(asigId){
   const { data: a, error } = await sb.from('asignaciones').select('*, familias(nombre)').eq('id', asigId).single();
-  if(error || !a){ toast('No se pudo abrir el fijo: '+(error?.message||'no existe'), 'bad'); return; }
+  if(error || !a){ toast('No se pudo abrir el fijo: '+(error ? motivoError(error) : 'no existe'), 'bad'); return; }
   const hoy = todayISO();
   const minimo = a.vigente_desde ? sumarDiasISO(a.vigente_desde, 1) : null;
   const sugerida = minimo && minimo > hoy ? minimo : hoy;
@@ -2004,7 +2004,7 @@ async function terminarFijoDesde(asigId){
   const { data: a, error: e0 } = await sb.from('asignaciones').select('*').eq('id', asigId).single();
   if(e0 || !a){ warn.innerHTML = errBox(e0 || 'El fijo ya no existe.'); return; }
   if(asignacionesSinVigencia || !('vigente_desde' in a)){
-    warn.innerHTML = '<div class="warnbox">La base todavía no tiene vigencia de los fijos (falta la migración). Avisale a Diego.</div>';
+    warn.innerHTML = '<div class="warnbox">La base todavía no tiene vigencia de los fijos. Avisale a Diego.</div>';
     return;
   }
   const fmt = iso => new Date(iso+'T12:00:00').toLocaleDateString('es-UY',{day:'numeric',month:'long'});
@@ -2033,7 +2033,7 @@ async function terminarFijoDesde(asigId){
    no lo dibuja, sin terminarlo. Solo con los fijos automáticos activados. */
 async function abrirModalPausarFijo(asigId){
   const { data: a, error } = await sb.from('asignaciones').select('*, familias(nombre)').eq('id', asigId).single();
-  if(error || !a){ toast('No se pudo abrir el fijo: '+(error?.message||'no existe'), 'bad'); return; }
+  if(error || !a){ toast('No se pudo abrir el fijo: '+(error ? motivoError(error) : 'no existe'), 'bad'); return; }
   const hoy = todayISO();
   abrirModal(`
     <h2 style="margin:0 0 4px;">Pausar el fijo</h2>
@@ -2073,7 +2073,7 @@ async function guardarPausaFijo(asigId){
 async function quitarPausaFijo(pausaId){
   if(!(await confirmarAccion('¿Quitar la pausa? Esos días vuelven a cargarse como siempre.', 'Quitar la pausa'))) return;
   const { error } = await sb.from('asignaciones_pausas').delete().eq('id', pausaId);
-  if(error){ toast('No se pudo quitar la pausa: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo quitar la pausa: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   await sincronizarPrevistosFijos();
   toast('Pausa quitada.');
@@ -2109,7 +2109,7 @@ async function filaDeHoySegunFijo(aHoy, r){
       aHoy.ninera_id ? leerPreciosNinera(aHoy.familia_id, aHoy.ninera_id) : [],
     ]);
     if(error) throw error;
-    if(preciosNoLeidos(precios)) throw new Error(AVISO_PRECIOS_NO_LEIDOS); // no se pisa el pago del de hoy con la tarifa
+    if(preciosNoLeidos(precios)) throw errorClaro(AVISO_PRECIOS_NO_LEIDOS); // no se pisa el pago del de hoy con la tarifa
     const horas = horasSitting(hi, hf, cruza, fam, todayISO()) || { real: 0, cobro: 0 };
     const pagoHora = precioHoraNinera(fam && { ...fam, id: aHoy.familia_id }, aHoy.ninera_id || null, precios, aHoy.pago_hora);
     fila.cobro_familia = redondearCobro(horas.cobro * (Number(fam?.cobro_hora) || 0));
@@ -2157,7 +2157,7 @@ async function alinearRegistroDeHoy(asigId, aHoy, motivoCancelado, {noCancelar=f
       if(!(hechas||[]).length) toast(`El sitting de hoy (${r.familia_nombre}) lo acaba de cambiar alguien: no se tocó. Revisalo en Sittings & traslados.`, 'bad');
     }
   }catch(err){
-    toast('Se guardó '+queSeGuardo+', pero no se pudo corregir el sitting de hoy ('+(err?.message||err)+'). Revisalo en Sittings & traslados.', 'bad');
+    toast('Se guardó '+queSeGuardo+', pero no se pudo corregir el sitting de hoy ('+motivoError(err)+'). Revisalo en Sittings & traslados.', 'bad');
   }
 }
 /* Días previstos que alguien cambió a mano (un horario distinto, un reemplazo, un "no va")
@@ -2189,7 +2189,7 @@ async function revisarPrevistosEditadosFueraDelFijo(asigIds){
 }
 async function borrarPrevistosEditados(ids){
   const { error } = await sb.from('sittings_traslados').delete().in('id', ids).eq('estado', 'previsto');
-  if(error){ toast('No se pudieron borrar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudieron borrar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   toast(ids.length===1 ? 'Día borrado.' : `${ids.length} días borrados.`);
   if(document.getElementById('agenda-grid-wrap')) await cargarAgendaSolicitudes();
@@ -2253,7 +2253,7 @@ async function reactivarRegistroDesdeAgenda(regId){
   const cambios = antes ? { ...antes, cancelado: false } : { cancelado: false, cobrado: false, pagado: false };
   // Si otra admin lo reactivó o lo corrigió mientras tanto, no se pisa nada (regla del 21/10/2026).
   const { data, error } = await sb.from('sittings_traslados').update(cambios).eq('id', regId).eq('cancelado', true).select('id');
-  if(error){ toast('No se pudo reactivar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo reactivar: '+motivoError(error), 'bad'); return; }
   if(!data || !data.length){
     toast('Ese registro ya no estaba cancelado: lo cambió alguien más hace un momento. No se cambió nada.', 'bad');
     cerrarModal();
@@ -2273,7 +2273,7 @@ async function eliminarRegistroDesdeAgenda(regId){
   const ok = await confirmarAccion('¿Eliminar este registro? No se puede deshacer.'+textoGastosAlBorrar(gastos));
   if(!ok) return;
   const { error } = await sb.from('sittings_traslados').delete().eq('id', regId);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   const faltas = await limpiarGastosDeRegistroBorrado(gastos);
   if(faltas.length) toast('Registro eliminado, pero no se pudo borrar '+faltas.join(' ni ')+'.', 'bad');

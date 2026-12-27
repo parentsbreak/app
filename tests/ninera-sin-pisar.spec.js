@@ -129,7 +129,7 @@ test('si falla la relectura, avisa, no guarda y deja la ficha abierta', async ({
   await page.fill('#ed-notas', 'Nota de la admin');
   await page.route(/\/rest\/v1\/ninieras\?select=tipo/, r => r.fulfill({ status: 500, json: { code: 'XX000', message: 'se cayó' } }));
   await guardar(page);
-  await expect(toasts(page).filter({ hasText: 'No se pudo guardar: se cayó' })).toBeVisible();
+  await expect(toasts(page).filter({ hasText: 'No se pudo guardar: probá de nuevo y avisale a Diego si sigue pasando' })).toBeVisible();
   await expect(page.locator('#ed-notas')).toHaveValue('Nota de la admin');
   expect(carla(e)).toMatchObject({ cuenta_bancaria: [CUENTA_NUEVA], notas: null });
   verificarLimpio(e, { ignorar: [/status of 500/, /Failed to load resource/] });

@@ -116,7 +116,7 @@ async function abrirModalInterPoolNinera(poolId){
 }
 async function cambiarEstadoPoolEnrique(poolId, nuevoEstado){
   const { error } = await sb.from('intermediaciones_enrique_pool').update({estado:nuevoEstado, updated_at:new Date().toISOString()}).eq('id', poolId);
-  if(error){ toast('No se pudo actualizar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo actualizar: '+motivoError(error), 'bad'); return; }
   toast(`Marcada como ${nuevoEstado}.`);
   cerrarModal();
   renderIntermediaciones(document.getElementById('modcontent'));
@@ -218,7 +218,7 @@ async function guardarIntermediacionEnrique(){
   // qué falta en vez de decir que salió todo bien.
   if(e2 || e3){
     const falta = [e2 ? 'sacarla de la lista de Niñeras' : null, e3 ? 'sumarla a "Niñeras Enrique"' : null].filter(Boolean).join(' ni ');
-    toast(`Colocación registrada, pero no se pudo ${falta}: ${(e2||e3).message}`, 'bad');
+    toast(`Colocación registrada, pero no se pudo ${falta}: ${motivoError(e2||e3)}`, 'bad');
   } else {
     toast('Colocación registrada — la niñera ya no aparece en Niñeras.');
   }
@@ -240,7 +240,7 @@ async function eliminarIntermediacionEnrique(id){
   const ok = await confirmarAccion('¿Eliminar esta colocación? No se puede deshacer.', 'Eliminar');
   if(!ok) return;
   const { error } = await sb.from('intermediaciones_enrique').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   renderInterHistorial();
 }
@@ -353,7 +353,7 @@ async function eliminarIntermediacionEvento(id){
   const ok = await confirmarAccion('¿Eliminar este evento y sus niñeras cargadas? No se puede deshacer.', 'Eliminar');
   if(!ok) return;
   const { error } = await sb.from('intermediaciones_eventos').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   cerrarModal();
   renderInterHistorial();
 }

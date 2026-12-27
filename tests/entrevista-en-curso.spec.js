@@ -117,7 +117,7 @@ test('sin la migración avisa y no pierde lo escrito', async ({ page }) => {
   await agendar(page);
   await page.fill('#f-notas', 'Lo que se escribió');
   await page.locator('#btnGuardarEnCurso').click();
-  await expect(page.locator('#warnArea')).toContainText('falta un cambio en la base');
+  await expect(page.locator('#warnArea')).toContainText('falta actualizar la base');
   await expect(page.locator('#f-notas')).toHaveValue('Lo que se escribió');
   verificarLimpio(e, { ignorar: [/status of 400/] });
 });

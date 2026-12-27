@@ -104,7 +104,7 @@ function cargarScript(src){
     const s = document.createElement('script');
     s.src = src;
     s.onload = () => resolve();
-    s.onerror = () => { s.remove(); reject(new Error('No se pudo cargar '+src)); }; // se saca para que un reintento lo vuelva a pedir de verdad
+    s.onerror = () => { s.remove(); reject(errorClaro('no se cargó una parte de la app, revisá tu conexión y probá de nuevo')); }; // se saca para que un reintento lo vuelva a pedir de verdad
     document.head.appendChild(s);
   });
 }
@@ -272,7 +272,7 @@ async function accionAsignarBarrioAZona(barrio, selectId){
   if(!g){ toast('Elegí a qué zona pertenece.', 'bad'); return; }
   const zonas = [...(g.zonas||[]), formatearNombreZona(barrio)];
   const { error } = await sb.from('zona_grupos').update({zonas}).eq('id', g.id);
-  if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   await cargarZonaGrupos();
   const n = await reescribirZonasConTexto(barrio);
   toast(`"${barrio}" ahora es parte de ${g.nombre}. Se corrigieron ${n} ficha${n===1?'':'s'}.`);
@@ -282,7 +282,7 @@ async function accionCrearZonaConBarrio(barrio){
   const nombre = formatearNombreZona(barrio).replace(/[/,]/g,' ').replace(/\s+/g,' ').trim();
   if(!(await confirmarAccion(`¿Crear "${nombre}" como zona nueva? Va a aparecer como opción en todas partes.`, 'Crear zona'))) return;
   const { error } = await sb.from('zona_grupos').insert({nombre, zonas:[nombre], orden:(zonaGruposCache||[]).length+1, fuera_de_montevideo:false});
-  if(error){ toast('No se pudo crear: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo crear: '+motivoError(error), 'bad'); return; }
   await cargarZonaGrupos();
   await reescribirZonasConTexto(barrio);
   toast(`Zona "${nombre}" creada.`);
@@ -1368,7 +1368,7 @@ async function recalcularPrevistosDelPar(familiaId, nineraId){
 }
 // El aviso después de guardar el precio: null si salió todo bien, o {texto, tipo}.
 function avisoPrecioGuardado(res, nineraNombre, prefijoError){
-  if(res.error) return { texto: `${prefijoError} no el precio de ${nineraNombre} con esta familia: ${res.error.message}`, tipo: 'bad' };
+  if(res.error) return { texto: `${prefijoError} no el precio de ${nineraNombre} con esta familia: ${motivoError(res.error)}`, tipo: 'bad' };
   if(res.previstosSinActualizar) return { texto: `Precio de ${nineraNombre} con esta familia guardado; los próximos días de su fijo se actualizan esta noche.`, tipo: 'bad' };
   return null;
 }
@@ -1549,7 +1549,7 @@ async function sincronizarPrevistosFijos(){
   if(!fijosAutomaticosActivos) return true;
   const { error } = await sb.rpc('generar_previstos_fijos', { p_dias: DIAS_PREVISTOS });
   if(error){
-    toast('Se guardó, pero no se pudieron actualizar los días previstos ('+error.message+'). Se corrigen solos a la noche.', 'bad');
+    toast('Se guardó, pero no se pudieron actualizar los días previstos ('+motivoError(error)+'). Se corrigen solos a la noche.', 'bad');
     return false;
   }
   return true;

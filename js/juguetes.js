@@ -156,7 +156,7 @@ async function subirFotoJuguete(input){
   const file = await achicarFoto(original);
   const path = `juguete-${Date.now()}-${file.name.replace(/[^a-zA-Z0-9.]/g,'_')}`;
   const { error } = await sb.storage.from('juguetes-fotos').upload(path, file, { upsert:true, contentType: file.type || undefined });
-  if(error){ status.textContent = 'Error al subir: '+error.message; return; }
+  if(error){ status.textContent = 'Error al subir: '+motivoError(error); return; }
   const { data:pub } = sb.storage.from('juguetes-fotos').getPublicUrl(path);
   jugFotoUrlPendiente = pub.publicUrl;
   document.getElementById('jug-foto-preview').innerHTML = `<img src="${urlSegura(jugFotoUrlPendiente)}" style="width:100%;height:100%;object-fit:cover;">`;
@@ -183,10 +183,10 @@ async function guardarJuguete(id){
   let jugueteId = id;
   if(id){
     const { error } = await sb.from('juguetes').update(payload).eq('id', id);
-    if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+    if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
   } else {
     const { data, error } = await sb.from('juguetes').insert(payload).select().single();
-    if(error){ toast('No se pudo guardar: '+error.message, 'bad'); return; }
+    if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
     jugueteId = data.id;
   }
   let errMov = null;
@@ -198,14 +198,14 @@ async function guardarJuguete(id){
     }));
   }
   cerrarModal();
-  if(errMov) toast('Juguete guardado, pero no se pudo anotar el movimiento en el historial: '+errMov.message, 'bad');
+  if(errMov) toast('Juguete guardado, pero no se pudo anotar el movimiento en el historial: '+motivoError(errMov), 'bad');
   else toast('Juguete guardado.');
   cargarJuguetes();
 }
 async function eliminarJuguete(id){
   if(!(await confirmarAccion('¿Eliminar este juguete del inventario?', 'Eliminar'))) return;
   const { error } = await sb.from('juguetes').delete().eq('id', id);
-  if(error){ toast('No se pudo eliminar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo eliminar: '+motivoError(error), 'bad'); return; }
   toast('Juguete eliminado.');
   cargarJuguetes();
 }

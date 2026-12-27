@@ -282,7 +282,7 @@ test.describe('Elegir niñeras: cuando no se puede mandar', () => {
     await expect(warnEnvio(page)).toHaveText('Falta actualizar la base para mandar por la app: avisale a Diego.');
     e.fallar = ({ tabla }) => (tabla === 'rpc/enviar_pedido_app' ? { status: 500, message: 'falla simulada' } : undefined);
     await botonEnviar(page).click();
-    await expect(warnEnvio(page)).toHaveText('Error de conexión con la base: falla simulada');
+    await expect(warnEnvio(page)).toHaveText('No se pudo completar: probá de nuevo y avisale a Diego si sigue pasando.');
     expect(escrituras(e, 'precios_ninera_familia')).toEqual([]);
     expect(e.db.solicitud_ninieras.filter(s => s.solicitud_id === SOL_UNO)).toEqual([]);
     await expect(page.locator('#editmodal .pedido-elegir')).toBeVisible();
@@ -408,7 +408,7 @@ test.describe('Elegir niñeras: cuando no se puede mandar', () => {
     await tilde(page, ID.nPractica).check();
     e.fallar = ({ tabla }) => (tabla === 'pedidos_whatsapp' ? { status: 500, message: 'falla simulada' } : undefined);
     await page.locator('#pedido-dudas button', { hasText: 'Ya lo confirmé' }).click();
-    await expect(page.locator('#pedido-dudas')).toContainText('falla simulada');
+    await expect(page.locator('#pedido-dudas')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#pedido-dudas')).toContainText('dar de cenar');
     await expect(botonEnviar(page)).toBeDisabled();
     verificarLimpio(e, { ignorar: [/status of 500/] });
