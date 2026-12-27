@@ -89,7 +89,9 @@ declare
     'ninera_responder_cambio(p_cambio_id uuid, p_ok boolean)', -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo los suyos
     -- Etapa 10 (20261108_carsitting_app): el carsitting desde la app.
     'ninera_mi_carsitting()',                    -- niñera: solo lo suyo; null si no es niñera
-    'ninera_guardar_carsitting(p_datos jsonb, p_fotos jsonb)' -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo su fila y sus fotos
+    'ninera_guardar_carsitting(p_datos jsonb, p_fotos jsonb)', -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo su fila y sus fotos
+    -- Registro de errores (27/12/2026). limpiar_error NO va.
+    'registrar_error(p_puerta text, p_tipo text, p_donde text, p_codigo text, p_mensaje text, p_pantalla text, p_dispositivo text)' -- admin o niñera: raise 'no_autorizada'; no devuelve nada
   ];
   -- anon (sin sesión): solo las que usan las políticas "to public" y devuelven false / null.
   lista_anon text[] := array['es_ninera()', 'es_usuaria_autorizada()', 'ninera_actual()'];

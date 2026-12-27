@@ -206,6 +206,8 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   principales (verifica lo que se manda a la base).
 - `tests/fijos.spec.js`: vigencia de los fijos, cambio de niñera desde una fecha, registros
   vinculados a la asignación, historial de sittings, app nueva con base sin migrar.
+- `tests/horarios-medianoche.spec.js` (26/12/2026): fijos que pasan la medianoche (editar el horario, crearlo desde la ficha de la
+  familia, registrar un día) y el aviso de doble reserva con esos horarios y con los días de al lado, contra la cuenta minuto a minuto.
 - `tests/fechas.spec.js`: "hoy" a las 22:30, fin de mes y de año, semanas que cruzan de mes,
   celular con otra zona horaria.
 - `tests/finanzas.spec.js`: resumen del mes (facturado, cobrado, por cobrar, por pagar,
@@ -295,6 +297,10 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   Revisado, editar sittings, gastos extra, gastos generales y saldos, historial, base sin migrar).
 - `tests/intermediaciones.spec.js`: colocación de Enrique con una persona externa (sin
   `ninera_id`) o con una niñera de la lista, errores, doble toque, historial y ficha.
+- `tests/fijo-familia-nueva.spec.js` (26/12/2026): fijo de la Agenda con una familia que no está cargada (ficha ahí mismo, nombre
+  parecido o con un espacio, doble toque, otra admin que ya la creó, familias sin leer, base que falla, escape, 390 px) y el fijo desde un registro sin familia.
+- `tests/finanzas-lecturas.spec.js` (26/12/2026): cada lectura de Finanzas que falla (gastos extra, sus sittings, familias, niñeras,
+  fijos, saldo a favor, intermediaciones, lo que absorbe Parents Break): error y Reintentar, nunca un total incompleto.
 - `tests/finanzas-arreglos.spec.js`: copiar cuenta y monto en Por pagar, "Falta la cuenta", resumen
   sin semanas en curso y con meses anteriores, puntito rojo por eventos, error y Reintentar.
 - `tests/intermediaciones-lista.spec.js`: Intermediaciones en una pantalla (lista con tipo, fecha, monto y
@@ -356,7 +362,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/ninera-guia.spec.js` (02/11/2026, etapa 4): la guía en la app de niñeras: tarjeta del inicio (nueva, con plazo, "Seguir",
   "Ya leíste todo", gracia y vencida, al día), el índice por grupo, "Ya lo leí" (cuerpo exacto, la siguiente, falla, doble toque),
   las 48 lecciones pintadas sin nada que se ejecute, el repaso (mal, bien, falla), la firma con el dedo (faltas, subida y RPC exactas,
-  falla al subir o al firmar, doble toque, "Borrar"), `#guia` desde un push, base sin migrar 'etapa4', RCP en "Mi perfil" y 390 px.
+  falla al subir o al firmar, doble toque, "Borrar"), `#guia` desde un push, base sin migrar 'etapa4', RCP en el Perfil y 390 px.
   `tests/guia-panel.spec.js`: "Elegir niñeras" (marca sin casilla, `ninera_sin_guia` al mandar, aviso en "Asignar"), "Asignar" de
   "Pedidos en curso", la marca "Sin guía" de la lista y las filas "Guía" y "RCP presencial" de la ficha (links firmados, escape,
   base sin migrar, 390 px). El simulador (`tests/support/rpc-guia.js`) tiene la misma regla que `guia_estado`; sin `guia_firmas` en
@@ -429,7 +435,7 @@ npm run test:static               # solo los chequeos estáticos (segundos)
   chicos nacidos el 1 y el último día del mismo mes dan lo mismo en 61 días seguidos, solo las tres necesidades, textos tramposos).
 - `tests/ninera-carsitting.spec.js` (02/11/2026, etapa 10): el carsitting en la app de niñeras (la tarjeta del inicio sin completar,
   para corregir con el comentario, en revisión y aprobada; `#carsitting` con los campos y las 7 fotos, lo que falta sin subir nada,
-  las rutas de las fotos, el cuerpo exacto, corregir una sola foto, "Actualizar los datos del auto" en "Mi perfil", fallas al subir o
+  las rutas de las fotos, el cuerpo exacto, corregir una sola foto, la fila Carsitting del Perfil, fallas al subir o
   de la base, reintento sin volver a subir, doble toque, base sin migrar 'etapa10', 390 px). `tests/carsitting-panel.spec.js`: el
   panel ("Carsitting para revisar" en Hoy con los datos, las fotos con link firmado, "Aprobar" y "Pedir de nuevo" con la condición de
   `revision`, dos admins, la actualización con lo de antes; el panel "Car sitting" de Niñeras; la ficha con "Carsitting pendiente" /
@@ -454,9 +460,17 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/invitar-app.spec.js`: ficha de la niñera: "Invitar a la app" (link y mensaje, link vigente,
   errores, doble toque), estado de la app, link para cambiar la contraseña, aviso de celular cambiado
   y login del panel con una cuenta de niñera o sin acceso.
-- `tests/ninera-perfil.spec.js`: "Completa esto una sola vez" y "Mi perfil" de la app de niñeras (servicios,
-  zonas, datos bancarios, foto opcional solo JPG / PNG / WEBP, fallas al subir o guardar sin perder lo
-  escrito, base sin migrar, sin montos, 390 px).
+- `tests/ninera-perfil.spec.js`: "Completa esto una sola vez" y cada parte del Perfil de la app de niñeras (servicios,
+  zonas, cobro y foto, cada una guarda solo lo suyo y manda lo demás como estaba; zonas del panel que no son un grupo;
+  foto opcional solo JPG / PNG / WEBP, fallas al subir o guardar sin perder lo escrito, doble toque, base sin migrar,
+  sin montos, 390 px).
+- `tests/ninera-esqueleto.spec.js` (23/11/2026, rediseño PR 1): la barra de abajo (en qué pantallas va y en cuáles no, la
+  pestaña marcada, sin la migración del chat o de la guía, el chat que la esconde al escribir, el modal y el toast con la
+  barra), la cabecera del inicio con la campanita, los números en vivo (Realtime, al volver a la app, al leer, cerrar
+  sesión) y el Perfil (tarjeta, grupos, filas, nombre largo a 375 px, falla al leer, base sin migrar); el borde del
+  iPhone con `abrirAppNinera(page, { notch: true })` (pisa `--sa-top` 47 px y `--sa-bottom` 34 px). El grupo Cuenta
+  (avisos sin interruptor, cambiar la contraseña con `PUT /auth/v1/user`, que el simulador anota y deja fallar) está en
+  `tests/ninera-cuenta.spec.js`.
 - `tests/ninera-sittings.spec.js`: "Próximos sittings" en el inicio de la niñera (sin montos, dirección solo
   confirmado, "Cómo llegar", `.ics`, sitting que cruza la medianoche, familia sin hijos cargados, base sin migrar).
 - `tests/foto-propuesta.spec.js`: ficha de la niñera en el panel: "Perfil completado en la app", foto
@@ -536,6 +550,9 @@ npm run test:static               # solo los chequeos estáticos (segundos)
 - `tests/pdf-detalle.spec.js` (03/11/2026): el Detalle del PDF de la familia sin las notas del sistema (cada una sola y con
   texto después), notas de las chicas, motivos de cancelado y variantes intactos, el Detalle editable en la vista previa
   (lo que va a autoTable, sin tocar el registro, se conserva al volver a "Ver vista previa"), escape y 390 px.
+- `tests/registro-errores.spec.js` (27/12/2026): qué se anota y qué no (rechazo de la base, JavaScript, sin conexión, P0001, sesión
+  vencida), tope por carga, base sin migrar y la campanita sin esos avisos. El simulador los deja en `estado.erroresRegistrados`, no en
+  `escrituras`. En la base: `supabase/pruebas/registro_errores.sql`.
 - `tests/regresiones.spec.js`: bugs conocidos. Los que tienen `test.fail()` todavía no están
   arreglados; cuando el arreglo se mergea, el test empieza a pasar y hay que sacarle la marca.
 - Supabase está simulado en `tests/support/app.js` con datos ficticios (`tests/support/datos.js`).
@@ -671,6 +688,9 @@ reporte.
 - "Termina al día siguiente" (21/10/2026): con la casilla, el fin va antes que el inicio (o igual:
   24 h). Si no, `cruceMedianocheMalMarcado()` (core.js) avisa y no deja guardar, y `horasSitting()`
   devuelve null; antes se sumaban 24 h y se cobraban 26 horas.
+- Fijos que pasan la medianoche (26/12/2026): el fijo no guarda la casilla; un fin igual o antes del inicio es del día siguiente
+  (`fijoCruzaMedianoche`, core.js; en la base, `generar_previstos_fijos`). La doble reserva (`rangosSolapan`) usa la misma regla y mira
+  también el día anterior y el siguiente.
 - Precio a mano con motivo (21/10/2026): si el precio de un sitting no es el de la tarifa, el
   registro pide por qué (`precio_motivo`: descuento, extra, sin_servicio, otro); "Editar
   movimiento" lo pide si se cambia el monto. Sin la columna se guarda igual y se avisa
@@ -717,6 +737,10 @@ reporte.
 - Realtime tampoco repinta lo que se está escribiendo: RR.HH. en Entrevista y Finanzas usan
   recarga liviana (`RT_RECARGA_LIVIANA`, agenda.js); con un modal abierto el cambio se aplica al
   cerrarlo.
+- Registro de errores (27/12/2026): cada puerta crea su cliente con `global.fetch = fetchConRegistro` y llama a `iniciarRegistroErrores`
+  (comun.js); una puerta nueva hace lo mismo y suma su nombre al check de `errores_app.puerta`. Los datos personales los tacha la base
+  (`limpiar_error`). Avisa por push solo a las cuentas con rol 'desarrollo', no sale en la campanita. Para ver qué falló:
+  `select * from errores_app order by ultima_vez desc`.
 - Eco del propio guardado (27/10/2026): una recarga liviana avisa cuándo empieza y termina con
   `marcarRecargaLiviana(modulo, enCurso)` (agenda.js; hoy la llama `cargarNinieras`, que además
   nunca corre dos veces a la vez) y Realtime ignora el evento que llega con esa recarga en curso o
@@ -913,6 +937,19 @@ reporte.
   anual; las sin app, igual que siempre. Los pide la regla `programar_avisos_temporada()` (1/10 al 31/12, de 9 a
   21 h, claves `temporada:<año>:<id>` y `:q<n>`, recordatorio cada 15 días desde su primer aviso). `textoQuincenas`,
   `TEMP_MESES_LARGO`, `LUGARES_TEMPORADA` y `resumenLugaresTemporada` viven en `comun.js` (las usan las dos puertas).
+- Esqueleto de la app de niñeras (23/11/2026, rediseño PR 1, maqueta `docs/maquetas/app-ninera.html`): una sola barra
+  abajo (`#barra-ninera`, base.js) fuera de `#app`, que `marcarRuta` muestra solo después de las puertas del arranque y en
+  las rutas de `RUTAS_CON_BARRA` (#inicio, #mis-avisos, #chat, #guia, #perfil); una pantalla nueva que vive en la ruta de una
+  pestaña pero va sola (la firma) llama a `ocultarBarraNinera()`. Los avisos son la campanita del inicio. El número de
+  Mensajes y el puntito salen de `cargarContadoresNinera` (chat.js) y se actualizan con el canal `contadores-ninera`,
+  abierto desde que pasa las puertas hasta cerrar sesión. Borde del iPhone: `viewport-fit=cover` y el CSS usa
+  `--sa-top` / `--sa-bottom`, nunca `env()` directo (así los tests simulan el notch). El Perfil (`#perfil`, perfil.js)
+  reemplaza "Mi perfil" y "Mi cuenta": cada parte (`#perfil/<parte>`) guarda solo lo suyo con `ninera_guardar_perfil` y
+  manda lo demás como estaba; las zonas, solo las que son un grupo (`zonasParaGuardarNinera`). Cambiar la contraseña no
+  pide la actual (`auth.updateUser`); si Auth pide reautenticarse, se le dice que pida un link nuevo. Una pantalla que lee
+  antes de pintar toma su turno (`tomarTurnoNinera`, base.js): si mientras carga se toca otra pestaña, gana la última.
+  Un formulario también lo toma al guardar y termina con `terminarGuardadoNinera`: si ya salió de ahí, solo avisa y no le saca la
+  pantalla (borraba lo escrito en el chat). `pintar()` siempre deja la pantalla arriba de todo.
 - Avisos obligatorios en la app de niñeras (31/10/2026): "Activa los avisos" sin "Ahora no", y sale cada vez que
   entra con los avisos apagados. Con el permiso bloqueado, pantalla con los pasos de Ajustes y "Ya los activé".
   "Seguir sin avisos" solo en esa pantalla o tras una activación fallida (red, base): pasa al inicio con el aviso
@@ -1007,6 +1044,10 @@ reporte.
   a la niñera y resta del resultado del mes. Los gastos van SIEMPRE aparte del precio: la app
   muestra "Traslado $X + gastos $Y = $Z" (`textoTotalConGastos`, core.js) y el PDF un único
   "Total a pagar" con la cuenta para transferir (app_config 'cuenta_cobro').
+- Fijos (26/12/2026): necesitan la familia cargada (`asignaciones.familia_id` es obligatorio). Desde la Agenda se crea ahí
+  mismo (`abrirFamiliaNuevaFijo`); si las familias no se pudieron leer, no se ofrece crear (sería una repetida).
+- Lecturas de Finanzas (26/12/2026): toda lectura que entra en un total o en el período de una tarjeta devuelve su `error` y la
+  pantalla muestra Reintentar. Nunca `|| []` ni `0` en silencio.
 - Fijos (13/10/2026): no se crean sin hora de inicio (no se generan solos) ni, si son de
   traslado, sin `cobro_traslado` y `pago_traslado` (`problemaFijoNuevo`, core.js); al crear uno
   se avisa si ya hay uno vigente igual (`avisarSiFijoDuplicado`).
@@ -1135,6 +1176,14 @@ producción (PR #104, 03/11/2026: migración `20261109_traslados_app` aplicada y
 (el día y el cierre de los traslados) hecha, mergeada y en producción (PR #106, 03/11/2026: migración `20261110_dia_traslados` aplicada; `decisiones.md` 6.10); etapa 12 (la guía según el sitting y los juegos, pedido de Paulina y Delfina) hecha, mergeada y en producción (PR #110, 03/11/2026: migración `20261111_guia_sitting` aplicada; `decisiones.md` 6.11). La prueba con niñeras reales arranca recién con todas las etapas y la sesión final del iPhone, con OK de Diego para apagar `solo_practica` (orquestador, 02/11/2026). La lista de esa sesión (todo lo de "probar en un iPhone real" de estos Pendientes y de `docs/fase1`, como un recorrido con la niñera y la familia de práctica): `docs/fase1/prueba-iphone.md` (03/11/2026); lo que se pruebe ahí se borra de acá. Orden (27/10/2026): 2, 3, 9
 (temporada, adelantada; usa la cola de avisos de la 3), 4, 5, 6, 7, 8, 10, 11. Los textos
 provisorios para las dueñas están en `textos-provisorios.md`.
+- Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
+  antes de tocar `ninera/`; maqueta aprobada: `docs/maquetas/app-ninera.html`). Ninguno se mergea sin la revisión de capturas del orquestador.
+- Servicios del Perfil (26/12/2026, para el PR 4 del rediseño): con Carsittings o Ambos todavía dice "Pronto vas a poder cargar los datos
+  del auto desde aquí.", y eso ya se carga en la fila Carsitting (etapa 10).
+- Carsitting desde el Perfil (26/12/2026): "Volver" y el final del envío llevan al Inicio y no al Perfil.
+- Cobro del Perfil (26/12/2026, para el PR 4): cada parte manda lo demás como estaba al abrir el Perfil; si mientras tanto una admin cambió
+  la cuenta (o el tipo o las zonas) desde el panel, guardar otra parte vuelve a poner lo viejo. Condicionarlo a `perfil_actualizado_en` o que
+  la base reciba solo la parte que cambió.
 - Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
   Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Sin borrador del cuadro del
   chat en la ficha del panel (si se cierra, se pierde lo escrito). Probar en un iPhone real: el textarea
@@ -1179,7 +1228,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Etapa 10 (02/11/2026, orquestador, para después de la prueba con niñeras reales): "Invitar a todas las que faltan" en el panel
   "Car sitting" de Niñeras, que arme los links de una vez.
 - Etapa 10 (02/11/2026, Diego): fechas de vencimiento de la licencia y del seguro del carsitting, con un aviso para renovarlas.
-  Hoy no se piden; si cambia algo, la niñera lo actualiza desde "Mi perfil".
+  Hoy no se piden; si cambia algo, la niñera lo actualiza desde la fila Carsitting del Perfil.
 - Etapa 8 (02/11/2026, orquestador): si falla el paso 3 de "Cambiar de niñera" (el registro) y se vuelve atrás, la anterior vuelve a
   `confirmada` y el trigger `solicitud_ninieras_al_confirmar` le manda a la nueva "Gracias por responder, ya quedó cubierto" (es
   cierto, pero sobra). El "No puede" de un cambio de un fijo abre la Agenda sin el fijo a la vista (`?ir=agenda`); solo se ve en el modal del
@@ -1303,7 +1352,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   (fase 1, etapa 10).
 
 ### Errores encontrados en la auditoría (21/10/2026)
-- "Editar horarios futuros" (`guardarHorarioAsignacionFija`) no permite fijos que cruzan medianoche.
 - Finanzas: el balance termina siempre en el mes actual aunque se navegue a otro, y el subtítulo
   del margen no cambia de mes.
 - `chequearFijoNuevoContraTodo` corre dentro de un loop por día (fijo con horario por día);
@@ -1325,6 +1373,16 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,
   27/10/2026): conviene una vista o RPC con los conteos por niñera (30 días, total, última fecha).
+
+### Encontrado en la revisión del 26/12/2026
+- Tests que llegan a la base real: `page.route` (tests/support/app.js) no cubre la pestaña que abre `window.open` (firmas, tickets).
+  Son lecturas rechazadas, pero hay que simular con `context.route`.
+- Avisos de doble reserva de más (solo avisan): `chequearDobleReservaDB` (core.js) cuenta los registros cancelados, los días pausados y el
+  día de un fijo que hizo una reemplazante; y un sitting nuevo con "es fijo" (sittings.js) choca con el registro recién guardado.
+- `chequearFamiliaYaCubierta` (core.js) mira solo el mismo día: no ve a otra niñera en la madrugada siguiente.
+- "Cargar más" del historial de Sittings ordena solo por fecha: sumar `.order('id')` (cargarSitHistorial y cargarSitHistorialMas).
+- Los errores del navegador no quedan en ningún lado: guardarlos en una tabla y avisarle a Diego antes de que entren niñeras reales.
+- El respaldo diario no incluye los archivos de Storage (fotos, tickets, firmas).
 
 ### WhatsApp y automatización de mensajes
 - Línea de WhatsApp Business + API de Meta (Coexistence): bloqueado. Es la base del flujo de
