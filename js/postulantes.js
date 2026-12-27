@@ -363,7 +363,7 @@ function armarBorradorEntrevista(){
   return { nombre: document.getElementById('f-nombre').value.trim(), estado: entrevistaState, psico, notas, ...leerCamposFormulario(body) };
 }
 // Para una copia que se arma más tarde: si ya se abrió otra candidata, nada.
-const armarSiSigueAbierta = clave => () => clave===claveBorradorEntrevista() ? armarBorradorEntrevista() : null;
+const armarSiSigueAbierta = estado => () => estado===entrevistaState ? armarBorradorEntrevista() : null;
 let cambiosEntrevista = 0; // para saber si se siguió escribiendo mientras guardaba
 function escucharCambiosEntrevista(body){
   if(body.dataset.escuchaBorrador) return; // limpiarForm vuelve a dibujar en el mismo lugar
@@ -374,15 +374,15 @@ function escucharCambiosEntrevista(body){
     if(aviso && aviso.dataset.clave===claveBorradorEntrevista()) aviso.dataset.clave = apartarBorrador(aviso.dataset.clave) || aviso.dataset.clave;
     marcarConCambios('entrevista');
     cambiosEntrevista++;
-    programarBorrador(claveBorradorEntrevista(), armarSiSigueAbierta(claveBorradorEntrevista()));
-    programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(claveBorradorEntrevista())); // cada 5 s como mucho
+    programarBorrador(claveBorradorEntrevista(), armarSiSigueAbierta(entrevistaState));
+    programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(entrevistaState)); // cada 5 s como mucho
   };
   body.addEventListener('input', alCambiar);
   body.addEventListener('change', alCambiar);
   // Al salir de un campo con cambios, la copia en la base va enseguida.
   body.addEventListener('focusout', (e)=>{
     if(rrhhTab!=='entrevista' || !formularioEsDelEstado() || !formulariosConCambios.has('entrevista') || e.target.closest('#entrevista-borrador-aviso')) return;
-    if(e.target.matches('input, textarea, select')) programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(claveBorradorEntrevista()), true);
+    if(e.target.matches('input, textarea, select')) programarBorradorEnBase(claveBorradorEntrevista(), armarSiSigueAbierta(entrevistaState), true);
   });
   // Puntajes, "¿le explicaste los juegos?" y agregar / quitar referencias son toques, no texto.
   body.addEventListener('click', (e)=>{
@@ -659,7 +659,7 @@ async function entrevistaSePuedeGuardar(estado, avisar){
   return true;
 }
 async function guardarEntrevistaAMedias(){
-  const estado = entrevistaState, claveAlEmpezar = claveBorradorEntrevista(), cambiosAlEmpezar = cambiosEntrevista;
+  const estado = entrevistaState, cambiosAlEmpezar = cambiosEntrevista;
   const nombre = document.getElementById('f-nombre').value.trim();
   const avisar = html => avisarGuardadoEntrevista(nombre, html);
   document.getElementById('warnArea').innerHTML = '';
@@ -681,6 +681,11 @@ async function guardarEntrevistaAMedias(){
     candidataId = data.id;
     estado.candidataId = data.id;
     estado.fichaOrigen = data;
+    // Lo escrito pasa a ser de esta candidata: si falla lo que sigue, se retoma sin crearla de nuevo.
+    guardarBorradoresPendientes();
+    const deCero = leerBorrador('entrevista:nueva');
+    if(deCero) guardarBorradorTal('entrevista:'+data.id, { ...deCero, estado: { ...deCero.estado, candidataId: data.id, fichaOrigen: data } });
+    borrarBorrador('entrevista:nueva');
   }
   const fila = { candidata_id: candidataId, ...datos.entrevista, total: null, recomendacion: null, estado: 'en_curso',
     borrador: { capacitacion: datos.capacitacion }, actualizado_at: new Date().toISOString() };
@@ -701,17 +706,14 @@ async function guardarEntrevistaAMedias(){
   // Ya está en la base: el borrador del dispositivo no hace falta (si era una entrevista de
   // cero, ahora tiene candidata y su borrador pasa a ser el de esa candidata). Lo que se escribió
   // mientras guardaba sí: queda en el borrador, con la fila donde seguir.
-  const enPantalla = !!document.getElementById('f-nombre');
+  const enPantalla = !!document.getElementById('f-nombre'), clave = 'entrevista:'+candidataId;
   if(cambiosEntrevista!==cambiosAlEmpezar) guardarBorradoresPendientes();
-  const sinGuardar = cambiosEntrevista===cambiosAlEmpezar ? null : enPantalla ? armarBorradorEntrevista() : leerBorrador(claveAlEmpezar);
-  const clave = 'entrevista:'+candidataId;
-  if(!sinGuardar || clave!==claveAlEmpezar) borrarBorrador(claveAlEmpezar);
-  borrarBorrador('entrevista:nueva');
+  const sinGuardar = cambiosEntrevista===cambiosAlEmpezar ? null : enPantalla ? armarBorradorEntrevista() : leerBorrador(clave);
   if(sinGuardar){
     const datos = { ...sinGuardar, estado: { ...sinGuardar.estado, candidataId, fichaOrigen: estado.fichaOrigen, entrevistaId: estado.entrevistaId, actualizadoAt: estado.actualizadoAt } };
     escribirBorrador(clave, datos);
     programarBorradorEnBase(clave, ()=>datos, true);
-  }
+  } else borrarBorrador(clave);
   if(!enPantalla) dejarEntrevistaVacia(); // se cambió de pestaña mientras guardaba
   else if(!sinGuardar) marcarSinCambios('entrevista');
   return { candidataId, entrevistaId: estado.entrevistaId };

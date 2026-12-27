@@ -320,4 +320,42 @@ test.describe('cambiar de candidata mientras se escribe', () => {
     await aviso(page).getByRole('button', { name: 'Seguir' }).click();
     await expect(page.locator('#f-notas')).toHaveValue('Notas de Lucía');
   });
+
+  test('de cero: si falla la entrevista con la candidata ya creada, se retoma sin crear otra', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.evaluate(() => limpiarForm());
+    await page.fill('#f-nombre', 'Nueva Inventada');
+    await page.fill('#f-notas', 'Notas de cero');
+    e.demoraEscrituras = 700;
+    e.fallar = ({ tabla, metodo }) => (tabla === 'entrevistas' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined);
+    await page.locator('#btnGuardarEnCurso').click();
+    await pestana(page, 'guardadas');
+    await expect(page.locator('.toaststack')).toContainText('No se guardó la entrevista de Nueva Inventada');
+    e.fallar = null;
+    await pestana(page, 'entrevista');
+    await aviso(page).getByRole('button', { name: 'Seguir' }).click();
+    await expect(page.locator('#f-notas')).toHaveValue('Notas de cero');
+    await page.locator('#btnGuardarEnCurso').click();
+    await expect.poll(() => filasDe(e, 'entrevistas', 'POST').length).toBe(1);
+    expect(filasDe(e, 'candidatas', 'POST')).toHaveLength(1);
+  });
+
+  test('de cero: lo escrito mientras se guarda la segunda parte no se pierde al cambiar de pestaña', async ({ page }) => {
+    const e = await dosCandidatas(page);
+    await page.evaluate(() => limpiarForm());
+    await page.fill('#f-nombre', 'Nueva Inventada');
+    e.demoraEscrituras = 1200;
+    await page.locator('#btnGuardarEnCurso').click();
+    await expect.poll(() => page.evaluate(() => !!entrevistaState.candidataId)).toBe(true);
+    await page.fill('#f-notas', 'Escrito al final');
+    await pestana(page, 'guardadas');
+    await expect(page.locator('.toaststack')).toContainText('Entrevista guardada a medias');
+    await pestana(page, 'entrevista');
+    await aviso(page).getByRole('button', { name: 'Seguir' }).click();
+    await expect(page.locator('#f-notas')).toHaveValue('Escrito al final');
+    await page.locator('#btnGuardarEnCurso').click();
+    await expect.poll(() => filasDe(e, 'entrevistas', 'PATCH').length).toBe(1);
+    expect(filasDe(e, 'candidatas', 'POST')).toHaveLength(1);
+    verificarLimpio(e);
+  });
 });
