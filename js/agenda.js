@@ -115,8 +115,10 @@ async function renderAgenda(cont){
       <span><span class="agenda-dot dot-pendiente"></span>Pendiente de confirmar</span>
       <span><span class="agenda-dot dot-confirmada"></span>Confirmada</span>
     </div>
+    <div id="agenda-fijos-pedidos"></div>
     <div id="agenda-grid-wrap"><div class="empty"><span class="spinner dark"></span> Cargando…</div></div>
   `;
+  cargarFijosPedidos(); // aparte, sin frenar la Agenda
   // cargarAgendaBase va primero (no en paralelo): cargarAgendaSolicitudes ahora
   // necesita agendaFamilias ya cargada para resolver la zona de cada registro.
   await cargarAgendaBase();
@@ -133,6 +135,84 @@ async function cargarAgendaBase(){
   agendaFamiliasLeidas = !eFams;
   agendaNinierasBase = nins || agendaNinierasBase;
   pintarCrearFamiliaFijo(); // "+ Nueva solicitud" se puede abrir antes de que terminen de leerse
+}
+
+/* Fijos que piden las madres desde su app (27/12/2026): no son una solicitud de un día, así que no están en la grilla.
+   Quedan acá, arriba, hasta que una admin arma el fijo o los marca resueltos; mientras tanto, a la madre le figura
+   "Recibimos tu pedido". Con la base sin la tabla no se muestra nada. */
+let fijosPedidos = [];
+async function cargarFijosPedidos(){
+  let r;
+  try{
+    r = await sb.from('pedidos_familia').select('id,familia_id,fecha,dias,hora_inicio,hora_fin,chicos,preferidas,nota,familias(nombre)')
+      .eq('tipo', 'fijo').is('resuelto_en', null).is('cancelado_en', null).order('creado_en');
+  }catch(e){ r = { error: e }; }
+  let chicos = [], nins = [];
+  if(!r.error && r.data.length){
+    // Los nombres: si fallan, el pedido se ve igual.
+    const ids = lista => [...new Set(lista.flat())];
+    const [c, n] = await Promise.all([
+      sb.from('hijos_familia').select('id,nombre').in('id', ids(r.data.map(p=>p.chicos || []))),
+      sb.from('ninieras').select('id,nombre').in('id', ids(r.data.map(p=>p.preferidas || []))),
+    ]).catch(()=>[{}, {}]);
+    chicos = c.data || []; nins = n.data || [];
+  }
+  const caja = document.getElementById('agenda-fijos-pedidos');
+  if(!caja) return;
+  if(r.error){
+    if(esFaltaTabla(r.error)){ pintarSiCambio(caja, ''); return; }
+    pintarSiCambio(caja, `<div class="card pedidos-curso-card"><h2>Piden un fijo</h2><div class="warnbox">No se pudieron leer los fijos que pidieron desde la app.</div>
+      <button type="button" class="smallbtn" onclick="cargarFijosPedidos()">Reintentar</button></div>`);
+    return;
+  }
+  const nombres = (ids, lista) => (ids || []).map(id=>lista.find(x=>x.id===id)?.nombre).filter(Boolean);
+  fijosPedidos = r.data.map(p=>({ ...p, familia: p.familias?.nombre || '(familia)', nombresChicos: nombres(p.chicos, chicos), nombresPreferidas: nombres(p.preferidas, nins) }));
+  pintarSiCambio(caja, fijosPedidos.length ? `<div class="card pedidos-curso-card"><h2>Piden un fijo</h2>${fijosPedidos.map(htmlFijoPedido).join('')}</div>` : '');
+}
+function htmlFijoPedido(p){
+  const dias = ['L','M','X','J','V','S','D'].filter(d=>(p.dias||[]).includes(d)).map(d=>DIAS_CORTO[d]).join(', ');
+  const desde = new Date(p.fecha+'T00:00:00').toLocaleDateString('es-UY',{weekday:'long',day:'numeric',month:'long'});
+  const linea = (titulo, texto) => texto ? `<div class="helper">${titulo}: ${escaparHtml(texto)}</div>` : '';
+  return `<div class="pedido-curso">
+    <b>${escaparHtml(p.familia)}</b>
+    <div class="helper">${dias}, de ${p.hora_inicio.slice(0,5)} a ${p.hora_fin.slice(0,5)}${p.hora_fin < p.hora_inicio ? ' del día siguiente' : ''}, a partir del ${desde}</div>
+    ${linea('Chicos', p.nombresChicos.join(', '))}${linea('Prefiere', p.nombresPreferidas.join(', '))}${linea('Dice', p.nota)}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <button type="button" class="smallbtn" onclick="armarFijoPedido(${argJs(p.id)})">Armar el fijo</button>
+      <button type="button" class="smallbtn" onclick="preguntarFijoResuelto(${argJs(p.id)})">Ya está resuelto</button>
+    </div></div>`;
+}
+let fijoPedidoArmando = null; // al guardar el fijo, este pedido queda resuelto solo
+async function armarFijoPedido(id){
+  const p = fijosPedidos.find(x=>x.id===id);
+  if(!p) return;
+  // Las listas primero: así el formulario se abre ya completo. Si mientras tanto abrió otra cosa, no se la pisa.
+  const token = modalToken;
+  if(!agendaFamiliasLeidas) await cargarAgendaBase();
+  if(token !== modalToken) return;
+  abrirModalNuevaSolicitud();
+  fijoPedidoArmando = id;
+  onAgendaModoChange('repetir');
+  document.getElementById('agenda-familia').value = p.familia;
+  document.getElementById('agenda-repetir-ninera').value = p.nombresPreferidas[0] || '';
+  document.getElementById('agenda-repetir-desde').value = p.fecha < todayISO() ? todayISO() : p.fecha;
+  document.querySelectorAll('#agenda-repetir-dias .daybtn').forEach(b=>b.classList.toggle('selected', p.dias.includes(b.dataset.dia)));
+  setHoraSelect('agenda-rep-hi', p.hora_inicio);
+  setHoraSelect('agenda-rep-hf', p.hora_fin);
+  pintarCrearFamiliaFijo();
+}
+async function preguntarFijoResuelto(id){
+  const p = fijosPedidos.find(x=>x.id===id);
+  if(!p || !(await confirmarAccion(`El pedido de ${p.familia} sale de esta lista y del inicio de la madre. No arma ningún fijo.`, 'Ya está resuelto'))) return;
+  if(await marcarFijoResuelto(id)) toast('Listo, quedó resuelto.');
+}
+// false si no quedó, con el aviso a la vista. Si la familia lo canceló o lo resolvió otra admin, lo dice.
+async function marcarFijoResuelto(id){
+  const { data, error } = await sb.from('pedidos_familia').update({ resuelto_en: new Date().toISOString() }).eq('id', id).is('resuelto_en', null).is('cancelado_en', null).select('id');
+  if(error) toast('No se pudo marcar como resuelto: '+motivoError(error), 'bad');
+  else if(!data.length) toast('Ese pedido ya no estaba: lo canceló la familia o lo resolvió otra persona.', 'bad');
+  await cargarFijosPedidos();
+  return !error && data.length > 0;
 }
 
 function diaDeFecha(fechaISO){ return diaSemanaDeISO(fechaISO); }
@@ -701,6 +781,7 @@ function renderAgendaHorarioPorDia(){
 }
 function abrirModalNuevaSolicitud(){
   agendaModoNueva = 'puntual';
+  fijoPedidoArmando = null;
   delete rutasTraslado.agenda; // la ruta se lee de nuevo en cada solicitud
   agendaPreciosFam = { familiaId: null, filas: null, leida: false }; // se leen de nuevo en cada solicitud
 
@@ -1044,7 +1125,11 @@ async function guardarAsignacionFijaNueva(){
   if(!(await avisarSiDobleReserva(choque, nineraNombre, 'Crear igual'))) return;
   const { error } = await escribirAsignacion(p=>sb.from('asignaciones').insert(p), filas);
   if(error){ warn.innerHTML = errBox(error); return; }
+  // El que pidió la madre, si es de esta familia: no hay que marcarlo aparte.
+  const pedido = fijosPedidos.find(p=>p.id===fijoPedidoArmando && p.familia_id===fam.id);
+  fijoPedidoArmando = null;
   cerrarModal();
+  if(pedido) await marcarFijoResuelto(pedido.id);
   await sincronizarPrevistosFijos();
   await cargarAgendaSolicitudes();
   actualizarAgendaBadge();
