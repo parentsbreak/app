@@ -13,6 +13,7 @@ const { expect } = require('@playwright/test');
 const { datosBase, ID } = require('./datos');
 const { STUB_CHART, STUB_XLSX } = require('./stubs');
 const { rpcNinera, rpcNoExiste, RPC_ETAPA_2, COLUMNAS_NINIERAS_ETAPA_2, RPC_ETAPA_3, TABLAS_ETAPA_3, RPC_ETAPA_9, COLUMNAS_NINIERAS_ETAPA_9, RPC_ETAPA_5, RPC_ETAPA_5_ADMIN, TABLAS_ETAPA_5, COLUMNAS_ETAPA_5, RPC_ETAPA_6, COLUMNAS_ETAPA_6, COLUMNAS_ETAPA_11, alConfirmarFila, alCancelarSolicitud, rpcPedidosAdmin, avisoPedidoNuevo, recortarBlancos, largo, insertarMensajeChat } = require('./rpc-ninera');
+const { rpcFamilia, inicioFamilia } = require('./rpc-familia');
 const { RPC_ETAPA_7, RPC_ETAPA_11B, TABLAS_ETAPA_7, COLUMNAS_REVISION_CIERRE, rpcDiaNinera, rutaComprobantePermitida, prefiereOtros } = require('./rpc-dia');
 const { RPC_ETAPA_8, TABLAS_ETAPA_8, rpcFichaNinera, avisosSittings, cancelarRegistroDelPedido } = require('./rpc-ficha');
 const { RPC_ETAPA_10, COLUMNAS_ETAPA_10, rpcCarsittingNinera, rutaFotoCarsittingPermitida, rechazoRevision, carsittingAlRevisar } = require('./rpc-carsitting');
@@ -381,14 +382,19 @@ async function abrirAppNinera(page, opciones = {}) {
 
 /**
  * Abre la app de madres (familia/, 27/12/2026) con Supabase simulado. familia_activar_app responde como la base: la fecha
- * del primer ingreso, o null si la cuenta no es de una familia o está de baja (activa: false).
+ * del primer ingreso, o null si la cuenta no es de una familia o está de baja (activa: false). familia: lo que cambia de
+ * familia_inicio() (tests/support/rpc-familia.js); baseSinMigrar: sin los pedidos.
  */
-async function abrirAppFamilia(page, { sesion = true, activa = true, consulta = '', funciones = {}, fallar = null, usuario = USUARIO_FAMILIA, notch = false } = {}) {
+async function abrirAppFamilia(page, { sesion = true, activa = true, consulta = '', funciones = {}, fallar = null, usuario = USUARIO_FAMILIA, notch = false,
+  familia = {}, baseSinMigrar = false } = {}) {
+  const ahora = '2026-10-04T12:00:00-03:00';
   const estado = crearEstado({});
+  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia) });
+  Object.assign(estado.rpc, rpcFamilia(estado, { ahora }));
+  if (baseSinMigrar) ['familia_inicio', 'familia_pedir', 'familia_cancelar_pedido'].forEach(nombre => { estado.rpc[nombre] = rpcNoExiste(nombre); });
   Object.assign(estado.funciones, funciones);
   estado.fallar = fallar;
-  estado.rpc.familia_activar_app = () => activa ? '2026-10-04T15:00:00+00:00' : null;
-  await prepararPagina(page, estado, { usuario, claveSesion: 'sb-familia-auth', sesion, ahora: '2026-10-04T12:00:00-03:00' });
+  await prepararPagina(page, estado, { usuario, claveSesion: 'sb-familia-auth', sesion, ahora });
   if (notch) await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
     document.documentElement.style.setProperty('--sa-top', '47px');
     document.documentElement.style.setProperty('--sa-bottom', '34px');

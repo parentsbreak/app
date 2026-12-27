@@ -214,7 +214,7 @@ test('ningún mensaje técnico de error llega a la pantalla', () => {
     /\.test\([^)]*\.message\b/g,             // reconocerlo
     /switch\(\w+\?\.message\)/g,
     /\.message ?=== ?'/g,
-    /ERRORES_INVITACION\[error\.message\]/g,
+    /ERRORES_(INVITACION|PEDIDO)\[error\.message\]/g,
     /console\.\w+\(.*$/g,                    // anotarlo
     /const (motivo|msg) = .*$/g,             // se reconoce en los renglones de abajo, nunca se muestra (control de más abajo)
     /\/\/.*$/g,

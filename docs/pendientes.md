@@ -23,9 +23,11 @@ descartado (19/10/2026): no proponerlo de nuevo.
   `ninera/`; revisar qué ven si abren el panel).
 
 ## App de madres (27/12/2026)
-Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link y la pantalla de entrar están hechos; falta, en este orden:
-- Las pantallas de la maqueta aprobada (inicio, pedir una niñera, próximos, mensajes, mi familia), con sus funciones en la base. Separar en `js/`
-  lo que terminen compartiendo con la app de niñeras.
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio y "Pedir una niñera" están hechos; falta, en este orden:
+- Panel, antes de invitar a la primera familia: ver los fijos que piden (`pedidos_familia`: días, preferidas y nota) y marcarlos resueltos. Hoy solo
+  llega el aviso, y a la madre le queda en "Recibimos tu pedido".
+- Las pantallas de la maqueta que faltan (mensajes, mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
+  funciones en la base. Separar en `js/` lo que terminen compartiendo con la app de niñeras.
 - Instalar la app y avisos en `familia/` (service worker propio).
 - Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
   (ahí hay que mandar un link nuevo).

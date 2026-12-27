@@ -68,7 +68,7 @@ test('un pedido de punta a punta: mandar, "Puedo", asignar y ver los datos', asy
   await expect.poll(async () => (await leer(`solicitud_ninieras?solicitud_id=eq.${ID.sPractica}&select=visto_en`))[0].visto_en).not.toBeNull();
 });
 
-test('una madre entra a su app con el celular, y una niñera con el suyo no', async ({ browser }) => {
+test('una madre entra a su app con el celular, pide y cancela, y una niñera con el suyo no', async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await page.goto('/familia/');
   const entrar = async celular => {
@@ -79,8 +79,21 @@ test('una madre entra a su app con el celular, y una niñera con el suyo no', as
   await entrar(CUENTAS.practica.celular);
   await expect(page.locator('#cuenta-error')).toContainText('no coinciden');
   await entrar(CUENTAS.madreUno.celular);
-  await expect(page.getByText('Tu cuenta ya está lista.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Pedir una niñera' })).toBeVisible();
   expect((await leer(`familia_cuentas?user_id=eq.${CUENTAS.madreUno.id}&select=app_activada_en`))[0].app_activada_en).not.toBeNull();
+  // Pide un sitting: entra a la Agenda como solicitud sin asignar, y cancelarlo la cancela.
+  await page.getByRole('button', { name: 'Pedir una niñera' }).click();
+  await page.locator('#tipo-puntual').click();
+  await page.locator('.cal button:not([disabled])').nth(6).click();
+  while (await page.getByRole('button', { name: 'Seguir', exact: true }).count()) await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await page.getByRole('button', { name: 'Enviar pedido' }).click();
+  await expect(page.locator('.pasos')).toBeVisible();
+  const suyos = () => leer(`pedidos_familia?familia_id=eq.${ID.fUno}&select=tipo,solicitudes(estado,familia_nombre,notas)`);
+  expect(await suyos()).toEqual([{ tipo: 'puntual', solicitudes: { estado: 'sin_asignar', familia_nombre: 'Familia Prueba Uno', notas: expect.stringContaining('Pedido por la app.') } }]);
+  await page.getByRole('button', { name: 'Cancelar el pedido' }).click();
+  await page.getByRole('button', { name: 'Sí, cancelarlo' }).click();
+  await expect(page.getByRole('button', { name: 'Pedir una niñera' })).toBeVisible();
+  expect((await suyos())[0].solicitudes.estado).toBe('cancelada');
 });
 
 test('un error de la app queda anotado sin datos personales y avisa solo a desarrollo', async ({ browser }) => {

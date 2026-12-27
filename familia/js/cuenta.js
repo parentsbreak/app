@@ -185,6 +185,13 @@ function pantallaFamiliaInactiva(){
 async function cerrarSesionFamilia(){
   try{ await sbf.auth.signOut({ scope: 'local' }); }catch(e){ console.warn('[cerrar sesión]', e); }
   if(haySesionFamiliaGuardada()){ toast(`No pudimos cerrar la sesión. ${TEXTO_SIN_CONEXION_FAMILIA}`, 'bad'); return; }
+  salirFamilia();
+}
+// Lo de esta familia no queda para quien entre después en el mismo celular.
+function salirFamilia(){
   sesionFamilia = null;
+  datosFamilia = null;
+  guardarBorradorPedido(null);
+  history.replaceState(null, '', location.pathname);
   pantallaEntrarFamilia();
 }

@@ -21,7 +21,7 @@ test.describe('app de madres: el link', () => {
     await expect(page.locator('main')).toContainText('terminado en 011');
     await page.getByLabel('Tu contraseña').fill('contraseña inventada');
     await guardar(page);
-    await expect(page.getByText('Tu cuenta ya está lista.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pedir una niñera' })).toBeVisible();
     expect(new URL(page.url()).search).toBe('');
     expect(de(e, FUNCION).map(w => JSON.parse(w.cuerpo))).toEqual([{ token: TOKEN }, { token: TOKEN, password: 'contraseña inventada' }]);
     expect(de(e, LOGIN)[0].cuerpo).toMatchObject({ email: '59899100011@familias.parentsbreak.invalid', password: 'contraseña inventada' });
@@ -61,7 +61,7 @@ test.describe('app de madres: el link', () => {
     const e = await abrirAppFamilia(page, { sesion: false, ...LINK, funciones: cuentaDe(async () => { await new Promise(r => setTimeout(r, 300)); return creada(); }) });
     await page.getByLabel('Tu contraseña').fill('inventada1');
     await page.evaluate(() => { const b = document.getElementById('link-btn'); b.click(); b.click(); });
-    await expect(page.getByText('Tu cuenta ya está lista.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pedir una niñera' })).toBeVisible();
     expect(de(e, FUNCION)).toHaveLength(2);
     verificarLimpio(e);
   });
@@ -101,7 +101,7 @@ test.describe('app de madres: el link', () => {
     await expect(error(page)).not.toContainText('interno');
     await expect(page.locator('#link-pass')).toHaveValue('inventada1');
     await guardar(page);
-    await expect(page.getByText('Tu cuenta ya está lista.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pedir una niñera' })).toBeVisible();
     verificarLimpio(e, HTTP);
   });
 
