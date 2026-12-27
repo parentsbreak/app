@@ -178,8 +178,8 @@ function htmlFijoPedido(p){
     <div class="helper">${dias}, de ${p.hora_inicio.slice(0,5)} a ${p.hora_fin.slice(0,5)}${p.hora_fin < p.hora_inicio ? ' del día siguiente' : ''}, a partir del ${desde}</div>
     ${linea('Chicos', p.nombresChicos.join(', '))}${linea('Prefiere', p.nombresPreferidas.join(', '))}${linea('Dice', p.nota)}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-      <button type="button" class="smallbtn" onclick="armarFijoPedido(${argJs(p.id)})">Armar el fijo</button>
-      <button type="button" class="smallbtn" onclick="preguntarFijoResuelto(${argJs(p.id)})">Ya está resuelto</button>
+      <button type="button" class="smallbtn" onclick="conGuardado(this, ()=>armarFijoPedido(${argJs(p.id)}))">Armar el fijo</button>
+      <button type="button" class="smallbtn" onclick="conGuardado(this, ()=>preguntarFijoResuelto(${argJs(p.id)}))">Ya está resuelto</button>
     </div></div>`;
 }
 let fijoPedidoArmando = null; // al guardar el fijo, este pedido queda resuelto solo
@@ -585,7 +585,11 @@ async function guardarFamiliaDesdeFijo(){
 let agendaPreciosFam = { familiaId: null, filas: null, leida: false }; // filas null: leyéndose (leida false) o no se pudieron leer
 function familiaNuevaSolicitud(){
   const val = normaliza((document.getElementById('agenda-familia')?.value || '').trim()); // el teclado del celular deja un espacio al final
-  return val ? agendaFamilias.find(f=>normaliza((f.nombre||'').trim())===val) || null : null;
+  if(!val) return null;
+  const conEseNombre = agendaFamilias.filter(f=>normaliza((f.nombre||'').trim())===val);
+  // Dos familias pueden llamarse igual: si se está armando el fijo que pidió una, es esa.
+  const pedido = fijosPedidos.find(p=>p.id===fijoPedidoArmando);
+  return conEseNombre.find(f=>f.id===pedido?.familia_id) || conEseNombre[0] || null;
 }
 function nineraNuevaSolicitud(){
   const val = (document.getElementById('agenda-ninera')?.value || '').trim();
@@ -1123,13 +1127,22 @@ async function guardarAsignacionFijaNueva(){
     if(choque && !choque.sinLeer) break;
   }
   if(!(await avisarSiDobleReserva(choque, nineraNombre, 'Crear igual'))) return;
+  // El que pidió la madre, si es de esta familia, queda resuelto solo. Se lee de nuevo: lo pudo cancelar ella, o
+  // armarlo otra admin, con el formulario abierto.
+  let pedido = fijosPedidos.find(p=>p.id===fijoPedidoArmando && p.familia_id===fam.id);
+  if(pedido){
+    const { data, error: errPedido } = await sb.from('pedidos_familia').select('id').eq('id', pedido.id).is('resuelto_en', null).is('cancelado_en', null);
+    if(errPedido){ warn.innerHTML = errBox(errPedido); return; }
+    if(!data.length){
+      if(!(await confirmarAccion('Este pedido ya no está: lo canceló la familia o ya lo resolvió otra persona. ¿Creás el fijo igual?', 'Crear igual'))) return;
+      pedido = null;
+    }
+  }
   const { error } = await escribirAsignacion(p=>sb.from('asignaciones').insert(p), filas);
   if(error){ warn.innerHTML = errBox(error); return; }
-  // El que pidió la madre, si es de esta familia: no hay que marcarlo aparte.
-  const pedido = fijosPedidos.find(p=>p.id===fijoPedidoArmando && p.familia_id===fam.id);
   fijoPedidoArmando = null;
   cerrarModal();
-  if(pedido) await marcarFijoResuelto(pedido.id);
+  if(pedido) await marcarFijoResuelto(pedido.id); else cargarFijosPedidos();
   await sincronizarPrevistosFijos();
   await cargarAgendaSolicitudes();
   actualizarAgendaBadge();

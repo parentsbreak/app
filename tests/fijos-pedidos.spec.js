@@ -9,9 +9,9 @@ const caja = page => page.locator('#agenda-fijos-pedidos');
 const boton = (page, texto) => caja(page).getByRole('button', { name: texto });
 const pedido = cambios => ({ id: P, familia_id: ID.fUno, tipo: 'fijo', fecha: '2026-10-07', dias: ['X', 'L'], hora_inicio: '16:00:00', hora_fin: '19:00:00', chicos: ['h1'], preferidas: [ID.nCarla],
   nota: 'Con <b>merienda</b>', creado_en: '2026-10-01T12:00:00Z', resuelto_en: null, cancelado_en: null, familias: { nombre: 'Familia Prueba Uno' }, ...cambios });
-async function abrir(page, filas = [pedido()], { sinLeer = false, ...opciones } = {}) {
+async function abrir(page, filas = [pedido()], { sinLeer = false, datosExtra = {}, ...opciones } = {}) {
   const hijos = [...datosBase().hijos_familia, { id: 'h1', familia_id: ID.fUno, nombre: 'Juana' }];
-  const e = await abrirApp(page, { datos: { pedidos_familia: filas, hijos_familia: hijos }, ...opciones });
+  const e = await abrirApp(page, { datos: { pedidos_familia: filas, hijos_familia: hijos, ...datosExtra }, ...opciones });
   if (sinLeer) await page.route('**/rest/v1/pedidos_familia*', r => r.fulfill({ status: 500, json: { code: 'XX000', message: 'boom' } }));
   await irAModulo(page, 'agenda');
   return e;
@@ -77,4 +77,39 @@ test('si no se puede leer, avisa y deja reintentar sin frenar la Agenda', async 
   await boton(page, 'Reintentar').click();
   await expect(caja(page)).toContainText('Familia Prueba Uno');
   verificarLimpio(e, RUIDO);
+});
+
+const altas = e => e.escrituras.filter(w => w.tabla === 'asignaciones' && w.metodo === 'POST');
+
+test('con dos familias que se llaman igual, el fijo es de la que lo pidió', async ({ page }) => {
+  const otra = { ...datosBase().familias.find(f => f.id === ID.fUno), id: 'f1000000-0000-4000-8000-000000000099' };
+  const e = await abrir(page, [pedido({ familia_id: otra.id, preferidas: [ID.nCarla] })], { datosExtra: { familias: [...datosBase().familias, otra] } });
+  await boton(page, 'Armar el fijo').click();
+  await page.locator('#agenda-nueva-guardar').click();
+  await expect(caja(page)).toBeEmpty();
+  expect([].concat(altas(e)[0].cuerpo)[0].familia_id).toBe(otra.id);
+  verificarLimpio(e);
+});
+
+test('si la madre lo canceló con el formulario abierto, pregunta antes de crear el fijo', async ({ page }) => {
+  const e = await abrir(page);
+  await boton(page, 'Armar el fijo').click();
+  e.db.pedidos_familia[0].cancelado_en = '2026-10-04T00:00:00Z';
+  await page.locator('#agenda-nueva-guardar').click();
+  await expect(page.locator('.confirmmsg')).toContainText('Este pedido ya no está');
+  await page.locator('.confirmoverlay.show #confirm-no').click();
+  await expect(page.locator('.confirmmsg')).toHaveCount(0);
+  expect(altas(e)).toHaveLength(0);
+  verificarLimpio(e);
+});
+
+test('con la red lenta, "Ya está resuelto" no se puede tocar dos veces', async ({ page }) => {
+  const e = await abrir(page);
+  e.demoraEscrituras = 800;
+  await boton(page, 'Ya está resuelto').click();
+  await page.locator('.confirmoverlay.show #confirm-si').click();
+  await expect(boton(page, 'Ya está resuelto')).toBeDisabled();
+  await expect(caja(page)).toBeEmpty();
+  expect(e.escrituras.filter(w => w.tabla === 'pedidos_familia')).toHaveLength(1);
+  verificarLimpio(e);
 });
