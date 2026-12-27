@@ -72,8 +72,20 @@ test.describe('estático', () => {
   test('cada archivo se pide con la versión de su contenido (npm run versionar)', () => {
     const { PAGINAS, conVersiones } = require('../scripts/versionar');
     for (const p of PAGINAS) expect(leer(p), `${p}: falta correr "npm run versionar"`).toBe(conVersiones(p));
-    expect(leer('index.html')).toMatch(/src="js\/core\.js\?v=[0-9a-f]{8}"/);
-    expect(leer('ninera/index.html')).toMatch(/href="estilos\.css\?v=[0-9a-f]{8}"/);
+    // Todo script u hoja de estilo propio lleva versión, salvo vendor/ (la tiene en el nombre).
+    for (const p of PAGINAS) {
+      const propios = [...leer(p).matchAll(/<(?:script\b[^>]*\ssrc|link\b[^>]*rel="stylesheet"[^>]*\shref)="([^"]+)"/g)].map(m => m[1]).filter(u => !/^https:|vendor\//.test(u));
+      expect(propios.length).toBeGreaterThan(10);
+      expect(propios.filter(u => !/\?v=[0-9a-f]{8}$/.test(u)), p).toEqual([]);
+    }
+  });
+
+  test('versionar resuelve un conflicto que es solo de versiones y no toca otro', () => {
+    const { sinConflictosDeVersion } = require('../scripts/versionar');
+    const choque = (a, b) => `<p>\n<<<<<<< HEAD\n${a}\n=======\n${b}\n>>>>>>> origin/main\n</p>\n`;
+    const uno = '<script src="js/core.js?v=11111111"></script>\n<script src="js/auth.js?v=22222222"></script>';
+    expect(sinConflictosDeVersion(choque(uno, uno.replace('11111111', '33333333')), 'x')).toBe(`<p>\n${uno}\n</p>\n`);
+    expect(() => sinConflictosDeVersion(choque(uno, `${uno}\n<script src="js/nuevo.js"></script>`), 'x')).toThrow('a mano');
   });
 
   test('ninguna función o variable global está definida dos veces', () => {
