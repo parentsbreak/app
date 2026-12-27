@@ -34,7 +34,7 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
 - `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
 - Los avisos de `toast()` (las tres apps) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
-- App de niñeras: sin conexión, "Cerrar sesión" dice que no se pudo, pero supabase-js ya sacó la sesión del celular (arreglado en `familia/`).
+- Inicio nuevo de niñeras (27/12/2026, PR 156 y 157), para probar en el iPhone real: deslizar el botón grande (que no baje la página), los dos toques que preguntan y VoiceOver.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
 

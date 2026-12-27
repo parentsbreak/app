@@ -214,13 +214,18 @@ async function pantallaGuiaNinera(){
     if(!g){ g = { nombre: m.grupo, modulos: [] }; grupos.push(g); }
     g.modulos.push(m);
   });
+  // Con la guía firmada, lo que busca es la edad del chico: va primero.
+  if(e.firma_vigente) grupos.sort((a, b) => (b.nombre === GRUPO_EDADES_GUIA) - (a.nombre === GRUPO_EDADES_GUIA));
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
     ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : `<p class="helper">${e.version_nueva && !e.completa ? 'Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.' : 'Tu guía está al día.'}</p>`}
-    ${grupos.map(g => `<section class="guia-grupo">
+    <button type="button" class="guia-urgencia" aria-haspopup="dialog" onclick="abrirUrgenciaGuia()">
+      ${iconoNinera('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>')}
+      <span><b>Es una emergencia</b>A quién llamar y en qué orden</span></button>
+    ${grupos.map(g => `<section class="guia-grupo${g.nombre === GRUPO_EDADES_GUIA ? ' guia-edades' : ''}">
       <h2>${escaparHtml(g.nombre)}</h2>
-      ${g.modulos.map(m => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
-          <span class="guia-modulo-nombre">${escaparHtml(m.nombre)}${m.obligatorio ? ' <span class="guia-obligatorio">Obligatorio</span>' : ''}</span>
+      ${g.modulos.map((m, i) => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
+          ${g.nombre === GRUPO_EDADES_GUIA ? `<svg class="guia-edad-dibujo" viewBox="0 0 60 90" aria-hidden="true">${personaDia(30, 90, .55 + i * .11, COLORES_EDAD_GUIA[i % COLORES_EDAD_GUIA.length])}</svg>` : ''}<span class="guia-modulo-nombre">${escaparHtml(m.nombre)}${m.obligatorio ? ' <span class="guia-obligatorio">Obligatorio</span>' : ''}</span>
           <span class="guia-modulo-detalle">${escaparHtml(m.edad)}</span>
           <span class="guia-modulo-avance${moduloTerminadoGuia(m, e) ? ' listo' : ''}">${escaparHtml(avanceModuloGuia(m, e))}</span>
         </button>`).join('')}
@@ -228,6 +233,21 @@ async function pantallaGuiaNinera(){
     ${e.completa && !e.firma_vigente ? '<button type="button" class="btn primary ancho" onclick="pantallaFirmaGuia()">Firmar la guía</button>' : ''}
     ${vistaPreviaGuia && !e.completa && !e.firma_vigente ? '<button type="button" class="btn ghost ancho" onclick="saltarAFirmaVistaPrevia()">Probar la firma sin leer todo</button>' : ''}
   </main>`);
+}
+
+// Las edades van en mosaico, con una figura que crece (maqueta docs/maquetas/apps/). El dibujo es decoración.
+const GRUPO_EDADES_GUIA = 'Por edad';
+const COLORES_EDAD_GUIA = ['#DF8386', '#757CBB', '#D9964A', '#5E9A75', '#B8555A', '#565DA6'];
+
+// En una emergencia no se busca una lección: primero los teléfonos.
+function abrirUrgenciaGuia(){
+  abrirModalNinera(`<h2 class="modal-titulo">Es una emergencia</h2>
+    <div class="hoja-opciones">
+      <a class="btn llamar ancho" href="tel:911">Llamar al 911</a>
+      <a class="btn llamar-ciat ancho" href="tel:1722">Intoxicaciones, CIAT: 1722</a>
+      <button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); pantallaLeccionGuia('auxilios', 'x3')">Qué hacer: a quién avisar y en qué orden</button>
+    </div>
+    <p class="helper">Emergencia móvil: la de la familia, anotada en la ficha.</p>`, { hoja: true });
 }
 
 // Solo en la vista del panel: da por leído lo obligatorio, para ver la firma sin pasar por las 20 lecciones.

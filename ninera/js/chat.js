@@ -135,6 +135,22 @@ let cierreCanalChatNinera = Promise.resolve();
 // Llegó algo del equipo con la app en segundo plano: no lo vio, se marca leído al volver al frente.
 let chatPorMarcarNinera = false;
 
+// Lo que más se escribe: se pone en el campo y ella lo manda (o lo completa). Nunca pisa lo que ya escribió.
+const RAPIDAS_CHAT_NINERA = ['Tengo una duda', '¿Me llaman?', '¡Gracias!'];
+// El campo crece con lo que escribe, hasta el tope del CSS.
+function ajustarAltoChat(campo){
+  campo.style.height = 'auto';
+  campo.style.height = `${campo.scrollHeight + campo.offsetHeight - campo.clientHeight}px`;
+}
+function ponerRapidaChat(texto){
+  const campo = document.getElementById('chat-texto');
+  if(!campo) return;
+  const antes = campo.value.trim();
+  campo.value = antes ? `${antes} ${texto}` : texto;
+  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  campo.focus();
+}
+
 async function pantallaChatNinera(){
   if(chatNineraSinMigrar) return renderInicio();
   marcarRuta('#chat');
@@ -146,9 +162,10 @@ async function pantallaChatNinera(){
     <div id="chat-hilo" class="chat-hilo" role="log" aria-live="polite"><p class="vacio chat-provisorio">Cargando…</p></div>
     <div class="chat-escribir">
       <p class="error-form" id="chat-error" role="alert"></p>
+      <div class="chat-rapidas">${RAPIDAS_CHAT_NINERA.map(t => `<button type="button" onclick="ponerRapidaChat(${argJs(t)})">${t}</button>`).join('')}</div>
       <div class="chat-fila">
-        <textarea id="chat-texto" rows="2" maxlength="2000" placeholder="Escribe tu mensaje" aria-label="Tu mensaje"></textarea>
-        <button class="btn primary" onclick="conGuardado(this, ()=>enviarMensajeNinera())">Enviar</button>
+        <textarea id="chat-texto" rows="1" maxlength="2000" placeholder="Escribe tu mensaje" aria-label="Tu mensaje" oninput="ajustarAltoChat(this)"></textarea>
+        <button class="btn primary chat-enviar" aria-label="Enviar" onclick="conGuardado(this, ()=>enviarMensajeNinera())">${iconoNinera('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button>
       </div>
     </div>
   </main>`);
@@ -358,7 +375,10 @@ async function enviarMensajeNinera(){
   }
   agregarMensajesChatNinera([fila], { bajar: true });
   // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió.
-  if(campo.value.startsWith(texto)) campo.value = campo.value.slice(texto.length).replace(/^\s+/, '');
+  if(campo.value.startsWith(texto)){
+    campo.value = campo.value.slice(texto.length).replace(/^\s+/, '');
+    ajustarAltoChat(campo);
+  }
 }
 
 /* ---- Avisos (#mis-avisos) ----

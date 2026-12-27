@@ -486,7 +486,7 @@ function htmlFilaAvisosNinera(estado){
 }
 // El grupo Cuenta: está siempre, aunque el perfil no se pueda leer (para poder cerrar la sesión).
 function htmlGrupoCuentaNinera(estadoAvisos){
-  return htmlGrupoPerfil('Cuenta', [
+  return htmlGrupoPerfil('Tu cuenta', [
     htmlFilaAvisosNinera(estadoAvisos),
     htmlFilaPerfil({ icono: 'contrasena', titulo: 'Cambiar contraseña', accion: "irA('#perfil/contrasena')" }),
     htmlFilaPerfil({ icono: 'salir', titulo: 'Cerrar sesión', accion: 'conGuardado(this, ()=>cerrarSesionNinera())', clase: 'fila-salir' }),
@@ -610,12 +610,12 @@ async function pantallaPerfilNinera(){
       <span class="perfil-yo-texto"><b>${escaparHtml(perfil.nombre || '')}</b>${perfil.telefono ? `<small>${escaparHtml(perfil.telefono)}</small>` : ''}</span>
       ${iconoNinera(FILA_CHEVRON_NINERA, 'icono chevron')}
     </button>
-    ${htmlGrupoPerfil('Mi trabajo', [
+    ${htmlGrupoPerfil('Tu trabajo', [
       htmlFilaPerfil({ icono: 'servicios', titulo: 'Servicios', detalle: servicio ? servicio[1] : 'Sin elegir', accion: "irA('#perfil/servicios')" }),
       htmlFilaPerfil({ icono: 'zonas', titulo: 'Zonas', detalle: zonasTexto || 'Sin elegir', accion: "irA('#perfil/zonas')" }),
       htmlFilaPerfil({ icono: 'cobro', titulo: 'Cobro', detalle: textoCobroPerfil(perfil), accion: "irA('#perfil/cobro')" }),
     ])}
-    ${filasPapeles.length ? htmlGrupoPerfil('Papeles', filasPapeles) : ''}
+    ${filasPapeles.length ? htmlGrupoPerfil('Tus papeles', filasPapeles) : ''}
     ${htmlGrupoCuentaNinera(estadoAvisos)}
   </main>`);
 }
