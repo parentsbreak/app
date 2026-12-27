@@ -2109,6 +2109,7 @@ function protegerModal(clave, { conAlAbrir=false }={}){
   if(!box) return;
   overlay.dataset.borrador = clave;
   const alAbrir = conAlAbrir ? leerCamposFormulario(box) : undefined;
+  overlay._alAbrir = alAbrir;
   const previo = leerBorrador(clave);
   if(previo){
     const aviso = document.createElement('div');
@@ -2132,14 +2133,13 @@ function protegerModal(clave, { conAlAbrir=false }={}){
 /* Lo que hay que poner de un borrador para no pisar lo que cambió en la ficha después de escribirlo
    (27/12/2026: la niñera cambia su tipo o su zona desde la app). Un campo que en el borrador quedó como
    al abrir no se toca. Si se tocó y además cambió después, va a `choques` y se pregunta. */
+// `ahora`: la ficha al abrirla esta vez, no lo que la admin ya haya escrito encima.
 function borradorSinPisar(b, ahora){
   const poner = { campos: {}, zonas: {} }, choques = [];
   ['campos', 'zonas'].forEach(grupo=>Object.entries(b[grupo]||{}).forEach(([id, valor])=>{
-    const antes = b.alAbrir?.[grupo]?.[id], actual = ahora[grupo][id];
-    if(antes!==undefined && actual!==undefined && actual!==antes && actual!==valor){
-      if(valor===antes) return;
-      choques.push({ grupo, id, actual });
-    }
+    const antes = b.alAbrir?.[grupo]?.[id], actual = ahora?.[grupo]?.[id];
+    if(antes!==undefined && valor===antes) return;
+    if(antes!==undefined && actual!==undefined && actual!==antes && actual!==valor) choques.push({ grupo, id, actual });
     poner[grupo][id] = valor;
   }));
   return { poner, choques };
@@ -2160,11 +2160,12 @@ async function recuperarBorradorModal(){
   aviso?.remove();
   if(!b){ toast('Ese borrador ya no está.', 'bad'); return; }
   const box = overlay.querySelector('.confirmbox');
-  const { poner, choques } = borradorSinPisar(b, leerCamposFormulario(box));
+  const { poner, choques } = borradorSinPisar(b, overlay._alAbrir);
   if(choques.length && !(await confirmarAccion(textoChoqueBorrador(box, choques), 'Poner lo mío'))) choques.forEach(c=>delete poner[c.grupo][c.id]);
   ponerCamposFormulario(box, poner);
   if(clave !== overlay.dataset.borrador) borrarBorrador(clave); // lo recuperado ya se guarda con la clave del formulario
-  toast('Listo: recuperaste lo que no se había guardado. Revisalo y tocá Guardar.');
+  const hayAlgo = Object.keys(poner.campos).length || Object.keys(poner.zonas).length;
+  toast(hayAlgo ? 'Listo: recuperaste lo que no se había guardado. Revisalo y tocá Guardar.' : 'Quedó lo que dice la ficha ahora. No había nada más para recuperar.');
 }
 async function descartarBorradorModal(){
   const aviso = document.getElementById('modal-borrador-aviso');

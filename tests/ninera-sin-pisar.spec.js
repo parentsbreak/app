@@ -218,3 +218,29 @@ for (const [boton, tipo] of [['Cancelar', 'Traslados'], ['Poner lo mío', 'Niñe
     verificarLimpio(e);
   });
 }
+
+test('escribir antes de tocar "Recuperar" no se confunde con un cambio de ella', async ({ page }) => {
+  const e = await abrirEditar(page);
+  await page.fill('#ed-notas', 'Nota a medio escribir');
+  page.on('dialog', d => d.accept());
+  await page.reload();
+  await esperarQuieta(page);
+  await irAModulo(page, 'ninieras');
+  await page.evaluate(id => editarNinera(id), ID.nCarla);
+  await page.fill('#ed-notas', 'Otra');
+  await page.fill('#ed-nombre', 'Carla Corregida');
+  await page.locator('#modal-borrador-aviso').getByRole('button', { name: 'Recuperar' }).click();
+  await expect(page.locator('#ed-notas')).toHaveValue('Nota a medio escribir');
+  await expect(page.locator('#ed-nombre')).toHaveValue('Carla Corregida'); // no estaba en el borrador: queda
+  await expect(preguntaBorrador(page)).toHaveCount(0);
+  verificarLimpio(e);
+});
+
+test('si se queda con lo de ella y no había nada más, el aviso no dice que recuperó algo', async ({ page }) => {
+  const e = await conBorradorViejo(page, () => page.selectOption('#ed-tipo', 'Niñera'), { tipo: 'Traslados' });
+  await expect(preguntaBorrador(page)).toBeVisible();
+  await page.locator('#confirm-no').click();
+  await expect(toasts(page).filter({ hasText: 'No había nada más para recuperar' })).toBeVisible();
+  await expect(page.locator('#ed-tipo')).toHaveValue('Traslados');
+  verificarLimpio(e);
+});
