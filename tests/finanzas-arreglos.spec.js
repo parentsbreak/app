@@ -183,6 +183,7 @@ test.describe('si la base falla al leer Finanzas', () => {
     await page.evaluate(() => setModulo('finanzas'));
     await expect(page.locator('#fin-margen-tabla')).toContainText('falla simulada');
     await expect(page.locator('#fin-margen-tabla button', { hasText: 'Reintentar' })).toBeVisible();
+    await expect(page.locator('#fin-summary')).toContainText('falla simulada'); // arriba, donde iban las tarjetas
     await expect(page.locator('#fin-movs')).toContainText('falla simulada');
     // Por pagar no dice "No hay pagos pendientes" cuando en realidad no pudo leerlos.
     await expect(porPagar(page)).toContainText('falla simulada');
@@ -197,5 +198,17 @@ test.describe('si la base falla al leer Finanzas', () => {
     await expect(page.locator('#fin-margen-tabla')).not.toContainText('falla simulada');
     await expect(porPagar(page)).toContainText('Ana Ficticia');
     verificarLimpio(e, { ignorar: IGNORAR_RED });
+  });
+
+  test('sin conexión, el error se entiende (nada de "Failed to fetch")', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datos(), ahora: AHORA });
+    await page.route(/\/rest\/v1\/sittings_traslados\?/, r => r.abort());
+    await page.evaluate(() => setModulo('finanzas'));
+    await expect(page.locator('#fin-summary')).toContainText('No pudimos conectarnos. Revisá tu conexión y volvé a intentar.', { timeout: 20000 });
+    await expect(page.locator('#fin-summary button', { hasText: 'Reintentar' })).toBeVisible();
+    await expect(page.locator('#modcontent')).not.toContainText('Failed to fetch');
+    expect(await page.evaluate(() => [textoErrorBase({ message: 'TypeError: The network connection was lost.' }), textoErrorBase({ message: 'falla simulada' })]))
+      .toEqual(['No pudimos conectarnos. Revisá tu conexión y volvé a intentar.', 'Error de conexión con la base: falla simulada']);
+    verificarLimpio(e, { ignorar: [...IGNORAR_RED, /Failed to fetch|ERR_FAILED/] });
   });
 });
