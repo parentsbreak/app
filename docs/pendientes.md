@@ -60,8 +60,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   pedirlo (`window.open` tras un `await`, como los tickets): probar en el iPhone que Safari no lo bloquee. La fila "Guía" de la ficha no
   se actualiza sola si la niñera firma con la ficha abierta (sin Realtime).
 - Etapa 7 (02/11/2026): "Sitting en curso" y los cierres de "Cierre de los fijos" se leen al abrir Hoy (sin Realtime: sitting_eventos y
-  sitting_cierres no están en la publicación; los avisos abren Hoy de nuevo). El cierre de la niñera no guarda borrador (si sale de la
-  pantalla, se pierde lo escrito). Si cargar el gasto falla al revisar, queda revisado y hay que cargarlo a mano (lo dice el aviso).
+  sitting_cierres no están en la publicación; los avisos abren Hoy de nuevo). Si cargar el gasto falla al revisar, queda revisado y hay que cargarlo a mano (lo dice el aviso).
   "Lo que dijeron las niñeras" mira los últimos 60 sittings de la familia. Los advisors marcan sin índice `sitting_cierres.gasto_id` y
   `sitting_eventos.ninera_id` (tablas chicas, INFO). Probar en el iPhone real el campo de la hora y la foto del comprobante.
 - Etapa 8 (02/11/2026): cambiar la niñera desde "Editar este registro" (Sittings) en vez de "Cambiar de niñera" avisa igual a las
@@ -85,7 +84,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Etapa 8 (02/11/2026, orquestador): si falla el paso 3 de "Cambiar de niñera" (el registro) y se vuelve atrás, la anterior vuelve a
   `confirmada` y el trigger `solicitud_ninieras_al_confirmar` le manda a la nueva "Gracias por responder, ya quedó cubierto" (es
   cierto, pero sobra). El "No puede" de un cambio de un fijo abre la Agenda sin el fijo a la vista (`?ir=agenda`); solo se ve en el modal del
-  registro de un día. La ficha de la niñera no guarda borrador (si sale de la pantalla, se pierde lo escrito). Probar en el iPhone
+  registro de un día. Probar en el iPhone
   real el formulario de la ficha con el teclado y la tarjeta del cambio desde un push.
 - Etapa 6 (01/11/2026): el historial de "Ya fue N veces" (`historialPedidosEnCurso`) no tiene tope de filas (PostgREST corta en 1.000) y
   se vuelve a leer con cada evento de Realtime de Hoy; conviene una RPC de conteo como `sugeridas_datos`. Además compara el nombre de la

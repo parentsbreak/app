@@ -151,3 +151,5 @@ paths:
 - Push y niñeras (26/10/2026): `push_subscriptions.user_id` identifica los dispositivos de niñeras
   (política `push_propias`); `enviar-push-urgentes` V11 manda solo a las filas con `user_id` nulo
   (admins). Los avisos a niñeras van por la cola de la etapa 3.
+- Lo escrito sin enviar (27/12/2026): un formulario largo llama a `cuidarLoEscritoNinera(que)` (base.js) después de `pintar`, y a
+  `borrarBorradorNinera(que)` cuando la base lo guardó. Un valor que pone el código avisa con un evento `input`. Las fotos no se guardan.
