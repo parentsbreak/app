@@ -216,7 +216,7 @@ async function pantallaGuiaNinera(){
   });
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
-    ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : `<p class="helper">${e.version_nueva ? 'Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.' : 'Tu guía está al día.'}</p>`}
+    ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : `<p class="helper">${e.version_nueva && !e.completa ? 'Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.' : 'Tu guía está al día.'}</p>`}
     ${grupos.map(g => `<section class="guia-grupo">
       <h2>${escaparHtml(g.nombre)}</h2>
       ${g.modulos.map(m => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
@@ -533,7 +533,7 @@ async function firmarGuia(){
 function pantallaGuiaFirmada(){
   marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia('¡Listo! Ya puedes recibir pedidos.')}
+    ${cabeceraGuia(vistaPreviaGuia ? 'Así termina la firma' : '¡Listo! Ya puedes recibir pedidos.')}
     <p>Esta guía no reemplaza un curso presencial de RCP: si hiciste uno, cárgalo en tu perfil.</p>
     ${vistaPreviaGuia
       ? '<button type="button" class="btn primary ancho" onclick="pantallaGuiaNinera()">Volver a la guía</button>'

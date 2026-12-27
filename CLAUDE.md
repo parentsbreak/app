@@ -935,7 +935,7 @@ reporte.
   `TEMP_MESES_LARGO`, `LUGARES_TEMPORADA` y `resumenLugaresTemporada` viven en `comun.js` (las usan las dos puertas).
 - La guía (27/12/2026, rediseño PR 3): el repaso va de a una pregunta (`pintarPreguntaGuia`, guia.js) y se sigue recién con la correcta. Con la
   firma vigente, Protocolos y RCP figuran leídos con su fecha (`cubiertoPorFirmaGuia`); los otros módulos no los cubre la firma. "Ver la guía como
-  niñera" (Niñeras, en el panel) abre `ninera/?vista=guia`, sin cuenta y sin guardar nada: todo lo que la guía guarda pasa por
+  niñera" (Niñeras, en el panel) abre `ninera/?vista=guia`, sin cuenta y sin guardar nada de la guía: todo lo que la guía guarda pasa por
   `guardarEnGuia()` / `guardarImagenFirma()`, que ahí no llaman a la base (`vistaPreviaGuia`); un guardado nuevo de la guía va por ahí.
 - Tarjeta de hoy en la app de niñeras (27/12/2026, rediseño PR 2): qué se ofrece lo decide `pasosDiaNinera(s, ahora)` (dia.js, pura): el
   recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede

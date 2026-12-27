@@ -295,7 +295,7 @@ App de niñeras (tú, PROVISORIOS salvo los de textos.md 6):
 - Repaso: "Repaso: [módulo]", "Pregunta [1] de [3]", "Siguiente pregunta", "Bien. [explicación]",
   "No es esa. [explicación]", "Terminar el repaso", "¡Repaso aprobado!".
 - Desde el panel (27/12/2026), en Niñeras: "Ver la guía como niñera". Arriba de cada pantalla: "Así la ve una niñera. Es una prueba: no se
-  guarda nada.", "Volver al panel"; en el índice, "Probar la firma sin leer todo".
+  guarda nada.", "Volver al panel"; en el índice, "Probar la firma sin leer todo"; al final, "Así termina la firma".
 - Firma: "Firma de la guía", "Una vez por año confirmas que leíste Protocolos y RCP.", la declaración "Leí y entendí la guía de
   Protocolos y RCP y primeros auxilios de Parents' Break." (decisiones 4.7), "Tu nombre completo", "Firma con el dedo", "Borrar la
   firma", "Firmar". Faltas: "Marca la casilla para confirmar que leíste la guía.", "Escribe tu nombre completo.", "Firma con el dedo en

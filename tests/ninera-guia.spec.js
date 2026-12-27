@@ -243,6 +243,12 @@ test.describe('después de firmar', () => {
     await page.locator('#barra-ninera [data-tab="guia"]').click();
     await expect(page.locator('main')).toContainText('Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.');
     await expect(avance(page, 'protocolos')).toHaveText(`1 de ${PROTOCOLOS.lecciones.length} leídas`);
+    // Ya la releyó toda: el pedido de volver a leerla se va.
+    e.db.guia_progreso = leidas(OBLIGATORIAS);
+    e.db.guia_repasos = aprobados(['protocolos', 'auxilios']);
+    await page.locator('#barra-ninera [data-tab="guia"]').click();
+    await expect(page.locator('main')).toContainText('Tu guía está al día.');
+    e.db.guia_repasos = [];
     e.db.guia_firmas[0].firmado_en = '2025-10-01T12:00:00.000Z';
     e.db.guia_progreso = [];
     await page.locator('#barra-ninera [data-tab="guia"]').click();
@@ -382,7 +388,7 @@ test.describe('la guía vista desde el panel', () => {
       await page.fill('#firma-nombre', 'Prueba Inventada');
       await dibujarFirma(page);
       await page.getByRole('button', { name: 'Firmar', exact: true }).click();
-      await expect(page.locator('h1')).toHaveText('¡Listo! Ya puedes recibir pedidos.');
+      await expect(page.locator('h1')).toHaveText('Así termina la firma');
       await page.getByRole('button', { name: 'Volver a la guía' }).click();
       await expect(page.locator('.guia-modulo[data-modulo="protocolos"] .guia-modulo-avance')).toHaveText('✓ Leída, la firmaste el 04/10/2026');
       expect(e.escrituras).toEqual([]);
