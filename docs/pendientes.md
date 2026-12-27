@@ -40,8 +40,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Perfil por dentro (27/12/2026, rediseño PR 4), para probar en el iPhone real: el botón "Elegir foto" (cámara y galería) en el Perfil,
   carsitting, RCP y cierre. La lista de bancos (`BANCOS_NINERA`, perfil.js) la confirma Diego. La ficha del panel tiene su propia lista,
   más corta (`BANCOS_CUENTA`, core.js): los demás salen ahí como "Otro".
-- Etapa 3 (30/10/2026): `avisos` no se limpia nunca (crece sin tope; definir cuándo borrar los viejos).
-  Pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Probar en un iPhone real: el textarea
+- Etapa 3 (30/10/2026): pregunta para Diego: ¿tope de mensajes por niñera o por día? Hoy no hay. Probar en un iPhone real: el textarea
   del chat con el teclado abierto (`100dvh`) y un push con la app ya abierta.
 - Etapa 9 (31/10/2026): apagar `temporada.html`, `temporada-ninera`, `TEMPORADA_URL` y el mensaje de difusión
   cuando todas las activas tengan la app (PR aparte, con OK; `decisiones.md` 10).
@@ -99,9 +98,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Push de una elegida que ya vio sus datos (01/11/2026): no puede mostrarlos (`ninera_mis_pedidos` ya no devuelve su fila; hoy sale el
   texto neutro "Si te eligieron, lo ves en Próximos sittings."). Para mostrarlos, que la lectura la siga devolviendo hasta la fecha o
   llevar el id de la solicitud en la URL (migración).
-- Cron `enviar-avisos` (30/10/2026): corre cada minuto y deja 1.440 filas por día en
-  `cron.job_run_details`, que nadie purga. Programar un borrado de las de más de unos días (o del job
-  entero) antes de que pese.
 - Push del chat a admins (30/10/2026): `admins_activas_mails()` incluye toda cuenta activa de
   `usuarias_autorizadas`, también la de desarrollo. Pregunta para Diego: filtrar por rol (solo
   duena / socia) o que él apague "Mensajes de niñeras" en sus preferencias.

@@ -53,6 +53,8 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
   funciones `security definer` que pueden ejecutar `authenticated` y `anon`.
 - `supabase/pruebas/cuentas_sueltas.sql` (27/12/2026): qué cuenta se puede borrar para liberar un celular, soltar el link que no se pudo usar y
   la cuenta que se va al eliminar la niñera. Contra Auth de verdad, en `beta/permisos.spec.js`.
+- `supabase/pruebas/limpiar_registros.sql` (28/12/2026): la limpieza de cada noche (`limpiar_registros`: el registro del cron a los 7 días, los
+  avisos a los 180). Un tipo de aviso cuya clave evita repetirlo para siempre se suma a los que no se borran (hoy `guia` y `carsitting`).
 - `supabase/pruebas/fase1_temporada.sql` (31/10/2026): `ninera_guardar_temporada` (válido e inválido, formato viejo
   de `temporada`, zona con Punta), `ninera_mi_temporada`, quién puede llamarlas, `programar_avisos_temporada` (fechas,
   horas, claves, recordatorios a los 15 días del primero, sin duplicar) e ida y vuelta de la migración. La prueba del
