@@ -121,3 +121,84 @@ test('eliminar una niñera: cartel importante, y sin confirmar no se borra nada'
   expect(e.escrituras.filter(w => w.metodo === 'DELETE').map(w => w.tabla)).toEqual(['ninieras']);
   verificarLimpio(e);
 });
+
+// Dar de baja (27/12/2026): sale de las listas sin perder la ficha, y se puede volver atrás.
+test.describe('dar de baja', () => {
+  const baja = (page, nombre) => fila(page, nombre).getByRole('button', { name: 'Dar de baja' }).click();
+  const cartel = page => page.locator('.confirmoverlay .confirmmsg');
+  const cambios = e => e.escrituras.filter(w => w.tabla === 'ninieras' && w.metodo === 'PATCH').map(w => w.cuerpo);
+  const toasts = page => page.locator('.toaststack .toast');
+
+  test('avisa lo que tiene por delante, la pasa a Inactivas y se vuelve a activar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const d = datos();
+    d.asignaciones = [
+      { ...d.asignaciones[0], id: '51000000-0000-4000-8000-000000000001', ninera_id: ID.nAna, ninera_nombre: 'Ana Ficticia', vigente_desde: '2026-09-01', vigente_hasta: null },
+      { ...d.asignaciones[0], id: '51000000-0000-4000-8000-000000000002', ninera_id: ID.nAna, ninera_nombre: 'Ana Ficticia', vigente_desde: '2026-08-01', vigente_hasta: '2026-08-31' },
+    ];
+    const e = await abrirApp(page, { datos: d });
+    await irAModulo(page, 'ninieras');
+    await expect(page.locator('#nin-inactivas')).toHaveCount(0);
+    await baja(page, 'Ana Ficticia');
+    await expect(cartel(page)).toContainText('¿Dar de baja a Ana Ficticia?');
+    await expect(cartel(page)).toContainText('tiene 1 fijo');
+    await expect(page.locator('.confirmoverlay')).toHaveCSS('opacity', '1');
+    await page.screenshot({ path: 'test-results/dar-de-baja-390.png' });
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    expect(cambios(e)).toEqual([]);
+
+    await baja(page, 'Ana Ficticia');
+    await page.locator('#confirm-si').last().click();
+    await expect(toasts(page).last()).toHaveText('Ana Ficticia quedó de baja. Está al final de la lista, en Inactivas.');
+    expect(cambios(e)).toEqual([{ activa: false }]);
+    await expect(page.locator('#ninierasgrid .person-row', { hasText: 'Ana Ficticia' }).getByRole('button', { name: 'Ver ficha' })).toHaveCount(0);
+    await page.locator('#nin-inactivas summary').click();
+    await expect(page.locator('#nin-inactivas')).toContainText('Ana Ficticia');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await page.locator('#nin-inactivas').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'test-results/inactivas-390.png' });
+
+    await page.locator('#nin-inactivas').getByRole('button', { name: 'Volver a activar' }).click();
+    await expect(toasts(page).last()).toHaveText('Ana Ficticia está activa de nuevo.');
+    await expect(fila(page, 'Ana Ficticia').getByRole('button', { name: 'Ver ficha' })).toBeVisible();
+    expect(cambios(e)).toEqual([{ activa: false }, { activa: true }]);
+    verificarLimpio(e);
+  });
+
+  test('buscando su nombre aparece aunque esté inactiva', async ({ page }) => {
+    const d = datos();
+    d.ninieras.find(n => n.id === ID.nAna).activa = false;
+    const e = await abrirApp(page, { datos: d });
+    await irAModulo(page, 'ninieras');
+    await expect(page.locator('#nin-inactivas')).toHaveJSProperty('open', false);
+    await page.fill('#filt-nombre', 'ana fic');
+    await expect(page.locator('#nin-inactivas .name')).toBeVisible();
+    await expect(page.locator('#ninierasgrid')).toContainText('Ninguna niñera coincide');
+    await page.fill('#filt-nombre', ''); // al limpiar la búsqueda vuelve a quedar plegado
+    await expect(page.locator('#nin-inactivas')).toHaveJSProperty('open', false);
+    await page.locator('#nin-inactivas summary').click();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: 'test-results/inactivas-1280.png' });
+    verificarLimpio(e);
+  });
+
+  test('si la base falla, si no se pudo revisar la agenda y si otra admin la cambió: nunca un éxito falso', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datos() });
+    await irAModulo(page, 'ninieras');
+    e.fallar = ({ tabla, metodo }) => tabla === 'ninieras' && metodo === 'PATCH' ? { message: 'falla simulada' } : undefined;
+    await page.route(/\/rest\/v1\/asignaciones\?select=id&/, r => r.fulfill({ status: 500, json: { message: 'falla simulada' } }));
+    await baja(page, 'Bruno Inventado');
+    await expect(cartel(page)).toContainText('No se pudo revisar si tiene fijos o sittings por delante');
+    await page.locator('#confirm-si').click();
+    await expect(toasts(page).last()).toContainText('No se pudo dar de baja: ');
+    await expect(fila(page, 'Bruno Inventado')).toBeVisible();
+    e.fallar = null;
+    await expect(page.locator('.confirmoverlay')).toHaveCount(0);
+    await baja(page, 'Bruno Inventado');
+    e.db.ninieras.find(n => n.id === ID.nBruno).activa = false; // la dio de baja otra admin mientras miraba el cartel
+    await page.locator('#confirm-si').click();
+    await expect(toasts(page).last()).toContainText('alguien más la cambió recién');
+    await expect(page.locator('#nin-inactivas summary')).toHaveText('Inactivas (1)');
+    verificarLimpio(e, { ignorar: [/Failed to load resource/] });
+  });
+});

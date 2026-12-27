@@ -83,6 +83,7 @@ async function cargarNinierasUnaVez(){
   ninierasItems = data;
   const fechasEntrevista = cargarFechasEntrevistaNinieras(); // en paralelo: para el orden de la lista
   const guia = cargarGuiaNinieras(); // en paralelo: la marca "Sin guía" (etapa 4)
+  const inactivas = cargarNinierasInactivas();
   renderCumpleaneras();
   renderZonasNuevasPanel();
   renderTemporadasPanel();
@@ -91,8 +92,68 @@ async function cargarNinierasUnaVez(){
   await cargarConteoIncidentesNinieras();
   const wZonas = document.getElementById('filt-zonas-wrap');
   if(wZonas) wZonas.innerHTML = htmlFiltroZonas(ninFiltroZonas, 'toggleFiltroZonaNin');
-  await Promise.all([fechasEntrevista, guia]);
+  await Promise.all([fechasEntrevista, guia, inactivas]);
   filtrarNinieras();
+}
+/* Dar de baja (27/12/2026). Antes la única forma de sacar a una niñera de las listas era eliminarla, y se perdía su ficha.
+   Con activa=false deja de aparecer para asignar y no puede usar la app (la base lo controla: ninera_actual()), y su
+   ficha y su historial quedan. Las inactivas (también las que colocó Enrique) van plegadas al final de la lista. */
+let ninInactivas = [];
+let ninInactivasAbierto = false;
+async function cargarNinierasInactivas(){
+  const { data, error } = await sb.from('ninieras').select('id,nombre,tipo').eq('activa', false).order('nombre');
+  if(!error) ninInactivas = data || []; // si falla, queda lo último leído: no frena la lista
+}
+function htmlNinierasInactivas(textoNormalizado){
+  const lista = ninInactivas.filter(n=>!textoNormalizado || normaliza(n.nombre).includes(textoNormalizado));
+  if(!lista.length) return '';
+  return `<details id="nin-inactivas" style="margin:18px 0 0;" ${ninInactivasAbierto || textoNormalizado ? 'open' : ''}>
+      <summary style="cursor:pointer;padding:12px 0;font-weight:600;" onclick="ninInactivasAbierto=!this.parentElement.open">Inactivas (${lista.length})</summary>
+      <div class="helper" style="margin:0 0 8px;">No aparecen para asignar. Su ficha y su historial quedan guardados.</div>
+      <div class="person-list">${lista.map(n=>`
+        <div class="person-row">
+          <div class="info"><div class="name">${escaparHtml(n.nombre)}</div><div class="meta">${escaparHtml(n.tipo||'Niñera')}</div></div>
+          <div class="rowbtns"><button class="smallbtn" onclick="conGuardado(this, ()=>reactivarNinera(${argJs(n.id)}))">Volver a activar</button></div>
+        </div>`).join('')}</div>
+    </details>`;
+}
+// Lo que tiene por delante, para el cartel. Los días de un fijo ya están cargados como sittings: se cuentan con el fijo.
+async function trabajosPorDelante(id){
+  const hoy = todayISO();
+  const [fijos, sueltos] = await Promise.all([
+    sb.from('asignaciones').select('id').eq('ninera_id', id).or(`vigente_hasta.is.null,vigente_hasta.gte.${hoy}`),
+    sb.from('sittings_traslados').select('id').eq('ninera_id', id).eq('cancelado', false).is('asignacion_id', null).gte('fecha', hoy),
+  ]);
+  if(fijos.error || sueltos.error) return null;
+  return { fijos: fijos.data.length, sueltos: sueltos.data.length };
+}
+function textoPorDelante(t){
+  if(!t) return 'No se pudo revisar si tiene fijos o sittings por delante: miralo en la Agenda.';
+  const partes = [t.fijos && `${t.fijos} ${t.fijos===1 ? 'fijo' : 'fijos'}`, t.sueltos && `${t.sueltos} ${t.sueltos===1 ? 'sitting o traslado' : 'sittings o traslados'}`].filter(Boolean);
+  return partes.length ? `Ojo: tiene ${partes.join(' y ')} por delante, que siguen a su nombre. Pasáselos a otra desde la Agenda.` : '';
+}
+async function darDeBajaNinera(id){
+  const n = nineraPorId(id);
+  if(!n) return;
+  const aviso = textoPorDelante(await trabajosPorDelante(id));
+  const seguir = await confirmarAccion([
+    `¿Dar de baja a ${n.nombre}? No va a aparecer más para asignar${n.user_id ? ' ni va a poder usar la app' : ''}. Su ficha y su historial quedan, y la podés volver a activar.`,
+    aviso,
+  ].filter(Boolean).join(' '), 'Dar de baja');
+  if(seguir) await cambiarActivaNinera(id, false, `${n.nombre} quedó de baja. Está al final de la lista, en Inactivas.`);
+}
+async function reactivarNinera(id){
+  const n = ninInactivas.find(x=>x.id===id);
+  await cambiarActivaNinera(id, true, `${n?.nombre || 'La niñera'} está activa de nuevo.`);
+}
+async function cambiarActivaNinera(id, activa, listo){
+  const { data, error } = await sb.from('ninieras').update({ activa }).eq('id', id).eq('activa', !activa).select('id');
+  if(error){ toast(`No se pudo ${activa ? 'volver a activar' : 'dar de baja'}: ${motivoError(error)}.`, 'bad'); return; }
+  if(data?.length) toast(listo);
+  else toast('No se cambió nada: alguien más la cambió recién. La lista ya está al día.', 'bad');
+  const scroll = guardarScrollMainarea();
+  await cargarNinieras();
+  restaurarScrollMainarea(scroll);
 }
 /* La guía de las niñeras con app (fase 1, etapa 4, 02/11/2026): una lectura para toda la lista
    (guia_estado_ninieras). Sin la migración o si falla, no hay marcas: no frena la lista. */
@@ -228,6 +289,7 @@ function renderUtilizacionNinieras(){
               ${n.telefono
                 ? `<button class="smallbtn" onclick="enviarWhatsappNinera(${argJs(n.id)})">Enviar por WhatsApp</button>`
                 : `<span class="helper" style="margin:0;">Sin teléfono cargado</span>`}
+              <button class="smallbtn" onclick="conGuardado(this, ()=>darDeBajaNinera(${argJs(n.id)}))">Dar de baja</button>
               <button class="smallbtn" style="color:var(--bad);border-color:var(--bad);" onclick="conGuardado(this, ()=>eliminarNinera(${argJs(n.id)}))">Eliminar niñera</button>
             </div>`;
           }).join('')}
@@ -334,7 +396,7 @@ function filtrarNinieras(){
   } else {
     countMsg = `<div class="helper" style="margin:0 0 8px;">${filtradas.length} de ${ninierasItems.length} niñeras${ninFiltroMeses.size && !hayZonas ? '. Elegí también una zona para filtrar por mes.' : ''}</div>`;
   }
-  if(!filtradas.length){ grid.innerHTML = countMsg + '<div class="empty">Ninguna niñera coincide con la búsqueda.</div>'; return; }
+  if(!filtradas.length){ grid.innerHTML = countMsg + '<div class="empty">Ninguna niñera coincide con la búsqueda.</div>' + htmlNinierasInactivas(fn); return; }
   const mostrarTira = filtraPeriodo || hayZonaAfuera;
   const filaNinera = n=>`
     <div class="person-row">
@@ -358,12 +420,14 @@ function filtrarNinieras(){
         <button class="smallbtn" onclick="verNinera(${argJs(n.id)})">Ver ficha</button>
         <button class="smallbtn" onclick="editarNinera(${argJs(n.id)})">Editar</button>
         <button class="smallbtn" onclick="abrirCvNinera(${argJs(n.id)})">CV</button>
+        <button class="smallbtn" onclick="conGuardado(this, ()=>darDeBajaNinera(${argJs(n.id)}))">Dar de baja</button>
         <button class="pcard-delete" style="position:static;box-shadow:none;" onclick="conGuardado(this, ()=>eliminarNinera(${argJs(n.id)}))" title="Eliminar niñera" aria-label="Eliminar niñera">${ICONS.trash}</button>
       </div>
     </div>`;
   grid.innerHTML = countMsg + '<div class="person-list">' + completas.map(filaNinera).join('') + '</div>'
     + (parciales.length ? `<div class="helper" style="margin:16px 0 8px;">Solo parte del período (la tira muestra en qué quincenas está en ${zonaLabel}${hayZonaAfuera?'':' — lo pintado es cuándo está afuera'})</div><div class="person-list">${parciales.map(filaNinera).join('')}</div>` : '')
-    + (sinDato.length ? `<div class="helper" id="nin-sin-temporada" style="margin:16px 0 8px;">Sin temporada cargada: no sabemos si están en ${zonaLabel} esos meses</div><div class="person-list">${sinDato.map(filaNinera).join('')}</div>` : '');
+    + (sinDato.length ? `<div class="helper" id="nin-sin-temporada" style="margin:16px 0 8px;">Sin temporada cargada: no sabemos si están en ${zonaLabel} esos meses</div><div class="person-list">${sinDato.map(filaNinera).join('')}</div>` : '')
+    + htmlNinierasInactivas(fn);
 }
 // Sección "Datos de carsitting" reutilizable: busca por nombre (sin importar tildes/mayúsculas)
 // contra TODOS los registros de carsitting_datos, sin depender de si ya está en Niñeras o

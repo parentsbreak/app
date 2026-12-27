@@ -56,3 +56,5 @@ paths:
   candidata sigue en 'intake'; al completarla se actualiza la misma fila (`entrevistaState.entrevistaId`).
 - Candidatas: lo corregido en la entrevista vive en `notas_ficha` y pisa la respuesta del
   formulario; para mostrar datos de una candidata/niñera usar `datosFichaCandidata()` (core.js).
+- Dar de baja (27/12/2026): `darDeBajaNinera` pone `ninieras.activa` en false; no se borra nada y se vuelve a activar desde "Inactivas",
+  plegada al final de la lista. Sus fijos y sittings siguen a su nombre (el cartel dice cuántos). Eliminar es solo para lo cargado por error.
