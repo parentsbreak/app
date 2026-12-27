@@ -1038,12 +1038,19 @@ async function confirmarNombreNuevo(texto, lista, tipoLabel){
    comprometida en dos horarios que se pisan el mismo día.
    No bloquea — el criterio final es de quien está cargando.
    ============================================================ */
-function rangosSolapan(i1, f1, i2, f2){
+// Un fin igual o antes del inicio es del día siguiente, como en generar_previstos_fijos (26/12/2026): antes un
+// sitting de 20:00 a 03:00 no se pisaba con nada. difDias: cuántos días después es el segundo (-1, 0 o 1), porque
+// el que termina a las 03:00 se puede pisar con uno de la madrugada del otro día.
+function rangosSolapan(i1, f1, i2, f2, difDias=0){
   if(!i1 || !i2) return false; // sin horario cargado de un lado, no se puede comparar — no molesta
-  const s1 = agendaMinutos(i1), e1 = f1 ? agendaMinutos(f1) : s1+60;
-  const s2 = agendaMinutos(i2), e2 = f2 ? agendaMinutos(f2) : s2+60;
+  const rango = (i, f)=>{
+    const s = agendaMinutos(i), e = f ? agendaMinutos(f) : s+60;
+    return [s, e<=s ? e+1440 : e];
+  };
+  const [s1, e1] = rango(i1, f1), [s2, e2] = rango(i2, f2).map(m=>m+difDias*1440);
   return s1 < e2 && s2 < e1;
 }
+const DIAS_VECINOS = [0, -1, 1]; // el mismo día primero: es el choque más común
 /* Chequea contra lo ya cargado en Agenda (solicitudes confirmadas, fijos, registrados) — sin ir a la base.
    agendaSolicitudes tiene TODA la semana visible (desde el rediseño semanal), así que se filtra por la
    fecha del sitting que se está registrando: sin este filtro, un fijo de otro día de la semana con
@@ -1052,42 +1059,47 @@ function chequearDobleReservaAgenda(nineraNombre, fecha, horaInicio, horaFin, ex
   if(!horaInicio || !fecha) return null;
   const key = normaliza(nineraNombre);
   for(const s of agendaSolicitudes){
-    if(s.fecha!==fecha) continue;
+    const difDias = DIAS_VECINOS.find(n=>s.fecha===sumarDiasISO(fecha, n));
+    if(difDias===undefined) continue;
     if(s.id===excluirId || s.estado==='cancelada' || s.cancelado) continue;
     const comprometida = s.ninieras.some(n=>normaliza(n.ninera_nombre)===key && n.estado==='confirmada');
     if(!comprometida) continue;
-    if(rangosSolapan(horaInicio, horaFin, s.hora_inicio, s.hora_fin)) return s;
+    if(rangosSolapan(horaInicio, horaFin, s.hora_inicio, s.hora_fin, difDias)) return s;
   }
   return null;
 }
 /* Misma idea pero consultando la base — para usar fuera de Agenda (ej. cargando un sitting a mano).
    familiaId: lo de la misma familia no es doble reserva. Cargar un día del fijo de Laura con
    Romina chocaba contra ese mismo fijo ("ya está comprometida con [la misma familia]", 06/10/2026);
-   un registro repetido de la misma familia ya lo avisa chequearRegistroExistenteMismoDia. */
+   un registro repetido de la misma familia ya lo avisa chequearRegistroExistenteMismoDia.
+   El choque trae `fecha` solo si es con el día anterior o el siguiente. */
 async function chequearDobleReservaDB(nineraNombre, fecha, horaInicio, horaFin, {familiaId=null, asignacionId=null}={}){
   if(!horaInicio) return null;
   const mismaFamilia = x => !!familiaId && x.familia_id===familiaId;
+  const fechas = DIAS_VECINOS.map(n=>sumarDiasISO(fecha, n));
+  const sePisa = (x, dia)=>rangosSolapan(horaInicio, horaFin, x.hora_inicio, x.hora_fin, DIAS_VECINOS[fechas.indexOf(dia)]);
+  const choque = (x, familia, dia)=>({familia_nombre:familia, hora_inicio:x.hora_inicio, hora_fin:x.hora_fin, ...(dia===fecha ? {} : {fecha:dia})});
   const [{data:regs}, {data:asigs}, {data:sols}] = await Promise.all([
-    sb.from('sittings_traslados').select('familia_id,familia_nombre,hora_inicio,hora_fin,ninera_nombre,asignacion_id').eq('fecha', fecha),
+    sb.from('sittings_traslados').select('fecha,familia_id,familia_nombre,hora_inicio,hora_fin,ninera_nombre,asignacion_id').in('fecha', fechas),
     sb.from('asignaciones').select('*, familias(nombre)'),
-    sb.from('solicitudes').select('familia_nombre,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').eq('fecha', fecha),
+    sb.from('solicitudes').select('fecha,familia_nombre,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').in('fecha', fechas),
   ]);
   const key = normaliza(nineraNombre);
-  const diaSemana = diaDeFecha(fecha);
   for(const r of (regs||[])){
     if(normaliza(r.ninera_nombre)!==key || mismaFamilia(r) || (asignacionId && r.asignacion_id===asignacionId)) continue;
-    if(rangosSolapan(horaInicio, horaFin, r.hora_inicio, r.hora_fin)) return {familia_nombre:r.familia_nombre, hora_inicio:r.hora_inicio, hora_fin:r.hora_fin};
+    if(sePisa(r, r.fecha)) return choque(r, r.familia_nombre, r.fecha);
   }
   for(const a of (asigs||[])){
     if(a.id===asignacionId || mismaFamilia(a)) continue;
-    if(normaliza(a.ninera_nombre)!==key || !Array.isArray(a.dias) || !a.dias.includes(diaSemana) || !asignacionVigenteEn(a, fecha)) continue;
-    if(rangosSolapan(horaInicio, horaFin, a.hora_inicio, a.hora_fin)) return {familia_nombre:a.familias?.nombre||'(familia)', hora_inicio:a.hora_inicio, hora_fin:a.hora_fin};
+    if(normaliza(a.ninera_nombre)!==key || !Array.isArray(a.dias)) continue;
+    const dia = fechas.find(f=>a.dias.includes(diaDeFecha(f)) && asignacionVigenteEn(a, f) && sePisa(a, f));
+    if(dia) return choque(a, a.familias?.nombre||'(familia)', dia);
   }
   for(const s of (sols||[])){
     if(s.estado==='cancelada') continue;
     const comprometida = (s.solicitud_ninieras||[]).some(n=>normaliza(n.ninera_nombre)===key && n.estado==='confirmada');
     if(!comprometida) continue;
-    if(rangosSolapan(horaInicio, horaFin, s.hora_inicio, s.hora_fin)) return {familia_nombre:s.familia_nombre, hora_inicio:s.hora_inicio, hora_fin:s.hora_fin};
+    if(sePisa(s, s.fecha)) return choque(s, s.familia_nombre, s.fecha);
   }
   return null;
 }
@@ -1104,22 +1116,30 @@ async function chequearFijoNuevoContraTodo(nineraNombre, dias, horaInicio, horaF
     sb.from('sittings_traslados').select('familia_nombre,fecha,hora_inicio,hora_fin,ninera_nombre,asignacion_id').gte('fecha', hoy),
     sb.from('solicitudes').select('familia_nombre,fecha,hora_inicio,hora_fin,estado,solicitud_ninieras(ninera_nombre,estado)').gte('fecha', hoy),
   ]);
+  const semana = ['L','M','X','J','V','S','D'];
+  const correDia = (d, n)=>semana[(semana.indexOf(d)+n+7)%7];
+  // Lo de una fecha contra el fijo: el mismo día o el de al lado, si uno de los dos pasa la medianoche.
+  const sePisaConElFijo = x => DIAS_VECINOS.some(n=>{
+    const diaDelFijo = sumarDiasISO(x.fecha, -n);
+    return diaDelFijo>=hoy && dias.includes(diaDeFecha(diaDelFijo)) && rangosSolapan(horaInicio, horaFin, x.hora_inicio, x.hora_fin, n);
+  });
   for(const ex of (fijos||[])){
-    if(ex.id===excluirAsigId || normaliza(ex.ninera_nombre)!==key || !Array.isArray(ex.dias) || !dias.some(d=>ex.dias.includes(d))) continue;
+    if(ex.id===excluirAsigId || normaliza(ex.ninera_nombre)!==key || !Array.isArray(ex.dias)) continue;
     if(asignacionTerminada(ex, hoy)) continue; // un fijo que ya terminó no choca con nada nuevo
-    if(rangosSolapan(horaInicio, horaFin, ex.hora_inicio, ex.hora_fin)) return {familia_nombre:ex.familias?.nombre||'(familia)', hora_inicio:ex.hora_inicio, hora_fin:ex.hora_fin};
+    const sePisan = DIAS_VECINOS.some(n=>dias.some(d=>ex.dias.includes(correDia(d, n))) && rangosSolapan(horaInicio, horaFin, ex.hora_inicio, ex.hora_fin, n));
+    if(sePisan) return {familia_nombre:ex.familias?.nombre||'(familia)', hora_inicio:ex.hora_inicio, hora_fin:ex.hora_fin};
   }
   for(const r of (regs||[])){
     // Los días de este mismo fijo (por ejemplo sus previstos automáticos) no chocan con él.
     if(excluirAsigId && r.asignacion_id===excluirAsigId) continue;
-    if(normaliza(r.ninera_nombre)!==key || !dias.includes(diaDeFecha(r.fecha))) continue;
-    if(rangosSolapan(horaInicio, horaFin, r.hora_inicio, r.hora_fin)) return {familia_nombre:r.familia_nombre, hora_inicio:r.hora_inicio, hora_fin:r.hora_fin, fecha:r.fecha};
+    if(normaliza(r.ninera_nombre)!==key) continue;
+    if(sePisaConElFijo(r)) return {familia_nombre:r.familia_nombre, hora_inicio:r.hora_inicio, hora_fin:r.hora_fin, fecha:r.fecha};
   }
   for(const s of (sols||[])){
-    if(s.estado==='cancelada' || !dias.includes(diaDeFecha(s.fecha))) continue;
+    if(s.estado==='cancelada') continue;
     const comprometida = (s.solicitud_ninieras||[]).some(n=>normaliza(n.ninera_nombre)===key && n.estado==='confirmada');
     if(!comprometida) continue;
-    if(rangosSolapan(horaInicio, horaFin, s.hora_inicio, s.hora_fin)) return {familia_nombre:s.familia_nombre, hora_inicio:s.hora_inicio, hora_fin:s.hora_fin, fecha:s.fecha};
+    if(sePisaConElFijo(s)) return {familia_nombre:s.familia_nombre, hora_inicio:s.hora_inicio, hora_fin:s.hora_fin, fecha:s.fecha};
   }
   return null;
 }
@@ -1364,6 +1384,11 @@ function terminosTildadosAlAlta(){
    que ser antes que el inicio (20:00 a 01:00) o igual (24 h justas). Cada pantalla con la casilla
    muestra este aviso y no deja guardar; horasSitting devuelve null. */
 const AVISO_CRUCE_MEDIANOCHE = 'Marcaste "Termina al día siguiente", pero la hora de fin es después de la de inicio: serían más de 24 horas. Si termina el mismo día, desmarcá la casilla.';
+// Un fijo no guarda la casilla: si el fin es igual o antes que el inicio, termina al día siguiente (la misma
+// regla que generar_previstos_fijos).
+function fijoCruzaMedianoche(a){
+  return !!(a?.hora_inicio && a?.hora_fin) && agendaMinutos(String(a.hora_fin).slice(0,5)) <= agendaMinutos(String(a.hora_inicio).slice(0,5));
+}
 function cruceMedianocheMalMarcado(horaIni, horaFin, cruza){
   if(!cruza || !horaIni || !horaFin) return false;
   return agendaMinutos(String(horaFin).slice(0,5)) > agendaMinutos(String(horaIni).slice(0,5));
