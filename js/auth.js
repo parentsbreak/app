@@ -189,7 +189,7 @@ async function login(){
     limpiarPostLoginPendiente();
     btn.disabled = false;
     document.getElementById('loginbtn-label').textContent = 'Entrar';
-    document.getElementById('loginwarn').innerHTML = `<div class="warnbox">${error.message==='Invalid login credentials' ? 'Mail o contraseña incorrectos.' : escaparHtml(error.message)}</div>`;
+    document.getElementById('loginwarn').innerHTML = `<div class="warnbox">${error.message==='Invalid login credentials' ? 'Mail o contraseña incorrectos.' : escaparHtml(textoErrorBase(error))}</div>`;
     return;
   }
   if(await frenarCuentaSinAccesoAlPanel()) return;
@@ -300,7 +300,7 @@ async function confirmarRegistroBiometria(){
   if(error){
     btn.disabled = false;
     document.getElementById('bio-btn-label').textContent = 'Activar ahora';
-    document.getElementById('bio-warn').innerHTML = `<div class="warnbox">${escaparHtml(error.message)} — probá de nuevo.</div>`;
+    document.getElementById('bio-warn').innerHTML = errBox(error);
     return;
   }
   toast('Face ID / Touch ID activado.');
@@ -324,7 +324,7 @@ async function confirmarLoginBiometria(){
     const noHayEnEsteDispositivo = /not.?found|no.?credential/i.test(error.message||'');
     document.getElementById('bio-warn').innerHTML = noHayEnEsteDispositivo
       ? `<div class="warnbox">Este dispositivo no tiene Face ID/Touch ID activado para tu cuenta todavía. Tocá "Cancelar y volver al login" de abajo y usá "¿No tenés tu Face ID a mano?" para entrar por mail — una vez adentro, activala acá mismo desde "Face ID / Touch ID" en el menú. (O si tenés a mano el otro dispositivo donde ya la activaste, entrá ahí y hacé lo mismo desde ese lado.)</div>`
-      : `<div class="warnbox">${escaparHtml(error.message)} — probá de nuevo.</div>`;
+      : errBox(error);
     return;
   }
   limpiarPostLoginPendiente();
@@ -337,7 +337,7 @@ function cancelarBiometria(){
 async function registrarPasskeyDispositivo(){
   const { error } = await sb.auth.registerPasskey();
   cerrarModal();
-  if(error){ toast('No se pudo activar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo activar: '+motivoError(error), 'bad'); return; }
   toast('Face ID / Touch ID activado en este dispositivo.');
 }
 async function gestionarPasskeys(){
@@ -361,7 +361,7 @@ async function gestionarPasskeys(){
 async function eliminarPasskey(id){
   if(!(await confirmarAccion('¿Borrar este Face ID/Touch ID? Ese dispositivo va a tener que entrar con contraseña.'))) return;
   const { error } = await sb.auth.passkey.delete({ passkeyId: id });
-  if(error){ toast('No se pudo borrar: '+error.message, 'bad'); return; }
+  if(error){ toast('No se pudo borrar: '+motivoError(error), 'bad'); return; }
   toast('Borrado.');
   gestionarPasskeys();
 }
@@ -475,7 +475,7 @@ async function confirmarCambioPasswordObligatorio(){
   if(error){
     btn.disabled = false;
     document.getElementById('op-btn-label').textContent = 'Guardar y continuar';
-    warn.innerHTML = `<div class="warnbox">${escaparHtml(error.message)}</div>`;
+    warn.innerHTML = errBox(error);
     return;
   }
   toast('Contraseña actualizada.');
@@ -528,7 +528,7 @@ async function guardarNuevaContrasena(){
   if(error){
     btn.disabled = false;
     document.getElementById('np-btn-label').textContent = 'Guardar contraseña';
-    warn.innerHTML = `<div class="warnbox">${escaparHtml(error.message)}</div>`;
+    warn.innerHTML = errBox(error);
     return;
   }
   modoRecuperacion = false;

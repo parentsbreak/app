@@ -144,7 +144,7 @@ test.describe('"Asignar" desde "Pedidos en curso" (pantalla 4)', () => {
     await page.fill('#agenda-asignar-direccion', 'Calle Nueva 45');
     e.fallar = ({ tabla, metodo }) => (tabla === 'familias' && metodo === 'PATCH' ? { status: 500, message: 'falla simulada' } : undefined);
     await botonAsignar(page).click();
-    await expect(warn(page)).toContainText('falla simulada');
+    await expect(warn(page)).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(warn(page)).toContainText('No se asignó.');
     expect(escrituras(e, 'solicitudes')).toEqual([]);
     expect(escrituras(e, 'solicitud_ninieras')).toEqual([]);
@@ -235,7 +235,7 @@ test.describe('"Asignar" desde "Pedidos en curso" (pantalla 4)', () => {
     await abrirAsignar(page);
     e.fallar = ({ tabla, metodo }) => (tabla === 'solicitud_ninieras' && metodo === 'PATCH' ? { status: 500, message: 'falla simulada' } : undefined);
     await botonAsignar(page).click();
-    await expect(warn(page)).toContainText('falla simulada');
+    await expect(warn(page)).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     expect(e.db.solicitudes.find(s => s.id === ID.sPendiente).estado).toBe('pendiente_confirmar');
     expect(escrituras(e, 'sittings_traslados')).toEqual([]);
     expect(e.db.avisos.filter(a => a.clave.startsWith('pedido:'))).toEqual([]);
@@ -371,7 +371,7 @@ test.describe('"Guardar como plantilla"', () => {
     e.fallar = ({ tabla, metodo }) => (tabla === 'app_config' && metodo === 'POST' ? { status: 500, message: 'falla simulada' } : undefined);
     await page.locator('#mensaje-madre-modelo button', { hasText: 'Guardar plantilla' }).click();
     await expect(page.locator('#mensaje-madre-warn')).toContainText('No se pudo guardar la plantilla');
-    await expect(page.locator('#mensaje-madre-warn')).toContainText('falla simulada');
+    await expect(page.locator('#mensaje-madre-warn')).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
     await expect(page.locator('#mensaje-madre-modelo')).toBeVisible();
     expect(e.db.app_config.find(c => c.id === 'plantilla_confirmacion')).toBeUndefined();
     verificarLimpio(e, { ignorar: [RUIDO_500] });

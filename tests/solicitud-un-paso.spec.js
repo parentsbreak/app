@@ -182,7 +182,7 @@ test('si falla cargar la niñera, el pedido vuelve a "sin asignar" y avisa; no s
   await nuevaSolicitud(page);
   await elegirNinera(page, 'ana', 'Ana Ficticia');
   await guardar(page);
-  await expect(warn(page)).toContainText('falla simulada');
+  await expect(warn(page)).toContainText('probá de nuevo y avisale a Diego si sigue pasando');
   await expect(warn(page)).toContainText('quedó guardado sin niñera');
   // "Asignar" la tomó y la devolvió a como estaba.
   expect(escrituras(e, 'solicitudes', 'PATCH').map(w => w.cuerpo)).toEqual([{ estado: 'confirmada' }, { estado: 'sin_asignar' }]);
