@@ -27,6 +27,67 @@ function leerLocalNinera(clave){ try{ return localStorage.getItem(clave); }catch
 function guardarLocalNinera(clave, valor){ try{ localStorage.setItem(clave, valor); }catch(e){} }
 function borrarLocalNinera(clave){ try{ localStorage.removeItem(clave); }catch(e){} }
 
+/* ---- Lo escrito y sin enviar (27/12/2026) ----
+   El cierre, la ficha de la familia y carsitting son largos y se llenan de a ratos: salir de la pantalla (o que el
+   celular cierre la app) perdía todo. Queda en este celular, por cuenta, solo lo que cambió respecto de cómo abrió la
+   pantalla: lo que no tocó sale siempre de la base. Se borra al enviar, al cerrar sesión y a los 3 días. Las fotos no
+   se guardan: hay que volver a elegirlas. */
+const PREFIJO_BORRADOR_NINERA = 'ninera-borrador:';
+const BORRADOR_NINERA_MS = 3 * 864e5;
+const claveBorradorNinera = que => `${PREFIJO_BORRADOR_NINERA}${nineraIdSesion}:${que}`;
+function leerCamposNinera(raiz){
+  const v = {};
+  raiz.querySelectorAll('input, textarea').forEach(el => {
+    if(el.type === 'file') return;
+    if(el.type === 'radio'){ if(el.checked) v[`radio:${el.name}`] = el.value; }
+    else if(el.id) v[el.id] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  return v;
+}
+function borradorVigenteNinera(clave){
+  let b = null;
+  try{ b = JSON.parse(leerLocalNinera(clave)); }catch(e){}
+  return b && b.campos && Date.now() - b.guardado < BORRADOR_NINERA_MS ? b.campos : null;
+}
+function borrarBorradorNinera(que){ borrarLocalNinera(claveBorradorNinera(que)); }
+function borrarBorradoresNinera({ soloVencidos = false } = {}){
+  try{
+    Object.keys(localStorage).filter(k => k.startsWith(PREFIJO_BORRADOR_NINERA) && !(soloVencidos && borradorVigenteNinera(k)))
+      .forEach(borrarLocalNinera);
+  }catch(e){}
+}
+// Al abrir la app, con o sin sesión: los de un sitting que ya pasó no se vuelven a abrir y traen datos de la familia.
+borrarBorradoresNinera({ soloVencidos: true });
+// Después de pintar el formulario: pone lo que había quedado y desde ahí guarda con cada cambio.
+function cuidarLoEscritoNinera(que, alPoner){
+  const raiz = document.querySelector('main.pantalla');
+  if(!raiz) return;
+  const alAbrir = leerCamposNinera(raiz);
+  const guardado = borradorVigenteNinera(claveBorradorNinera(que));
+  if(guardado){
+    raiz.querySelectorAll('input, textarea').forEach(el => {
+      const clave = el.type === 'radio' ? `radio:${el.name}` : el.id;
+      if(el.type === 'file' || !Object.hasOwn(guardado, clave)) return;
+      if(el.type === 'radio') el.checked = el.value === guardado[clave];
+      else if(el.type === 'checkbox') el.checked = guardado[clave] === true;
+      else el.value = guardado[clave];
+    });
+    if(alPoner) alPoner();
+    // Si ya es lo mismo que hay en la base (se guardó y la respuesta no llegó), no queda nada sin enviar.
+    const ahora = leerCamposNinera(raiz);
+    if(Object.keys(ahora).every(k => ahora[k] === alAbrir[k])) borrarBorradorNinera(que);
+    else raiz.querySelector('.cabecera')?.insertAdjacentHTML('afterend', '<p class="aviso-info" id="aviso-borrador" role="status">Quedó lo que habías escrito. Todavía no se envió.</p>');
+  }
+  const guardar = () => {
+    const ahora = leerCamposNinera(raiz);
+    const campos = Object.fromEntries(Object.entries(ahora).filter(([k, v]) => v !== alAbrir[k]));
+    if(Object.keys(campos).length) guardarLocalNinera(claveBorradorNinera(que), JSON.stringify({ guardado: Date.now(), campos }));
+    else borrarBorradorNinera(que);
+  };
+  // Solo 'input': 'change' también sale al perder el foco, y después de enviar volvía a guardar lo enviado.
+  raiz.addEventListener('input', guardar);
+}
+
 // Lee la sesión que supabase-js guarda bajo 'sb-ninera-auth', con el mismo criterio que
 // leerSesionGuardada() del panel (auth.js). Solo sirve para decidir qué pintar primero: sin
 // sesión guardada, el login sale al instante, sin esperar a supabase-js.

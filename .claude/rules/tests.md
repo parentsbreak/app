@@ -250,6 +250,8 @@ paths:
   pausas, reemplazantes, madrugada, la base que no contesta).
 - `tests/panel-lo-escrito.spec.js` (27/12/2026): que el panel no pierda ni pise lo escrito (mensaje de perfiles, dirección de otra admin,
   copia a mano, chat de la ficha, filtros de Sittings, entrevista de cero que falla a la mitad).
+- `tests/ninera-borradores.spec.js` (27/12/2026): lo escrito sin enviar en el cierre, la ficha de la familia y carsitting (salir, recargar,
+  enviar, fallar, otra cuenta, 3 días).
 - `tests/sitting-ninera-inactiva.spec.js` (27/12/2026): editar un registro de una niñera de baja conserva su `ninera_id`.
 - `tests/borrador-fichas.spec.js` (27/12/2026): el borrador de las fichas de niñera y familia trae también cuentas, hijos, temporada,
   foto y categorías extra; lo que se cambia con un botón también pregunta al cerrar.

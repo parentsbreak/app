@@ -231,6 +231,7 @@ async function cerrarSesionNinera(){
   avisosSalteadosEstaVez = false;
   // Los avisos de pedidos cerrados que quedaban a la vista son de esa cuenta (pedido.js).
   avisosCierreNinera = new Map();
+  borrarBorradoresNinera(); // lo escrito sin enviar es de esta cuenta (y puede ser de una familia)
   cerrarModalNinera();
   pantallaLogin();
 }
