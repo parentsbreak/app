@@ -7,8 +7,8 @@ const fila = page => page.getByRole('button', { name: /Recibir avisos en el celu
 const activar = page => page.getByRole('button', { name: 'Activar avisos' });
 const ENDPOINT = 'https://push.ejemplo.test/uno';
 
-// permiso: el que hay al abrir; responde: lo que contesta al pedirlo; suscripta: este celular ya tenía una.
-async function fingir(page, { permiso = 'default', responde = 'granted', suscripta = false, instalada = false } = {}) {
+// instalada: abierta desde la pantalla de inicio (en el iPhone, sin eso no hay avisos). permiso: el que hay al abrir; responde: lo que contesta al pedirlo; suscripta: este celular ya tenía una.
+async function fingir(page, { permiso = 'default', responde = 'granted', suscripta = false, instalada = true } = {}) {
   await page.addInitScript(({ permiso, responde, suscripta, instalada, ENDPOINT }) => {
     const sub = { endpoint: ENDPOINT, toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => { actual = null; window.__bajas = (window.__bajas || 0) + 1; return true; } };
     let actual = suscripta ? sub : null;
@@ -103,7 +103,7 @@ test('tocar el aviso de un mensaje abre la conversación, y volver lleva al inic
 test.describe('en el iPhone', () => {
   test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 } });
   test('en Safari explica cómo ponerla en la pantalla de inicio', async ({ page }) => {
-    await fingir(page);
+    await fingir(page, { instalada: false });
     const e = await abrirAppFamilia(page);
     await fila(page).click();
     await expect(page.locator('main li')).toHaveCount(5);
@@ -112,7 +112,7 @@ test.describe('en el iPhone', () => {
     verificarLimpio(e);
   });
   test('desde el ícono se activan', async ({ page }) => {
-    await fingir(page, { instalada: true });
+    await fingir(page);
     const e = await abrirAppFamilia(page);
     await fila(page).click();
     await activar(page).click();
