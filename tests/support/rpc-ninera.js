@@ -462,9 +462,11 @@ function rpcPedidosAdmin(db, ahora = new Date().toISOString(), { admin = true, g
 // ninera_mis_pedidos / ninera_mis_sittings devuelven lo de antes, sin las columnas nuevas.
 // sinEtapa4: sin 20261105_guia, ninera_mi_perfil no devuelve el RCP.
 // sinEtapa11: sin 20261109_traslados_app, ninera_mis_pedidos / ninera_mis_sittings sin tipo, destino_zona ni precio_viaje.
+// sinMedianoche: sin 20270103_ninera_medianoche, ninera_mis_sittings no trae el de anoche que sigue.
 // sinEtapa12: sin 20261111_guia_sitting, ninera_mis_sittings sin edades_meses, edades_anios ni necesidades.
-function rpcNinera(db, nineraId, ahora = new Date().toISOString(), { sinEtapa6 = false, sinEtapa4 = sinEtapa6, sinEtapa11 = sinEtapa6, sinEtapa12 = sinEtapa11 } = {}) {
+function rpcNinera(db, nineraId, ahora = new Date().toISOString(), { sinEtapa6 = false, sinEtapa4 = sinEtapa6, sinEtapa11 = sinEtapa6, sinEtapa12 = sinEtapa11, sinMedianoche = sinEtapa12 } = {}) {
   const hoy = fechaMontevideo(ahora);
+  const ahoraMs = new Date(ahora).getTime();
   const ahoraISO = new Date(ahora).toISOString();
   const miFila = () => (db.ninieras || []).find(n => n.id === nineraId);
   return {
@@ -524,10 +526,14 @@ function rpcNinera(db, nineraId, ahora = new Date().toISOString(), { sinEtapa6 =
     // default de la columna.
     ninera_mis_sittings: () => {
       const hasta = sumarDias(hoy, 60);
+      // El de anoche sin cerrar, hasta 3 horas después de su fin (20270103_ninera_medianoche).
+      const sigueDeAnoche = s => !sinMedianoche && s.fecha === sumarDias(hoy, -1) && s.estado === 'confirmado' && !s.revisado_at
+        && !(db.sitting_cierres || []).some(c => c.sitting_id === s.id)
+        && ahoraMs < Date.parse(`${s.hora_fin && !s.termina_dia_siguiente ? s.fecha : hoy}T${String(s.hora_fin || '03:00').slice(0, 5)}:00-03:00`) + 3 * 3600000;
       return (db.sittings_traslados || [])
         .map(s => ({ ...s, estado: s.estado ?? 'confirmado' }))
         .filter(s => nineraId && s.ninera_id === nineraId && !s.cancelado && ['previsto', 'confirmado'].includes(s.estado)
-          && s.fecha >= hoy && s.fecha <= hasta)
+          && (s.fecha >= hoy && s.fecha <= hasta || sigueDeAnoche(s)))
         .sort((a, b) => a.fecha.localeCompare(b.fecha) || horaParaOrdenar(a).localeCompare(horaParaOrdenar(b)))
         .map(s => {
           const f = (db.familias || []).find(x => x.id === s.familia_id) || null;

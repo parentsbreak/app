@@ -270,7 +270,7 @@ async function abrirApp(page, opciones = {}) {
   if (sinCv) (estado.db.ninieras || []).forEach(n => { delete n.cv_datos; delete n.cv_generado_con; });
   await prepararPagina(page, estado, { usuario: USUARIO, claveSesion: `sb-${REF_PROD}-auth-token`, sesion, ahora,
     baseSinMigrar: sinMigrarTodo, sinEtapa5, sinEtapa6, sinEtapa4, sinEtapa8, sinEtapa10, sinEtapa11, sinCv,
-    tablasSinMigrar: [...(baseSinMigrar === 'etapa5' ? TABLAS_ETAPA_5 : baseSinMigrar && !['etapa4', 'etapa7', 'etapa8', 'etapa10', 'etapa11', 'etapa11b', 'etapa12'].includes(baseSinMigrar) ? [...TABLAS_ETAPA_3, ...TABLAS_ETAPA_5] : []),
+    tablasSinMigrar: [...(baseSinMigrar === 'etapa5' ? TABLAS_ETAPA_5 : baseSinMigrar && !['etapa4', 'etapa7', 'etapa8', 'etapa10', 'etapa11', 'etapa11b', 'etapa12', 'medianoche'].includes(baseSinMigrar) ? [...TABLAS_ETAPA_3, ...TABLAS_ETAPA_5] : []),
       ...(sinEtapa4 ? TABLAS_ETAPA_4 : []), ...(sinEtapa7 ? TABLAS_ETAPA_7 : []), ...(sinEtapa8 ? TABLAS_ETAPA_8 : []), ...(opciones.tablasSinMigrar || [])] });
 
   await page.goto(ruta);
@@ -322,7 +322,7 @@ async function abrirAppNinera(page, opciones = {}) {
   // Etapa 12 (20261111_guia_sitting): ninera_mis_sittings sin las columnas de "Para este sitting".
   const sinEtapa12 = sinEtapa11b || baseSinMigrar === 'etapa12';
   completarFirmasPorDefecto(estado.db);
-  Object.assign(estado.rpc, rpcNinera(estado.db, ninera, ahora || undefined, { sinEtapa6, sinEtapa4, sinEtapa11, sinEtapa12 }));
+  Object.assign(estado.rpc, rpcNinera(estado.db, ninera, ahora || undefined, { sinEtapa6, sinEtapa4, sinEtapa11, sinEtapa12, sinMedianoche: !!baseSinMigrar }));
   Object.assign(estado.rpc, rpcDiaDelTest(estado.db, ninera, ahora || undefined, { sinEtapa7, sinEtapa11b }));
   Object.assign(estado.rpc, sinEtapa8 ? Object.fromEntries(RPC_ETAPA_8.map(n => [n, rpcNoExiste(n)])) : rpcFichaNinera(estado.db, ninera, ahora || undefined));
   Object.assign(estado.rpc, sinEtapa10 ? Object.fromEntries(RPC_ETAPA_10.map(n => [n, rpcNoExiste(n)])) : rpcCarsittingNinera(estado.db, ninera, ahora || undefined));
@@ -341,7 +341,7 @@ async function abrirAppNinera(page, opciones = {}) {
   }
   // 'etapa3': sin la 3 ni la 9 (la base real no tiene la 9 sin la 3). 'etapa9': solo sin la 9.
   if (baseSinMigrar === true || baseSinMigrar === 'etapa3') RPC_ETAPA_3.forEach(nombre => { estado.rpc[nombre] = rpcNoExiste(nombre); });
-  if (baseSinMigrar && !['etapa7', 'etapa8', 'etapa10', 'etapa11', 'etapa11b', 'etapa12'].includes(baseSinMigrar)) {
+  if (baseSinMigrar && !['etapa7', 'etapa8', 'etapa10', 'etapa11', 'etapa11b', 'etapa12', 'medianoche'].includes(baseSinMigrar)) {
     RPC_ETAPA_9.forEach(nombre => { estado.rpc[nombre] = rpcNoExiste(nombre); });
     (estado.db.ninieras || []).forEach(n => COLUMNAS_NINIERAS_ETAPA_9.forEach(c => { delete n[c]; }));
   }
