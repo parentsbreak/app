@@ -139,7 +139,8 @@ textarea{resize:vertical;min-height:54px;}
 
 /* ---- Próximos sittings (etapa 2, 27/10/2026, inicio.js) ----
    Una tarjeta por sitting, a lo ancho y alta para el dedo: se toca entera para ver el detalle. */
-.proximos{margin-top:28px;}
+.proximos{margin:0 0 28px;}
+.proximos .sitting-tarjeta:last-child{margin-bottom:0;}
 .proximos h2{font-size:19px;margin:0 0 4px;}
 .proximos .vacio + .reintentar{margin-top:12px;}
 .sittings-dia{scroll-margin-top:calc(12px + var(--sa-top));font-family:'Inter',sans-serif;font-size:15px;font-weight:700;color:var(--ink-soft);margin:18px 0 8px;}
@@ -161,11 +162,15 @@ a.btn.primary:hover{text-decoration:none;}
    En el inicio, dos botones grandes con lo que falta leer. El chat ocupa la pantalla del celular: el
    hilo se desplaza solo y el campo con "Enviar" queda siempre abajo, a la vista. */
 .solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
-.pantalla-chat{display:flex;flex-direction:column;height:100vh;height:100dvh;padding-top:calc(12px + var(--sa-top));padding-bottom:calc(12px + var(--sa-bottom));}
+.pantalla-chat{position:fixed;top:var(--chat-arriba,0px);left:0;right:0;display:flex;flex-direction:column;height:var(--chat-alto,100dvh);padding-top:calc(12px + var(--sa-top));padding-bottom:calc(12px + var(--sa-bottom));}
+/* La página no se mueve: se desliza solo la lista (fijarPantallaChat, chat.js). */
+html:has(body.en-chat),body.en-chat{height:100%;overflow:hidden;overscroll-behavior:none;}
+.chat-cabecera,.chat-escribir{touch-action:none;}
+.chat-escribir textarea{touch-action:pan-y;}
 .chat-cabecera{flex:none;}
 .chat-cabecera h1{font-size:23px;margin:0;}
 .chat-cabecera .helper{margin:2px 0 10px;font-size:14.5px;}
-.chat-hilo{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0 8px;}
+.chat-hilo{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px 0 8px;}
 .chat-hilo .vacio{margin-bottom:10px;}
 .chat-falla .reintentar{margin-bottom:12px;}
 .chat-msg{max-width:85%;width:fit-content;margin:0 0 8px;padding:9px 13px;border-radius:18px;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere;}
@@ -180,9 +185,6 @@ a.btn.primary:hover{text-decoration:none;}
 .chat-fila{display:flex;gap:8px;align-items:flex-end;}
 .pantalla-chat .chat-fila textarea{flex:1;min-width:0;min-height:48px;max-height:140px;resize:none;padding:12px 18px;border-radius:24px;}
 .chat-fila .chat-enviar{flex:none;display:grid;place-items:center;width:48px;height:48px;padding:0;border-radius:50%;}
-.chat-rapidas{display:flex;gap:8px;margin:0 -16px 8px;padding:0 16px;overflow-x:auto;scrollbar-width:none;}
-.chat-rapidas button{flex:none;min-height:44px;padding:0 16px;border:none;border-radius:22px;background:var(--accent-soft);color:var(--accent-fuerte);font:600 14px 'Inter',sans-serif;cursor:pointer;}
-body.escribiendo .chat-rapidas{display:none;}
 .aviso-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;margin:0 0 10px;padding:14px 16px;background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-sm);font:400 15px/1.4 'Inter',sans-serif;color:var(--ink);text-align:left;overflow-wrap:anywhere;}
 .aviso-item span{max-width:100%;}
 button.aviso-item{min-height:56px;cursor:pointer;transition:border-color var(--ease);}
@@ -306,7 +308,8 @@ button.aviso-item:hover{border-color:var(--accent);}
 .guia-grupo h2{font-size:17px;margin:0 0 8px;}
 .guia-modulo,.guia-leccion-fila{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:56px;text-align:left;padding:12px 14px;margin-bottom:8px;background:var(--paper);border:1px solid var(--line);border-radius:12px;font:15px 'Inter',sans-serif;color:var(--ink);cursor:pointer;}
 .guia-modulo-nombre{font-weight:700;}
-.guia-urgencia{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:0 0 20px;padding:14px 18px;border:none;border-radius:22px;background:#A8383F;color:#fff;font:400 14.5px/1.35 'Inter',sans-serif;text-align:left;cursor:pointer;}
+.guia-urgencia{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:0 0 10px;padding:14px 18px;border:none;border-radius:22px;background:#A8383F;color:#fff;font:400 14.5px/1.35 'Inter',sans-serif;text-align:left;cursor:pointer;}
+.guia-que-hacer{margin-bottom:22px;}
 .guia-urgencia b{display:block;font:700 19px/1.2 'Baloo 2',sans-serif;}
 .guia-edades{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
 .guia-edades h2{grid-column:1/-1;margin:0;}
@@ -453,8 +456,9 @@ button.aviso-item:hover{border-color:var(--accent);}
 body.con-barra #app{padding-bottom:calc(var(--alto-barra) + var(--sa-bottom));}
 @media (max-width:540px){ body.con-barra:not(.escribiendo) .toaststack{bottom:calc(var(--alto-barra) + 12px + var(--sa-bottom));} }
 /* El chat ocupa justo lo que queda arriba de la barra; escribiendo, la barra se va y vuelve a ocupar todo. */
-body.con-barra:not(.escribiendo) .pantalla-chat{height:calc(100vh - var(--alto-barra) - var(--sa-bottom));height:calc(100dvh - var(--alto-barra) - var(--sa-bottom));padding-bottom:12px;}
+body.con-barra:not(.escribiendo) .pantalla-chat{height:calc(var(--chat-alto,100dvh) - var(--alto-barra) - var(--sa-bottom));padding-bottom:12px;}
 body.con-barra.escribiendo #app{padding-bottom:0;}
+body.escribiendo .pantalla-chat{padding-bottom:12px;}
 
 /* La cabecera del inicio: el saludo y la fecha a la izquierda, la campanita a la derecha. */
 .cabecera-inicio{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px;}
@@ -506,6 +510,11 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
    Un bloque de color arriba con el saludo y lo de hoy: qué está pasando, el dibujo y un solo botón, que se desliza (base.js).
    Blanco sobre #565DA6 da 6:1. La línea entre dos pasos del recorrido la dibuja el segundo, de centro a centro. */
 .pantalla-inicio{padding-top:0;}
+/* La franja de la hora y lo que asoma al estirar hacia abajo, del color del bloque: en blanco, parecía cortado (Paulina, 28/12/2026). */
+body:has(.pantalla-inicio) .franja-notch{background:#565DA6;}
+html:has(.pantalla-inicio){background:#565DA6;overscroll-behavior-y:none;}
+body:has(.pantalla-inicio){box-sizing:border-box;min-height:100vh;}
+body:has(.pantalla-puerta) .franja-notch{background:#FDF0F0;}
 .bloque-hoy{--col:16px;margin:0 -16px 24px;padding:calc(18px + var(--sa-top)) var(--col) 22px;background:#565DA6;color:#fff;border-radius:0 0 30px 30px;overflow:hidden;}
 /* El color llega a los bordes también en la tablet y la compu; el contenido queda en su columna. */
 @media (min-width:460px){ .bloque-hoy{--col:calc(50vw - 214px);margin-inline:calc(214px - 50vw);} }

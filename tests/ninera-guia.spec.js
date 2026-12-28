@@ -162,9 +162,9 @@ test.describe('índice y lecciones', () => {
     await expect(hoja.locator('a')).toHaveText(['Llamar al 911', 'Intoxicaciones, CIAT: 1722']);
     expect(await hoja.locator('a').evaluateAll(as => as.map(a => a.getAttribute('href')))).toEqual(['tel:911', 'tel:1722']);
     await expect(hoja.locator('.llamar')).toHaveCSS('color', 'rgb(255, 255, 255)'); // salía oscuro sobre rojo
-    await page.waitForTimeout(700); // la pausa del doble toque
-    await hoja.getByRole('button', { name: /Qué hacer/ }).click();
-    await expect(hoja).toHaveCount(0);
+    await expect(hoja.getByRole('button', { name: /Qué hacer/ })).toHaveCount(0); // solo los dos teléfonos (Paulina, 28/12/2026)
+    await hoja.getByRole('button', { name: 'Cerrar' }).click();
+    await page.getByRole('button', { name: /^Qué hacer/ }).click();
     await expect(page.locator('h1')).toHaveText(AUXILIOS.lecciones.find(l => l.id === 'x3').titulo);
     verificarLimpio(e);
   });

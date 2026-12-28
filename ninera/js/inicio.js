@@ -14,15 +14,17 @@ function primerNombreNinera(){
 
 // El día con que se pintó el inicio: si la app quedó abierta desde ayer, se arma de nuevo (refrescarInicioNinera).
 let diaDelInicioNinera = '';
+// El orden lo definió Paulina (28/12/2026): próximos sittings, pedidos y después lo que tiene para completar.
 async function renderInicio(){
   marcarRuta('#inicio');
+  todosLosSittingsALaVista = false;
   diaDelInicioNinera = todayISO();
   const nombre = primerNombreNinera();
   pintar(`<main class="pantalla pantalla-inicio">
     <section class="bloque-hoy">
     <header class="cabecera-inicio">
       <div class="cabecera-inicio-texto">
-        <h1>${nombre ? `Hola, ${escaparHtml(nombre)}` : 'Hola'}</h1>
+        <h1>¡Hola${nombre ? `, ${escaparHtml(nombre)}` : ''}!</h1>
         <p class="fecha-hoy">${escaparHtml(fechaLargaNinera(todayISO()))}</p>
       </div>
       ${htmlCampanitaNinera()}
@@ -36,18 +38,18 @@ async function renderInicio(){
     <div id="inicio-dia"></div>
     <p id="inicio-proximo" class="dia-donde"></p>
     </section>
-    <div id="inicio-guia"></div>
-    <div id="inicio-carsitting"></div>
-    ${htmlInicioPedidos()}
-    <div id="inicio-temporada"></div>
     ${perfilNineraSinMigrar ? '' : `<section id="proximos-sittings" class="proximos" aria-live="polite">
       <h2>Próximos sittings</h2>
       <div id="semana-ninera"></div>
       <div id="proximos-sittings-lista"><p class="vacio">Cargando…</p></div>
     </section>`}
+    ${htmlInicioPedidos()}
+    <div id="inicio-guia"></div>
+    <div id="inicio-carsitting"></div>
+    <div id="inicio-temporada"></div>
   </main>`);
   juntarFallasInicio();
-  // Los pedidos (pedido.js) llegan solos a su lugar, arriba de los sittings.
+  // Los pedidos (pedido.js) llegan solos a su lugar, debajo de los sittings.
   cargarPedidosNinera();
   // Sin esperar: los sittings llegan solos a su sección y lo de arriba ya está en pantalla. Con la
   // base sin la migración de la etapa 2 ni se piden (ya se supo al leer el perfil).
@@ -179,7 +181,7 @@ async function cargarProximosSittings({ silencioso = false } = {}){
   const actual = document.getElementById('proximos-sittings-lista');
   // El de anoche que todavía sigue ya tiene su tarjeta arriba.
   filas = filas.filter(s => s.fecha >= todayISO());
-  if(actual) actual.innerHTML = filas.length ? htmlSittingsNinera(filas) : '<p class="vacio">No tienes sittings próximos.</p>';
+  if(actual) actual.innerHTML = filas.length ? htmlProximosNinera(filas) : '<p class="vacio">No tienes sittings próximos.</p>';
   const semana = document.getElementById('semana-ninera');
   if(semana) semana.innerHTML = filas.length ? htmlSemanaNinera(filas) : '';
   // La tarjeta del día usa estos chicos y direcciones (dia.js): puede haberse pintado antes.
@@ -210,6 +212,7 @@ function htmlSemanaNinera(filas, hoyISO = todayISO()){
   }).join('')}</ul>`;
 }
 function irAlDiaNinera(fecha){
+  if(!document.querySelector(`.sittings-dia[data-fecha="${CSS.escape(fecha)}"]`)) verTodosLosSittings();
   const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelector(`.sittings-dia[data-fecha="${CSS.escape(fecha)}"]`)?.scrollIntoView({ behavior: quieto ? 'auto' : 'smooth', block: 'start' });
 }
@@ -248,6 +251,21 @@ function horasSittingNinera(s){
 }
 
 function tipoSittingNinera(s){ return s.tipo === 'traslado' ? 'Traslado' : 'Sitting'; }
+
+// Los pedidos van debajo: con un fijo cargado a 60 días, la lista entera los dejaba varias pantallas más abajo.
+const SITTINGS_A_LA_VISTA = 3;
+let todosLosSittingsALaVista = false;
+function htmlProximosNinera(filas){
+  // Por uno solo de más no vale la pena un botón.
+  if(todosLosSittingsALaVista || filas.length <= SITTINGS_A_LA_VISTA + 1) return htmlSittingsNinera(filas);
+  return `${htmlSittingsNinera(filas.slice(0, SITTINGS_A_LA_VISTA))}
+    <button type="button" class="btn ghost ancho" id="ver-todos-sittings" onclick="verTodosLosSittings()">Ver los ${filas.length} próximos</button>`;
+}
+function verTodosLosSittings(){
+  todosLosSittingsALaVista = true;
+  const lista = document.getElementById('proximos-sittings-lista');
+  if(lista) lista.innerHTML = htmlSittingsNinera(sittingsNineraCargados.filter(s => s.fecha >= todayISO()));
+}
 
 // La lista agrupada por día (vienen ordenadas por fecha y hora desde la base). Una tarjeta por
 // sitting: se toca entera para ver el detalle.

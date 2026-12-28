@@ -46,7 +46,7 @@ Avisos:
 - "No pudimos activar los avisos. Revisa tu conexión a internet y vuelve a intentar."
 
 Inicio y cuenta:
-- Saludo "Hola, [nombre]" (solo "Hola" si no tenemos el nombre).
+- Saludo "¡Hola, [nombre]!" (solo "¡Hola!" si no tenemos el nombre).
 - "Mi cuenta" (link al pie) → "Cerrar sesión".
 - "No pudimos cerrar la sesión. Revisa tu conexión a internet y vuelve a intentar."
 - "No pudimos abrir la app." (error de arranque, con "Reintentar").

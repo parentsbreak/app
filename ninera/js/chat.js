@@ -135,20 +135,10 @@ let cierreCanalChatNinera = Promise.resolve();
 // Llegó algo del equipo con la app en segundo plano: no lo vio, se marca leído al volver al frente.
 let chatPorMarcarNinera = false;
 
-// Lo que más se escribe: se pone en el campo y ella lo manda (o lo completa). Nunca pisa lo que ya escribió.
-const RAPIDAS_CHAT_NINERA = ['Tengo una duda', '¿Me llaman?', '¡Gracias!'];
 // El campo crece con lo que escribe, hasta el tope del CSS.
 function ajustarAltoChat(campo){
   campo.style.height = 'auto';
   campo.style.height = `${campo.scrollHeight + campo.offsetHeight - campo.clientHeight}px`;
-}
-function ponerRapidaChat(texto){
-  const campo = document.getElementById('chat-texto');
-  if(!campo) return;
-  const antes = campo.value.trim();
-  campo.value = antes ? `${antes} ${texto}` : texto;
-  campo.dispatchEvent(new Event('input', { bubbles: true }));
-  campo.focus();
 }
 
 // Lo que estaba escribiendo sigue ahí si va a otra pestaña o se cierra la app (28/12/2026).
@@ -167,7 +157,6 @@ async function pantallaChatNinera(){
     <div id="chat-hilo" class="chat-hilo" role="log" aria-live="polite"><p class="vacio chat-provisorio">Cargando…</p></div>
     <div class="chat-escribir">
       <p class="error-form" id="chat-error" role="alert"></p>
-      <div class="chat-rapidas">${RAPIDAS_CHAT_NINERA.map(t => `<button type="button" onclick="ponerRapidaChat(${argJs(t)})">${t}</button>`).join('')}</div>
       <div class="chat-fila">
         <textarea id="chat-texto" rows="1" maxlength="2000" placeholder="Escribe tu mensaje" aria-label="Tu mensaje" oninput="ajustarAltoChat(this);cuidarTextoChat(this.value)"></textarea>
         <button class="btn primary chat-enviar" aria-label="Enviar" onclick="conGuardado(this, ()=>enviarMensajeNinera())">${iconoNinera('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button>
@@ -180,10 +169,34 @@ async function pantallaChatNinera(){
   // Después de pintar: pintar() ya cerró lo de la apertura anterior.
   const apertura = ++aperturaChatNinera;
   idsChatNinera = new Set();
-  alSalirDePantallaNinera = cerrarCanalChatNinera;
+  alSalirDePantallaNinera = () => { cerrarCanalChatNinera(); soltarPantallaChat(); };
+  fijarPantallaChat();
   // El canal antes que la lectura: lo que llegue mientras carga no se pierde (el id evita repetirlo).
   abrirCanalChatNinera(apertura);
   await cargarHiloChatNinera(apertura);
+}
+
+// El chat queda quieto, como WhatsApp (Paulina, 28/12/2026): solo se desliza la lista. Con el teclado abierto el iPhone no
+// achica la página, la corre, y se llevaba el título: la pantalla sigue a lo que de verdad se ve (visualViewport).
+function medirPantallaChat(){
+  const v = window.visualViewport;
+  if(!v || v.scale > 1.01) return; // con zoom, lo que se ve es un pedazo
+  const hilo = document.getElementById('chat-hilo');
+  const abajo = hilo && hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 80;
+  document.body.style.setProperty('--chat-alto', `${Math.round(v.height)}px`);
+  document.body.style.setProperty('--chat-arriba', `${Math.round(v.offsetTop)}px`);
+  if(abajo) hilo.scrollTop = hilo.scrollHeight;
+}
+function fijarPantallaChat(){
+  document.body.classList.add('en-chat');
+  medirPantallaChat();
+  window.visualViewport?.addEventListener('resize', medirPantallaChat);
+  window.visualViewport?.addEventListener('scroll', medirPantallaChat);
+}
+function soltarPantallaChat(){
+  document.body.classList.remove('en-chat');
+  window.visualViewport?.removeEventListener('resize', medirPantallaChat);
+  window.visualViewport?.removeEventListener('scroll', medirPantallaChat);
 }
 
 // La niñera de esta apertura sigue en el chat: el hilo a pintar, o null.

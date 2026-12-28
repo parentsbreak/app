@@ -181,7 +181,7 @@ test.describe('la tarjeta del traslado', () => {
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_marcar_evento' ? 'red' : null;
     await algoPaso(page, 'Ya los dejé');
     await expect(hoja(page).locator('.error-form')).toHaveText(FALLA_GUARDAR);
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await cerrarHoja(page);
     await deslizar(tarjeta(page).getByRole('button', { name: 'Ya los busqué' }));
     await expect(tarjeta(page).locator('.dia-error')).toHaveText(FALLA_GUARDAR);
@@ -325,7 +325,7 @@ test.describe('lo demás', () => {
     await expect(page.locator('#inicio-dia .dia-hoy')).toHaveCount(0);
     await expect(page.locator('#proximos-sittings-lista')).toContainText('18:00');
     await page.evaluate(id => irA(`#sitting/${id}/cierre`), TID);
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     verificarLimpio(e, RUIDO);
   });
 
