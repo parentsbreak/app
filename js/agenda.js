@@ -404,15 +404,14 @@ function renderAgendaFilaMobile(s){
       <div style="flex:1;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escaparHtml(s.familia_nombre)}</div>
       ${s.cancelado
         ? `<span class="badge warn" style="font-size:10px;padding:2px 7px;flex-shrink:0;">Cancelado</span>`
-        : esRegistro
-          ? (s.zona ? `<span class="badge accent" style="font-size:10px;padding:2px 7px;flex-shrink:0;">${escaparHtml(s.zona)}</span>` : '')
-          : `<div style="font-size:11px;font-weight:700;color:${sinAsignar?'var(--warn)':'var(--good)'};flex-shrink:0;">${sinAsignar ? 'Sin asignar' : escaparHtml(ninTxt)}</div>`}
+        : `<div style="font-size:11px;font-weight:700;color:${sinAsignar?'var(--warn)':'var(--good)'};flex-shrink:0;">${sinAsignar ? 'Sin asignar' : escaparHtml(ninTxt)}</div>`}
       ${previsto ? `<span class="agenda-previsto">Previsto</span>` : ''}
       ${s.horario_aproximado && !s.cancelado && !esRegistro ? `<span class="badge warn" style="font-size:10px;padding:2px 7px;flex-shrink:0;">aproximado</span>` : ''}
     </div>
     ${esRegistro ? `<div style="display:flex;gap:14px;margin-top:4px;padding-left:46px;font-size:11px;color:var(--ink-soft);">
       <span>Cobro <b style="color:var(--ink);font-family:'IBM Plex Mono',monospace;">$${Number(s.cobro_familia||0).toLocaleString('es-UY')}</b></span>
       <span>Pago <b style="color:var(--ink);font-family:'IBM Plex Mono',monospace;">${textoPagoAgenda(s)}</b></span>
+      ${s.zona ? `<span style="margin-left:auto;text-align:right;">${escaparHtml(s.zona)}</span>` : ''}
     </div>` : ''}
   </div>`;
 }
@@ -429,7 +428,8 @@ function renderAgendaTarjetaDia(s){
       ? `<span class="badge warn" style="font-size:10.5px;padding:3px 8px;">Cancelado</span>`
       : esRegistro
         ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-bottom:1px;"><span>Cobro</span><span style="font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600;">$${Number(s.cobro_familia||0).toLocaleString('es-UY')}</span></div>
-           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-bottom:${s.zona?'6px':'0'};"><span>Pago</span><span style="font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600;">${textoPagoAgenda(s)}</span></div>
+           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-bottom:6px;"><span>Pago</span><span style="font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600;">${textoPagoAgenda(s)}</span></div>
+           ${ninTxt ? `<span class="badge good" style="font-size:10.5px;padding:3px 8px;">${escaparHtml(ninTxt)}</span>` : ''}
            ${s.zona ? `<span class="badge accent" style="font-size:10.5px;padding:3px 8px;">${escaparHtml(s.zona)}</span>` : ''}`
         : `<span class="badge ${sinAsignar?'warn':'good'}" style="font-size:10.5px;padding:3px 8px;">${sinAsignar ? 'Sin asignar' : escaparHtml(ninTxt)}</span>`}
   </div>`;

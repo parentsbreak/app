@@ -340,8 +340,8 @@ function verFamilia(id){
       }).join('')}
     </div>` : '';
   abrirModal(`
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px;padding-right:44px;">
-      <h2 style="margin:0;">${escaparHtml(f.nombre)}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px;padding-right:44px;">
+      <h2 style="margin:0;flex:1 1 200px;min-width:0;">${escaparHtml(f.nombre)}</h2>
       <div style="display:flex;gap:6px;">
         <button class="smallbtn" onclick="abrirModalIncidente(${argJs({familia_id:f.id, familia_nombre:f.nombre})})">+ Registrar incidente</button>
         <button class="btn primary" style="padding:7px 14px;font-size:12.5px;" onclick="editarFamilia(${argJs(f.id)})">Editar</button>
