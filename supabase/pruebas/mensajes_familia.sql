@@ -82,13 +82,16 @@ select pg_temp.verificar('el padre no se queda con el id de la madre', pg_temp.e
 select pg_temp.verificar('desde una hora: solo lo nuevo', jsonb_array_length(public.familia_mensajes_leer(now() + interval '3 minutes')) = 1);
 select public.familia_mensajes_marcar_leidos(now());
 select pg_temp.verificar('marcar hasta antes no marca el nuevo', public.familia_mensajes_sin_leer() = 1);
+select pg_temp.sesion('e1000000-0000-4000-8000-000000000003');
+select public.familia_mensajes_marcar_leidos(now() + interval '1 day');
+select pg_temp.verificar('la Dos no cuenta los de la Uno', public.familia_mensajes_sin_leer() = 0);
+select pg_temp.sesion('e1000000-0000-4000-8000-000000000002');
+select pg_temp.verificar('ni los marca leídos', public.familia_mensajes_sin_leer() = 1);
 select public.familia_mensajes_marcar_leidos(now() + interval '5 minutes');
 select pg_temp.verificar('marcar hasta el último lo marca', public.familia_mensajes_sin_leer() = 0);
 
 -- Nadie más
 select pg_temp.verificar('la tabla no se lee directo', (select count(*) = 0 from familia_mensajes));
-select pg_temp.sesion('e1000000-0000-4000-8000-000000000003');
-select public.familia_mensajes_marcar_leidos(now() + interval '1 day');
 select pg_temp.sesion('e1000000-0000-4000-8000-000000000004');
 select pg_temp.verificar('una niñera: nada', public.familia_mensajes_leer() is null and public.familia_mensajes_sin_leer() = 0 and (select count(*) = 0 from familia_mensajes)
   and pg_temp.error_de($$select public.familia_enviar_mensaje(pg_temp.idm(5), 'x')$$) = 'no_autorizada'
@@ -107,5 +110,12 @@ reset role;
 -- El adulto se borra: lo que escribió queda, sin dueño
 delete from familia_cuentas where id = 'e4000000-0000-4000-8000-000000000001';
 select pg_temp.verificar('el mensaje queda', (select cuenta_id is null and autor = 'Lucía' from familia_mensajes where id = pg_temp.idm(1)));
+
+-- El tope: 60 por hora y por familia, sin frenar un reintento
+set local role authenticated;
+select pg_temp.sesion('e1000000-0000-4000-8000-000000000003');
+select count(public.familia_enviar_mensaje(pg_temp.idm(n), 'x')) from generate_series(30, 89) n;
+select pg_temp.verificar('el 61 no entra, y reintentar el último sí', pg_temp.error_de($$select public.familia_enviar_mensaje(pg_temp.idm(90), 'x')$$) = 'demasiados'
+  and pg_temp.error_de($$select public.familia_enviar_mensaje(pg_temp.idm(89), 'x')$$) is null);
 
 rollback;

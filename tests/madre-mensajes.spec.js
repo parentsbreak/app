@@ -59,6 +59,52 @@ test('si se corta, lo escrito vuelve y reintentar no lo duplica', async ({ page 
   verificarLimpio(e, RUIDO);
 });
 
+const falla = () => { throw Object.assign(new Error('x'), { rpc: { status: 500, code: 'XX000', message: 'boom' } }); };
+test('si la lectura falla y ella manda igual, lo que ya había escrito el equipo se ve', async ({ page }) => {
+  const e = await abrirAppFamilia(page, { mensajes: [equipo(1, 'Te contesto', { creado_en: '2026-10-04T12:00:00Z' })] });
+  const leer = e.rpc.familia_mensajes_leer;
+  e.rpc.familia_mensajes_leer = falla;
+  await fila(page).click();
+  await expect(page.locator('#msjs')).toContainText('No pudimos cargar');
+  e.rpc.familia_mensajes_leer = leer;
+  await escribir(page, 'Hola');
+  await expect(globos(page)).toHaveCount(2);
+  await expect(globos(page).first()).toContainText('Te contesto');
+  verificarLimpio(e, RUIDO);
+});
+
+test('uno que figuraba sin mandar y había llegado: la próxima lectura lo muestra y limpia el cuadro', async ({ page }) => {
+  const e = await abrirAppFamilia(page);
+  await fila(page).click();
+  const real = e.rpc.familia_enviar_mensaje;
+  e.rpc.familia_enviar_mensaje = a => { real(a); falla(); };
+  await escribir(page, 'Hola');
+  await expect(page.locator('#msj-error')).toContainText('No se mandó');
+  await expect(globos(page)).toHaveCount(1, { timeout: 15000 });
+  await expect(page.locator('#msj-error')).toBeEmpty();
+  await expect(page.locator('#msj-texto')).toHaveValue('');
+  verificarLimpio(e, RUIDO);
+});
+
+test('si falla el conteo al abrir la app, los mensajes se ofrecen igual', async ({ page }) => {
+  const e = await abrirAppFamilia(page, { mensajes: [equipo(1, 'Hola')], fallar: p => p.tabla === 'rpc/familia_mensajes_sin_leer' ? { status: 500, message: 'boom' } : undefined });
+  await fila(page).click();
+  await expect(globos(page)).toHaveCount(1);
+  verificarLimpio(e, RUIDO);
+});
+
+test('una respuesta rápida va al cuadro, y con varios renglones se sigue viendo lo último', async ({ page }) => {
+  const e = await abrirAppFamilia(page, { mensajes: Array.from({ length: 9 }, (_, n) => equipo(n, `Uno ${'palabra '.repeat(20)}`)) });
+  await fila(page).click();
+  await expect(globos(page)).toHaveCount(9);
+  await page.getByRole('button', { name: 'Cambió el horario' }).click();
+  await expect(page.locator('#msj-texto')).toHaveValue('Cambió el horario');
+  expect(e.mensajesFamilia).toHaveLength(9);
+  await page.locator('#msj-texto').fill('a\nb\nc\nd');
+  expect(await page.evaluate(() => document.querySelector('.escribir').getBoundingClientRect().top - document.querySelector('#msjs .m:last-child').getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0);
+  verificarLimpio(e);
+});
+
 test('doble toque manda uno solo, y vacío no manda nada', async ({ page }) => {
   const e = await abrirAppFamilia(page);
   await fila(page).click();
@@ -114,7 +160,7 @@ test('al cerrar sesión no queda nada de la conversación', async ({ page }) => 
   await page.goBack();
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page.locator('#entrar-celular')).toBeVisible();
-  expect(await page.evaluate(() => [mensajesFamilia, textoMensajeFamilia, hayMensajesFamilia])).toEqual([null, '', false]);
+  expect(await page.evaluate(() => [mensajesFamilia, textoMensajeFamilia, sinLeerFamilia])).toEqual([[], '', 0]);
   verificarLimpio(e);
 });
 

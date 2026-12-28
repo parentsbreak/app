@@ -126,7 +126,7 @@ function pantallaPedidoFamilia(id){
     ${p.estado === 'cancelado' ? '<p class="nota">Este pedido se canceló. Si no sabías, escribinos por WhatsApp.</p>'
       : `<ol class="pasos">${['Recibido', 'Buscando', 'Confirmado'].map((t, i) => `<li class="${i <= paso ? 'l' : ''}" ${i === paso ? 'aria-current="step"' : ''}>${t}</li>`).join('')}</ol>
     <p>${p.tipo === 'fijo' ? 'Lo vemos y te escribimos por WhatsApp para armarlo.' : 'Buscamos quién puede ir y te escribimos por WhatsApp.'} Hasta entonces no está confirmado.</p>
-    ${hayMensajesFamilia ? `<button type="button" class="b primary" onclick="irFamilia('mensajes')">Escribirle al equipo</button>` : ''}
+    ${hayMensajesFamilia ? `<button type="button" class="b primary escribirle" onclick="irFamilia('mensajes')">Escribirle al equipo</button>` : ''}
     <div id="pedido-cancelar"><button type="button" class="b bor" onclick="preguntarCancelarPedido(${argJs(id)})">Cancelar el pedido</button></div>`}
   </main>`);
 }

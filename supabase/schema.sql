@@ -6014,6 +6014,10 @@ begin
   if not found then raise exception 'no_autorizada'; end if;
   if v_texto = '' then raise exception 'mensaje_vacio'; end if;
   if char_length(v_texto) > 2000 then raise exception 'mensaje_largo'; end if;
+  if (select count(*) from public.familia_mensajes m where m.familia_id = v_cuenta.familia_id and m.de = 'familia' and m.creado_en > now() - interval '1 hour') >= 60
+     and not exists (select 1 from public.familia_mensajes m where m.id = p_id) then
+    raise exception 'demasiados'; -- cada uno es un aviso al celular de todas las admins
+  end if;
   insert into public.familia_mensajes (id, familia_id, de, cuenta_id, autor, texto)
   values (p_id, v_cuenta.familia_id, 'familia', v_cuenta.id, public.nombre_de_pila(v_cuenta.nombre), v_texto)
   on conflict (id) do nothing returning * into v_m;

@@ -405,7 +405,7 @@ function verFamilia(id){
    directo en familia_mensajes (la base deja solo de 'admin'); lo de la madre llega por Realtime. Sin la tabla (base sin
    migrar) no se muestra nada. Los estilos y la hora son los del chat de las niñeras (ninieras.js). */
 let mensajesFamSinMigrar = null; // null: todavía no se sabe
-let canalMensajesFam = null;
+let canalMensajesFamHoy = null;
 let mensajesFamAbiertos = null;  // { familiaId, filas } de la conversación a la vista
 
 // En la ficha: el botón, solo si algún adulto ya entra a la app.
@@ -414,7 +414,7 @@ async function pintarAccesoMensajesFamilia(familiaId){
   const { data, error } = await sb.from('familia_cuentas').select('id').eq('familia_id', familiaId).eq('activa', true).not('user_id', 'is', null).limit(1);
   const caja = document.getElementById('fam-mensajes');
   if(!caja || caja.dataset.familia !== familiaId || error || !data.length) return;
-  caja.innerHTML = `<button class="btn ghost" onclick="abrirMensajesFamilia(${argJs(familiaId)})">Mensajes de la app</button>`;
+  caja.innerHTML = `<button class="btn ghost" style="min-height:44px;" onclick="abrirMensajesFamilia(${argJs(familiaId)})">Mensajes de la app</button>`;
 }
 async function abrirMensajesFamilia(familiaId){
   asegurarEstilosChat();
@@ -428,7 +428,7 @@ async function abrirMensajesFamilia(familiaId){
   const conversacion = mensajesFamAbiertos = { familiaId, filas: [] };
   document.getElementById('fammsj-texto').value = leerBorrador('mensajefam:'+familiaId)?.texto || '';
   // El canal antes que la lectura: lo que llegue mientras carga no se pierde (se suma por id).
-  const canal = canalMensajesFam = sb.channel(`mensajes-familia-${familiaId}-${modalToken}`)
+  const canal = sb.channel(`mensajes-familia-${familiaId}-${modalToken}`)
     .on('postgres_changes', { event:'INSERT', schema:'public', table:'familia_mensajes', filter:`familia_id=eq.${familiaId}` }, p=>{
       if(p?.new) sumarMensajesFam(conversacion, [p.new]);
     }).subscribe();
@@ -446,7 +446,8 @@ async function cargarMensajesFam(conversacion){
   if(mensajesFamAbiertos !== conversacion) return;
   if(familia.data) document.getElementById('fammsj-titulo').textContent = 'Mensajes con '+familia.data.nombre;
   if(mensajes.error){
-    document.getElementById('fammsj-hilo').innerHTML = `<div class="helper">No se pudieron leer los mensajes: ${escaparHtml(motivoError(mensajes.error))}. <button class="smallbtn" onclick="cargarMensajesFam(mensajesFamAbiertos)">Reintentar</button></div>`;
+    if(conversacion.leidos) return; // releía al volver al panel: queda lo que ya estaba a la vista
+    document.getElementById('fammsj-hilo').innerHTML = `<div class="helper">No se pudieron leer los mensajes: ${escaparHtml(motivoError(mensajes.error))}. <button class="btn ghost" style="min-height:44px;" onclick="cargarMensajesFam(mensajesFamAbiertos)">Reintentar</button></div>`;
     return;
   }
   conversacion.leidos = true; // recién ahora se ven: antes no se marca nada
@@ -479,6 +480,8 @@ async function marcarMensajesFamLeidos(conversacion){
 // Al volver al panel se lee de nuevo: con la pantalla apagada, Realtime pudo perder algo.
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && mensajesFamAbiertos?.leidos) cargarMensajesFam(mensajesFamAbiertos); });
 function guardarBorradorMensajeFam(id, campo){
+  campo.style.height = 'auto'; // crece con lo que se escribe, hasta el tope del CSS
+  campo.style.height = `${campo.scrollHeight + campo.offsetHeight - campo.clientHeight}px`;
   if(!campo.value.trim()){ borrarBorrador('mensajefam:'+id); return; }
   programarBorrador('mensajefam:'+id, ()=>({ texto: campo.value }));
 }
@@ -488,6 +491,7 @@ async function enviarMensajeFam(id){
   const texto = campo.value.trim();
   if(!texto){ campo.focus(); return; }
   campo.value = '';
+  campo.style.height = '';
   borrarBorrador('mensajefam:'+id);
   const { data, error } = await sb.from('familia_mensajes').insert({ familia_id: id, autor: nombreUsuario(), texto }).select('id,de,autor,texto,creado_en,leido_admin_en').single();
   if(!error){
@@ -512,6 +516,15 @@ async function cargarMensajesFamiliasHoy(){
   const caja = document.getElementById('dash-chat-familias');
   if(error){ if(esFaltaTabla(error)) mensajesFamSinMigrar = true; return; } // quedan los de antes; la campanita también avisa
   mensajesFamSinMigrar = false;
+  // En vivo, también si otra admin los lee. Su propio canal, recién cuando se sabe que la tabla está: con una que no
+  // existe, un canal no se une.
+  if(!canalMensajesFamHoy){
+    let espera = null;
+    canalMensajesFamHoy = sb.channel('mensajes-familias-hoy').on('postgres_changes', { event:'*', schema:'public', table:'familia_mensajes' }, ()=>{
+      clearTimeout(espera);
+      espera = setTimeout(()=>{ cargarMensajesFamiliasHoy(); cargarNotificaciones(); }, 600);
+    }).subscribe();
+  }
   if(!caja) return;
   const grupos = new Map();
   data.forEach(m=>{ const g = grupos.get(m.familia_id); if(g) g.cant++; else grupos.set(m.familia_id, { ...m, cant: 1 }); });

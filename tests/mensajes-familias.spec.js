@@ -59,6 +59,22 @@ test('uno que llega con la conversación abierta se suma sin tocar lo que se esc
   verificarLimpio(e);
 });
 
+test('si la relectura al volver falla queda lo que estaba; si no carga al abrir, Reintentar anda', async ({ page }) => {
+  const e = await abrir(page, [m('m1')]);
+  await hoy(page).getByRole('button').click();
+  await expect(globos(page)).toHaveCount(1);
+  const ruta = '**/rest/v1/familia_mensajes*';
+  await page.route(ruta, r => r.fulfill({ status: 400, json: { code: 'XX000', message: 'boom' } }));
+  await page.evaluate(() => cargarMensajesFam(mensajesFamAbiertos));
+  await expect(globos(page)).toHaveCount(1);
+  await page.evaluate(id => abrirMensajesFamilia(id), ID.fUno);
+  await expect(page.locator('#fammsj-hilo')).toContainText('No se pudieron leer los mensajes');
+  await page.unroute(ruta);
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(globos(page)).toHaveCount(1);
+  verificarLimpio(e, RUIDO);
+});
+
 test('la campanita y el push abren la conversación; uno ya leído no aparece', async ({ page }) => {
   const aviso = (id, mensaje) => ({ id, clave: id, para_ninera_id: null, para_admin: 'todas', tipo: 'chat_familia', titulo: 'Familia Prueba Uno', cuerpo: `Lucía: ${mensaje}`, url: `?ir=familias&mensajes=${ID.fUno}`,
     datos: { mensaje_id: mensaje, familia_id: ID.fUno }, creado_en: '2026-10-04T14:00:00Z', leido_en: null });
