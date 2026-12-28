@@ -1,5 +1,5 @@
 -- ============================================================================
--- Prueba de 20261105_guia.sql en un Postgres LOCAL (nunca en producción): la guía obligatoria y la
+-- Prueba de 20261105_guia.sql y 20270104_guia_sin_repasos.sql en un Postgres LOCAL (nunca en producción): la guía obligatoria y la
 -- firma anual (decisiones.md 8). Quién puede recibir pedidos (nueva, plazo de las que ya trabajaban,
 -- firma vigente, gracia, vencida), lo que la niñera anota (lecciones, repasos, firma, RCP), lo que ve y
 -- lo que no, el bucket, el freno en enviar_pedido_app y sugeridas_datos, y los avisos. Datos inventados.
@@ -44,9 +44,9 @@ create function pg_temp.estado(p_id uuid, p_ahora timestamptz) returns text lang
   select e.puede || '/' || coalesce(e.motivo, '-') || '/' || coalesce(e.hasta::text, '-')
     from public.guia_estado(p_id, p_ahora) e
 $$;
--- Las 20 lecciones obligatorias (Protocolos sin b2 y RCP), escritas acá: la niñera no lee app_config.
+-- Las 21 lecciones obligatorias (Protocolos y RCP), escritas acá: la niñera no lee app_config.
 create function pg_temp.obligatorias() returns text[] language sql as $$
-  select array['pr1', 'pr2', 'pr3', 'pr4', 'pr5', 'pr6', 'pr7',
+  select array['pr1', 'pr2', 'pr3', 'pr4', 'pr5', 'pr7', 'pr8', 'pr9',
                'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9', 'x10', 'x11', 'x12', 'x13']
 $$;
 
@@ -59,9 +59,9 @@ select pg_temp.verificar('tres tablas nuevas con RLS',
 select pg_temp.verificar('dos columnas de RCP en ninieras',
   (select count(*) = 2 from information_schema.columns where table_schema = 'public' and table_name = 'ninieras'
     and column_name in ('rcp_presencial', 'rcp_certificado_ruta')));
-select pg_temp.verificar('la configuración: plazo 7, gracia 7, versión 2026.10, dos módulos y 20 lecciones',
-  (select (valor->>'plazo_dias')::int = 7 and (valor->>'gracia_anual_dias')::int = 7 and valor->>'version_vigente' = '2026.10'
-          and valor->'modulos_obligatorios' = '["protocolos", "auxilios"]'::jsonb
+select pg_temp.verificar('la configuración: plazo 7, gracia 7, versión 2026.12, sin repasos obligatorios y 21 lecciones',
+  (select (valor->>'plazo_dias')::int = 7 and (valor->>'gracia_anual_dias')::int = 7 and valor->>'version_vigente' = '2026.12'
+          and valor->'modulos_obligatorios' = '[]'::jsonb
           and valor->'lecciones_obligatorias' = to_jsonb(pg_temp.obligatorias())
      from app_config where id = 'guia'));
 select pg_temp.verificar('las de la niñera y las del panel: authenticated sí, anon no',
@@ -135,7 +135,7 @@ select pg_temp.verificar('Eva sin app y Fabi dada de baja',
   and pg_temp.estado('e2000000-0000-4000-8000-000000000006', '2026-11-02 12:00-03') = 'false/inactiva/-');
 
 -- ---------------------------------------------------------------------------
--- Ana lee, aprueba y firma
+-- Ana lee y firma
 -- ---------------------------------------------------------------------------
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "e1000000-0000-4000-8000-000000000001", "email": "59899000001@ninieras.parentsbreak.invalid"}';
@@ -144,30 +144,29 @@ select pg_temp.verificar('su estado sin nada: no completa, no puede, sin_guia, s
   (select not completa and not firma_vigente and not puede and motivo = 'sin_guia' and lecciones_leidas = '{}' and repasos_aprobados = '{}'
      from public.ninera_estado_guia()));
 select pg_temp.verificar('inválidos: lección vacía, con mayúsculas, con espacios, larga; versión mala',
-  pg_temp.error_de($$select public.ninera_marcar_leida('', '2026.10')$$) = 'leccion_invalida'
-  and pg_temp.error_de($$select public.ninera_marcar_leida('PR1', '2026.10')$$) = 'leccion_invalida'
-  and pg_temp.error_de($$select public.ninera_marcar_leida('pr 1', '2026.10')$$) = 'leccion_invalida'
-  and pg_temp.error_de($$select public.ninera_marcar_leida(repeat('a', 21), '2026.10')$$) = 'leccion_invalida'
+  pg_temp.error_de($$select public.ninera_marcar_leida('', '2026.12')$$) = 'leccion_invalida'
+  and pg_temp.error_de($$select public.ninera_marcar_leida('PR1', '2026.12')$$) = 'leccion_invalida'
+  and pg_temp.error_de($$select public.ninera_marcar_leida('pr 1', '2026.12')$$) = 'leccion_invalida'
+  and pg_temp.error_de($$select public.ninera_marcar_leida(repeat('a', 21), '2026.12')$$) = 'leccion_invalida'
   and pg_temp.error_de($$select public.ninera_marcar_leida('pr1', '2026')$$) = 'version_invalida'
-  and pg_temp.error_de($$select public.ninera_aprobar_repaso('Protocolos', '2026.10')$$) = 'modulo_invalido');
+  and pg_temp.error_de($$select public.ninera_aprobar_repaso('Protocolos', '2026.12')$$) = 'modulo_invalido');
 select pg_temp.verificar('no escribe directo en sus tablas',
-  pg_temp.error_de($$insert into guia_progreso (ninera_id, leccion_id, version) values ('e2000000-0000-4000-8000-000000000001', 'pr1', '2026.10')$$) like '%permission denied%'
-  and pg_temp.error_de($$insert into guia_firmas (ninera_id, version, nombre, firma_ruta) values ('e2000000-0000-4000-8000-000000000001', '2026.10', 'Ana', 'x')$$) like '%permission denied%');
-select public.ninera_marcar_leida(l, '2026.10') from unnest(pg_temp.obligatorias()) l;
-select public.ninera_marcar_leida('e1', '2026.10'); -- una de Bebés: se anota, no cuenta para la obligatoria
-select public.ninera_aprobar_repaso('protocolos', '2026.10');
-select pg_temp.verificar('con las 20 lecciones y un solo repaso: todavía no está completa',
+  pg_temp.error_de($$insert into guia_progreso (ninera_id, leccion_id, version) values ('e2000000-0000-4000-8000-000000000001', 'pr1', '2026.12')$$) like '%permission denied%'
+  and pg_temp.error_de($$insert into guia_firmas (ninera_id, version, nombre, firma_ruta) values ('e2000000-0000-4000-8000-000000000001', '2026.12', 'Ana', 'x')$$) like '%permission denied%');
+select public.ninera_marcar_leida(l, '2026.12') from unnest(pg_temp.obligatorias()) l where l <> 'x13';
+select public.ninera_marcar_leida('e1', '2026.12'); -- una de Bebés: se anota, no cuenta para la obligatoria
+select pg_temp.verificar('con una obligatoria sin leer: todavía no está completa',
   (select not completa from public.ninera_estado_guia()));
 select pg_temp.verificar('firmar sin la guía completa: no',
-  pg_temp.error_de($$select public.ninera_firmar_guia('Ana Ficticia', '2026.10')$$) = 'guia_incompleta');
-select public.ninera_aprobar_repaso('auxilios', '2026.10');
-select pg_temp.verificar('con los dos repasos: completa, pero sin firma todavía no puede',
-  (select completa and not puede and motivo = 'sin_guia' and cardinality(lecciones_leidas) = 21 and repasos_aprobados = '{auxilios,protocolos}'
+  pg_temp.error_de($$select public.ninera_firmar_guia('Ana Ficticia', '2026.12')$$) = 'guia_incompleta');
+select public.ninera_marcar_leida('x13', '2026.12');
+select pg_temp.verificar('con todo leído, sin ningún repaso: completa, pero sin firma todavía no puede',
+  (select completa and not puede and motivo = 'sin_guia' and cardinality(lecciones_leidas) = 22 and repasos_aprobados = '{}'
      from public.ninera_estado_guia()));
 select pg_temp.verificar('firmar sin haber subido la imagen: no',
-  pg_temp.error_de($$select public.ninera_firmar_guia('Ana Ficticia', '2026.10')$$) = 'falta_firma');
+  pg_temp.error_de($$select public.ninera_firmar_guia('Ana Ficticia', '2026.12')$$) = 'falta_firma');
 select pg_temp.verificar('nombre de menos de 3 letras: no',
-  pg_temp.error_de($$select public.ninera_firmar_guia('  A ', '2026.10')$$) = 'nombre_invalido');
+  pg_temp.error_de($$select public.ninera_firmar_guia('  A ', '2026.12')$$) = 'nombre_invalido');
 
 -- El bucket: la firma solo con la ruta del día; el certificado, uno solo; nada en carpetas ajenas.
 select pg_temp.verificar('sube su firma de hoy',
@@ -186,16 +185,16 @@ select pg_temp.verificar('la foto propuesta sigue andando',
   pg_temp.error_de($$insert into storage.objects (bucket_id, name) values ('ninieras-privado', 'fotos/e2000000-0000-4000-8000-000000000001/propuesta.jpg')$$) is null);
 
 select pg_temp.verificar('firma con el nombre sin espacios de más',
-  pg_temp.error_de($$select public.ninera_firmar_guia('  Ana    Ficticia  ', '2026.10')$$) is null);
+  pg_temp.error_de($$select public.ninera_firmar_guia('  Ana    Ficticia  ', '2026.12')$$) is null);
 select pg_temp.verificar('un segundo toque el mismo día: la misma firma, sin otra fila',
-  (select public.ninera_firmar_guia('Ana Ficticia', '2026.10')) = (select firmado_en from guia_firmas)
+  (select public.ninera_firmar_guia('Ana Ficticia', '2026.12')) = (select firmado_en from guia_firmas)
   and (select count(*) = 1 from guia_firmas));
 select pg_temp.verificar('ya firmó: firma vigente y puede; el ciclo nuevo arranca vacío (completa vuelve a false)',
   (select firma_vigente and puede and motivo is null and not completa and lecciones_ciclo = '{}' and repasos_ciclo = '{}'
-          and cardinality(lecciones_leidas) = 21 and version_firma = '2026.10'
+          and cardinality(lecciones_leidas) = 22 and version_firma = '2026.12'
      from public.ninera_estado_guia()));
 select pg_temp.verificar('ve su firma (y solo la suya)',
-  (select count(*) = 1 and bool_and(nombre = 'Ana Ficticia' and version = '2026.10'
+  (select count(*) = 1 and bool_and(nombre = 'Ana Ficticia' and version = '2026.12'
           and firma_ruta = 'firmas/e2000000-0000-4000-8000-000000000001/' || to_char(public.hoy_mvd(), 'YYYY-MM-DD') || '.png')
      from guia_firmas));
 
@@ -237,8 +236,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub": "e1000000-0000-4000-8000-0000000000ff", "email": "otra@ejemplo.invalid"}';
 select pg_temp.verificar('una cuenta sin ficha: estado vacío y no anota nada',
   (select count(*) = 0 from public.ninera_estado_guia())
-  and pg_temp.error_de($$select public.ninera_marcar_leida('pr1', '2026.10')$$) = 'no_autorizada'
-  and pg_temp.error_de($$select public.ninera_firmar_guia('Alguien', '2026.10')$$) = 'no_autorizada');
+  and pg_temp.error_de($$select public.ninera_marcar_leida('pr1', '2026.12')$$) = 'no_autorizada'
+  and pg_temp.error_de($$select public.ninera_firmar_guia('Alguien', '2026.12')$$) = 'no_autorizada');
 reset role;
 
 -- ---------------------------------------------------------------------------
@@ -246,7 +245,6 @@ reset role;
 -- ---------------------------------------------------------------------------
 update guia_firmas set firmado_en = '2025-10-28 10:00-03' where ninera_id = 'e2000000-0000-4000-8000-000000000001';
 update guia_progreso set leido_en = '2025-10-27 10:00-03' where ninera_id = 'e2000000-0000-4000-8000-000000000001';
-update guia_repasos set aprobado_en = '2025-10-27 10:00-03' where ninera_id = 'e2000000-0000-4000-8000-000000000001';
 select pg_temp.verificar('a los 364 días de la firma, vigente',
   pg_temp.estado('e2000000-0000-4000-8000-000000000001', '2026-10-27 10:00-03') = 'true/-/-');
 select pg_temp.verificar('a los 370 días, en la gracia (hasta el 04/11)',
@@ -257,10 +255,9 @@ select pg_temp.verificar('lo leído antes de la firma vieja no cuenta para el ci
   not (select completa from public.guia_estado('e2000000-0000-4000-8000-000000000001', '2026-11-12 10:00-03')));
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "e1000000-0000-4000-8000-000000000001", "email": "59899000001@ninieras.parentsbreak.invalid"}';
-select public.ninera_marcar_leida(l, '2026.10') from unnest(pg_temp.obligatorias()) l;
-select public.ninera_aprobar_repaso(m, '2026.10') from unnest(array['protocolos', 'auxilios']) m;
+select public.ninera_marcar_leida(l, '2026.12') from unnest(pg_temp.obligatorias()) l;
 select pg_temp.verificar('releer y volver a aprobar después de la firma vieja: completa para firmar de nuevo',
-  (select completa and cardinality(lecciones_ciclo) = 20 and repasos_ciclo = '{auxilios,protocolos}' from public.ninera_estado_guia()));
+  (select completa and cardinality(lecciones_ciclo) = 21 from public.ninera_estado_guia()));
 reset role;
 
 -- ---------------------------------------------------------------------------
@@ -276,7 +273,7 @@ insert into solicitudes (id, familia_id, familia_nombre, tipo, zona, fecha, hora
 update app_config set valor = valor || '{"solo_practica": false}'::jsonb where id = 'pedidos_app';
 -- Dora (nueva, sin guía) y Ana con la firma de hoy (vigente).
 insert into guia_firmas (ninera_id, version, nombre, firma_ruta)
-values ('e2000000-0000-4000-8000-000000000001', '2026.10', 'Ana Ficticia', 'firmas/e2000000-0000-4000-8000-000000000001/hoy.png');
+values ('e2000000-0000-4000-8000-000000000001', '2026.12', 'Ana Ficticia', 'firmas/e2000000-0000-4000-8000-000000000001/hoy.png');
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub": "e1000000-0000-4000-8000-0000000000a1", "email": "admin.prueba@ejemplo.invalid"}';

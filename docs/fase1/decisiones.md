@@ -821,6 +821,9 @@ Los avisos con `url` abren la pantalla correspondiente (`?ir=...` en el panel; `
 en la fase 1 (SQL).
 
 ## 8. Guía (etapa 4)
+- Cambió el 28/12/2026 (Paulina, al probar la app; migración `20270104_guia_sin_repasos`): sin repasos con preguntas en ningún módulo
+  ("Guía completa" es haber leído las obligatorias), Protocolos por categorías con botones, dibujos en las lecciones
+  (`ninera/guia/dibujos/`), lo del INAU en una sola línea. Lo de abajo sobre los repasos queda como historia.
 - `ninera/guia/contenido.json`: `{ version, modulos: [{ id, nombre, grupo, edad, obligatorio,
   lecciones: [{ id, titulo, subtitulo, html }], repaso: [{ q, o, a, e }] }] }`. Se arma a partir
   de `guia-original.html` con un script (`scripts/guia-desde-html.mjs`, se corre una vez y queda

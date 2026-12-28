@@ -170,7 +170,7 @@ paths:
   (solo faltan sus dos RPC; lo de las etapas 2 y 3 anda).
 - `tests/ninera-guia.spec.js` (02/11/2026, etapa 4): la guía en la app de niñeras: tarjeta del inicio (nueva, con plazo, "Seguir",
   "Ya leíste todo", gracia y vencida, al día), el índice por grupo, "Ya lo leí" (cuerpo exacto, la siguiente, falla, doble toque),
-  las 48 lecciones pintadas sin nada que se ejecute, el repaso (mal, bien, falla), la firma con el dedo (faltas, subida y RPC exactas,
+  las 49 lecciones pintadas sin nada que se ejecute, las categorías de Protocolos y los dibujos, la firma con el dedo (faltas, subida y RPC exactas,
   falla al subir o al firmar, doble toque, "Borrar"), `#guia` desde un push, base sin migrar 'etapa4', RCP en el Perfil y 390 px.
   `tests/guia-panel.spec.js`: "Elegir niñeras" (marca sin casilla, `ninera_sin_guia` al mandar, aviso en "Asignar"), "Asignar" de
   "Pedidos en curso", la marca "Sin guía" de la lista y las filas "Guía" y "RCP presencial" de la ficha (links firmados, escape,
@@ -178,7 +178,7 @@ paths:
   los datos, toda niñera con app tiene la guía firmada (así los tests de antes no cambian): un test de la guía pasa `guia_firmas: []`.
   `abrirApp` / `abrirAppNinera(..., { baseSinMigrar: 'etapa4' })`: sin la migración de la guía (la 6 sin migrar también la saca).
   En la base: `supabase/pruebas/fase1_guia.sql` y el DESHACER con datos en `supabase/pruebas/deshacer/20261105_guia*.sql`.
-  `tests/estatico.spec.js` controla `ninera/guia/contenido.json` (11 módulos, 48 lecciones, `b2` en Bebés, nada que se ejecute) y
+  `tests/estatico.spec.js` controla `ninera/guia/contenido.json` (11 módulos, 49 lecciones, `b2` en Bebés, los dibujos, nada que se ejecute) y
   que las lecciones obligatorias de la base sean las del JSON.
 - `tests/ninera-dia.spec.js` (02/11/2026, etapa 7; el botón que se desliza, 27/12/2026): la tarjeta del día en el inicio de la niñera (desde 3 horas antes, "Estoy saliendo",
   "Voy a llegar tarde" con la demora, los problemas al llegar, "Ya entré", fijos con solo "Ya entré", el de ayer sin cerrar, fallas, doble

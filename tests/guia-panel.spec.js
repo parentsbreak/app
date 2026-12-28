@@ -10,7 +10,7 @@ const { abrirApp, irAModulo, esperarQuieta, verificarLimpio } = require('./suppo
 const { datosEleccion, ID } = require('./support/datos');
 
 const RUIDO = [/status of [45]\d\d/, /Failed to load resource|ERR_FAILED|Failed to fetch/];
-const firma = (ninera_id, firmado_en, extra = {}) => ({ id: `f9300000-0000-4000-8000-${ninera_id.slice(-12)}`, ninera_id, version: '2026.10',
+const firma = (ninera_id, firmado_en, extra = {}) => ({ id: `f9300000-0000-4000-8000-${ninera_id.slice(-12)}`, ninera_id, version: '2026.12',
   nombre: 'x', firma_ruta: `firmas/${ninera_id}/${firmado_en.slice(0, 10)}.png`, firmado_en, ...extra });
 function datos() {
   const d = datosEleccion();
@@ -122,7 +122,7 @@ test.describe('Niñeras: la lista y la ficha', () => {
     const e = await abrirApp(page, { datos: d });
     await irAModulo(page, 'ninieras');
     await abrirFicha(page, ID.nCarla);
-    await expect(page.locator('#vn-guia')).toHaveText('Completa, firmada el 16/09/2026 (v2026.10). Ver firma');
+    await expect(page.locator('#vn-guia')).toHaveText('Completa, firmada el 16/09/2026 (v2026.12). Ver firma');
     await expect(page.locator('#vn-rcp')).toHaveText('Sí Ver certificado');
     const popup = page.waitForEvent('popup');
     await page.locator('#vn-guia button', { hasText: 'Ver firma' }).click();
@@ -134,16 +134,15 @@ test.describe('Niñeras: la lista y la ficha', () => {
 
   test('la ficha: le falta (con lo que leyó), firma vencida y sin cargar el RCP', async ({ page }) => {
     const d = datos();
-    d.guia_progreso = ['pr1', 'pr2', 'x1'].map(l => ({ ninera_id: ID.nLola, leccion_id: l, version: '2026.10', leido_en: '2026-10-03T12:00:00.000Z' }));
-    d.guia_repasos = [{ ninera_id: ID.nLola, modulo_id: 'protocolos', version: '2026.10', aprobado_en: '2026-10-03T12:00:00.000Z' }];
+    d.guia_progreso = ['pr1', 'pr2', 'x1'].map(l => ({ ninera_id: ID.nLola, leccion_id: l, version: '2026.12', leido_en: '2026-10-03T12:00:00.000Z' }));
     const e = await abrirApp(page, { datos: d });
     await irAModulo(page, 'ninieras');
     await abrirFicha(page, ID.nLola);
-    await expect(page.locator('#vn-guia')).toHaveText('Le falta la guía: no recibe pedidos hasta terminarla (leyó 3 de 20 lecciones y aprobó 1 de 2 repasos).');
+    await expect(page.locator('#vn-guia')).toHaveText('Le falta la guía: no recibe pedidos hasta terminarla (leyó 3 de 21 lecciones).');
     await expect(page.locator('#vn-rcp')).toHaveText('Sin cargar');
     await page.evaluate(() => cerrarModal());
     await abrirFicha(page, ID.nMia);
-    await expect(page.locator('#vn-guia')).toHaveText('Firma vencida: no recibe pedidos hasta que la repase y firme de nuevo (leyó 0 de 20 lecciones y aprobó 0 de 2 repasos). Ver firma');
+    await expect(page.locator('#vn-guia')).toHaveText('Firma vencida: no recibe pedidos hasta que la repase y firme de nuevo (leyó 0 de 21 lecciones). Ver firma');
     verificarLimpio(e);
   });
 
@@ -159,10 +158,10 @@ test.describe('Niñeras: la lista y la ficha', () => {
     const e = await abrirApp(page, { datos: d });
     await irAModulo(page, 'ninieras');
     await abrirFicha(page, ID.nLola);
-    await expect(page.locator('#vn-guia')).toHaveText('Le falta la guía: tiene hasta el 07/10/2026 (leyó 0 de 20 lecciones y aprobó 0 de 2 repasos).');
+    await expect(page.locator('#vn-guia')).toHaveText('Le falta la guía: tiene hasta el 07/10/2026 (leyó 0 de 21 lecciones).');
     await page.evaluate(() => cerrarModal());
     await abrirFicha(page, ID.nMia);
-    await expect(page.locator('#vn-guia')).toHaveText('Pasó el año de la firma: tiene hasta el 06/10/2026 para repasarla y firmar de nuevo (leyó 0 de 20 lecciones y aprobó 0 de 2 repasos). Ver firma');
+    await expect(page.locator('#vn-guia')).toHaveText('Pasó el año de la firma: tiene hasta el 06/10/2026 para repasarla y firmar de nuevo (leyó 0 de 21 lecciones). Ver firma');
     verificarLimpio(e);
   });
 

@@ -280,20 +280,19 @@ Pregunta para las dueñas: la guía está en voseo (igual a la publicada: "Tocá
 ¿La pasamos a tú? Hoy queda tal cual (Diego y el orquestador, 02/11/2026).
 
 App de niñeras (tú, PROVISORIOS salvo los de textos.md 6):
-- Tarjeta del inicio, nueva o sin plazo: "Guía obligatoria" / "Antes de tu primer sitting. Lee Protocolos, RCP y primeros auxilios y
-  responde el repaso. Hasta que lo termines no te llegarán pedidos." Botón "Empezar" (o "Seguir" si ya leyó algo). (textos.md 6)
+- Tarjeta del inicio, nueva o sin plazo: "Guía obligatoria" / "Antes de tu primer sitting. Lee Protocolos y RCP y primeros auxilios, y
+  firma al final. Hasta que lo termines no te llegarán pedidos." Botón "Empezar" (o "Seguir" si ya leyó algo). (textos.md 6)
 - Con plazo (ya trabajaba): "... Tienes hasta el [dd/mm] para completarla." (textos.md 6; la fecha es el último día completo, el anterior al vencimiento)
-- Todo leído y aprobado, sin firmar: "Ya leíste todo" / "Solo te falta firmar." Botón "Firmar".
+- Todo leído, sin firmar: "Ya leíste todo" / "Solo te falta firmar." Botón "Firmar".
 - Pasó el año de la firma, en los 7 días de gracia: "Repasa la guía" / "Hace un año que hiciste Protocolos y RCP. Repásalos y firma de
   nuevo antes del [dd/mm] para seguir recibiendo pedidos." Botón "Repasar".
 - Vencida la gracia: "Repasa la guía" / "Hace un año que hiciste Protocolos y RCP. Hasta que los repases y firmes de nuevo no te
   llegarán pedidos."
-- Pie del inicio: "La guía". Índice: "Guía", "Tu guía está al día.", "Obligatorio", "[n] de [m] leídas", "[m] lecciones" (sin empezar), "Te falta el repaso", "✓ Terminado",
+- Pie del inicio: "La guía". Índice: "Guía", "Tu guía está al día.", "Obligatorio", "[n] de [m] leídas", "[m] lecciones" (sin empezar), "✓ Terminado",
   "✓ Leída, la firmaste el [03/10/2026]", "Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.", "Firmar la
   guía", "Volver".
-- Módulo: "Hacer el repaso" / "✓ Repaso aprobado (hacerlo de nuevo)", "Volver a la guía". Lección: "Ya lo leí", "Volver a [módulo]".
-- Repaso: "Repaso: [módulo]", "Pregunta [1] de [3]", "Siguiente pregunta", "Bien. [explicación]",
-  "No es esa. [explicación]", "Terminar el repaso", "¡Repaso aprobado!".
+- Módulo: "Volver a la guía"; en Protocolos, un botón por categoría con "✓ Leída". Lección: "Ya lo leí", "Volver a [módulo]". Sin repasos
+  desde el 28/12/2026 (Paulina): al leer la última obligatoria se pasa a la firma.
 - Desde el panel (27/12/2026), en Niñeras: "Ver la guía como niñera". Arriba de cada pantalla: "Así la ve una niñera. Es una prueba: no se
   guarda nada.", "Volver al panel"; en el índice, "Probar la firma sin leer todo"; al final, "Así termina la firma".
 - Firma: "Firma de la guía", "Una vez por año confirmas que leíste Protocolos y RCP.", la declaración "Leí y entendí la guía de
@@ -316,8 +315,8 @@ Panel (voseo, PROVISORIOS):
   (le falta la guía): destildala."
 - "Asignar": "[niñera] no recibe pedidos por la app: le falta la guía. La podés asignar igual."
 - Lista de Niñeras: marca "Sin guía".
-- Ficha, fila "Guía": "Completa, firmada el [dd/mm/aaaa] (v2026.10)." / "Le falta la guía: tiene hasta el [dd/mm] (leyó [n] de 20
-  lecciones y aprobó [n] de 2 repasos)." / "Le falta la guía: no recibe pedidos hasta terminarla (...)." / "Pasó el año de la firma:
+- Ficha, fila "Guía": "Completa, firmada el [dd/mm/aaaa] (v2026.12)." / "Le falta la guía: tiene hasta el [dd/mm] (leyó [n] de 21
+  lecciones)." / "Le falta la guía: no recibe pedidos hasta terminarla (...)." / "Pasó el año de la firma:
   tiene hasta el [dd/mm] para repasarla y firmar de nuevo (...)." / "Firma vencida: no recibe pedidos hasta que la repase y firme de
   nuevo (...)." Con "leyó todo, le falta firmar" si ya terminó. Botón "Ver firma". Fila "RCP presencial": Sí (con "Ver certificado") /
   No / Sin cargar.
