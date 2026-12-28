@@ -654,6 +654,11 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .dayrow{display:flex;gap:6px;margin-bottom:10px;}
 .daybtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:12px;font-weight:600;color:var(--ink-soft);cursor:pointer;transition:all var(--ease);}
 .daybtn.selected{background:#666EAE;border-color:#666EAE;color:#fff;}
+.diasrow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;max-width:420px;}
+.diabtn{min-height:48px;padding:5px 0;border-radius:10px;border:1px solid var(--line);background:#fff;font:600 12px 'Inter',sans-serif;color:var(--ink-soft);cursor:pointer;transition:all var(--ease);}
+.diabtn b{display:block;font-size:15px;}
+.diabtn.selected{background:#666EAE;border-color:#666EAE;color:#fff;opacity:1;}
+.diabtn:disabled{cursor:default;}
 .tiporow{display:flex;gap:8px;margin-bottom:14px;}
 .tipobtn{flex:1;text-align:center;padding:10px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13.5px;color:var(--ink-soft);cursor:pointer;font-family:'Inter',sans-serif;transition:all var(--ease);}
 .tipobtn.selected{background:#666EAE;border-color:#666EAE;color:#fff;}
@@ -767,7 +772,7 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 <script src="js/app-shell.js?v=44280451"></script>
 <script src="js/finanzas.js?v=b8b04824"></script>
 <script src="js/juguetes.js?v=5ba1ce1e"></script>
-<script src="js/agenda.js?v=ff6516d4"></script>
+<script src="js/agenda.js?v=460776e7"></script>
 <script src="js/contratos.js?v=4d34018b"></script>
 <script src="js/marketing.js?v=7098be02"></script>
 <script src="js/postulantes.js?v=4eeae887"></script>
