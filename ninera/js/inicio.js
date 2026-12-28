@@ -12,8 +12,11 @@ function primerNombreNinera(){
   return typeof nombre === 'string' ? (nombre.trim().split(/\s+/)[0] || '') : '';
 }
 
+// El día con que se pintó el inicio: si la app quedó abierta desde ayer, se arma de nuevo (refrescarInicioNinera).
+let diaDelInicioNinera = '';
 async function renderInicio(){
   marcarRuta('#inicio');
+  diaDelInicioNinera = todayISO();
   const nombre = primerNombreNinera();
   pintar(`<main class="pantalla pantalla-inicio">
     <section class="bloque-hoy">
@@ -74,6 +77,26 @@ async function renderInicio(){
   }
 }
 
+/* ---- Al día sin tocar nada (28/12/2026) ----
+   El iPhone deja la app abierta de un día para el otro: seguía diciendo "Domingo" y "Mañana", sin la tarjeta del sitting
+   de hoy, y uno cancelado seguía ahí. Al volver a la app (o si llega un push con el inicio a la vista, sw.js) se vuelve a
+   leer; si cambió el día, se pinta todo. Con un guardado, un deslizamiento o una hoja abierta se espera a la próxima vuelta. */
+function refrescarInicioNinera({ aunqueGuarde = false } = {}){
+  const inicio = document.querySelector('main.pantalla-inicio');
+  if(!inicio || document.visibilityState !== 'visible') return;
+  if(!aunqueGuarde && (arrastreNinera || document.getElementById('modal-ninera') || inicio.querySelector('[data-guardando]'))) return;
+  if(diaDelInicioNinera !== todayISO()) return renderInicio();
+  return Promise.all([
+    cargarTarjetaDia({ silencioso: !aunqueGuarde }),
+    perfilNineraSinMigrar ? null : cargarProximosSittings({ silencioso: true }),
+    cargarTarjetaCambios({ silencioso: true }),
+    cargarPedidosNinera({ silencioso: true }),
+  ]);
+}
+document.addEventListener('visibilitychange', () => refrescarInicioNinera());
+setInterval(() => { if(diaDelInicioNinera !== todayISO()) refrescarInicioNinera(); }, 30000);
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener?.('message', e => { if(e.data === 'aviso-nuevo') refrescarInicioNinera(); });
+
 // Sin conexión o la base no responde al arrancar: "Reintentar" vuelve a cargar.
 function mostrarErrorCargaInicio(){
   mostrarErrorNinera('No pudimos cargar tus pedidos.', 'Revisa tu conexión a internet y vuelve a intentar.');
@@ -106,10 +129,10 @@ let sittingsNineraCargados = [];
 const FALLA_CARGAR_SITTINGS = 'No pudimos cargar tus sittings. Revisa tu conexión a internet y vuelve a intentar.';
 const DIAS_CORTOS_NINERA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 
-async function cargarProximosSittings(){
+async function cargarProximosSittings({ silencioso = false } = {}){
   const lista = document.getElementById('proximos-sittings-lista');
   if(!lista) return;
-  lista.innerHTML = '<p class="vacio">Cargando…</p>';
+  if(!silencioso) lista.innerHTML = '<p class="vacio">Cargando…</p>';
   let filas;
   try{
     const { data, error } = await sbn.rpc('ninera_mis_sittings');
@@ -123,6 +146,7 @@ async function cargarProximosSittings(){
       return;
     }
     console.error('[ninera_mis_sittings]', e);
+    if(silencioso) return;
     const actual = document.getElementById('proximos-sittings-lista');
     if(actual) actual.innerHTML = `<p class="vacio">${escaparHtml(FALLA_CARGAR_SITTINGS)}</p>
       <button type="button" class="btn ghost ancho reintentar" onclick="cargarProximosSittings()">Reintentar</button>`;
@@ -131,6 +155,8 @@ async function cargarProximosSittings(){
   sittingsNineraCargados = filas;
   // Puede haber cambiado de pantalla mientras cargaba: se busca de nuevo.
   const actual = document.getElementById('proximos-sittings-lista');
+  // El de anoche que todavía sigue ya tiene su tarjeta arriba.
+  filas = filas.filter(s => s.fecha >= todayISO());
   if(actual) actual.innerHTML = filas.length ? htmlSittingsNinera(filas) : '<p class="vacio">No tienes sittings próximos.</p>';
   const semana = document.getElementById('semana-ninera');
   if(semana) semana.innerHTML = filas.length ? htmlSemanaNinera(filas) : '';

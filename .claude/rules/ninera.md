@@ -163,3 +163,6 @@ paths:
   (admins). Los avisos a niñeras van por la cola de la etapa 3.
 - Lo escrito sin enviar (27/12/2026): un formulario largo llama a `cuidarLoEscritoNinera(que)` (base.js) después de `pintar`, y a
   `borrarBorradorNinera(que)` cuando la base lo guardó. Un valor que pone el código avisa con un evento `input`. Las fotos no se guardan.
+- El inicio al día (28/12/2026): al volver a la app, o con un push y la app abierta (`sw.js` manda 'aviso-nuevo'), `refrescarInicioNinera`
+  (inicio.js) relee sin tocar lo que está a la vista si falla; si cambió el día, pinta todo. Una lectura nueva del inicio acepta `{ silencioso }`.
+- Lo de anoche que sigue (`sigueDeAyerNinera`, dia.js) se trata como de hoy hasta 3 horas después del fin previsto (sin hora de fin, hasta las 6).

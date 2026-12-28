@@ -5,6 +5,9 @@
 const NINERA_CUENTA_URL = `${SUPABASE_URL}/functions/v1/ninera-cuenta`;
 // Igual a MIN_PASSWORD en la Edge Function ninera-cuenta (cuenta.ts), que también lo controla.
 const MIN_PASSWORD_NINERA = 8;
+// Supabase no acepta más de 72 bytes (una ñ o una tilde son dos).
+const CONTRASENA_MUY_LARGA = 'La contraseña es muy larga. Prueba con una más corta.';
+function contrasenaMuyLargaNinera(pass){ return new TextEncoder().encode(pass).length > 72; }
 const TEXTO_SIN_CONEXION_CUENTA = 'No pudimos crear tu cuenta. Revisa tu conexión a internet y vuelve a intentar.';
 // Error de la Edge Function (26/10/2026): el mismo texto que ERROR_INTERNO en cuenta.ts, por si la
 // respuesta llega sin él. Nunca nombra a nadie del equipo: lo lee la niñera.
@@ -105,18 +108,26 @@ function salirDeInvitacion(){
   return arrancarSinInvitacion();
 }
 
+let envioDeCuentaCortado = false;
 async function crearCuentaDesdeInvitacion(token, esReset){
   const pass = document.getElementById('inv-pass')?.value || '';
   const pass2 = document.getElementById('inv-pass2')?.value || '';
   const avisar = texto => { const el = document.getElementById('inv-error'); if(el) el.textContent = texto; };
   avisar('');
   if(pass.trim().length < MIN_PASSWORD_NINERA){ avisar('Mínimo 8 letras o números.'); return; }
+  if(contrasenaMuyLargaNinera(pass)){ avisar(CONTRASENA_MUY_LARGA); return; }
   if(pass !== pass2){ avisar('Las contraseñas no coinciden.'); return; }
   const r = await llamarNineraCuenta({ token, password: pass });
   if(r.status !== 200 || !r.json.celular){
     if(r.json.error === 'password_corta'){ avisar('Mínimo 8 letras o números.'); return; }
     // Sin conexión o error del servidor: el formulario queda con lo escrito para reintentar.
-    if(!textoLinkQueNoSirve(r)){ avisar(textoFallaCuenta(r)); return; }
+    if(!textoLinkQueNoSirve(r)){ envioDeCuentaCortado = true; avisar(textoFallaCuenta(r)); return; }
+    // El intento anterior se cortó y ahora el link figura usado: lo usó ella recién (28/12/2026: le decía "venció").
+    if(envioDeCuentaCortado && r.status === 410){
+      pintarMensajeNinera('Puede que tu contraseña ya haya quedado guardada. Prueba entrar con tu celular y esa contraseña.',
+        '<button class="btn primary ancho" onclick="salirDeInvitacion()">Entrar con mi celular</button>');
+      return;
+    }
     pantallaErrorInvitacion(r);
     return;
   }

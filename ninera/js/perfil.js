@@ -115,18 +115,19 @@ function textoCuentaNinera({ banco, numero, moneda, sucursal }){
 // Un campo de texto borra los saltos de línea: una cuenta cargada en dos renglones se muestra con un espacio.
 function cuentaEnUnRenglon(texto){ return String(texto || '').replace(/\s*[\r\n]+\s*/g, ' ').trim(); }
 
-function htmlCuentaPerfil(original = ''){
-  const texto = cuentaEnUnRenglon(original);
+// escrito: lo que había quedado sin guardar en esta tarjeta (cuidarPerfilNinera).
+function htmlCuentaPerfil(original = '', escrito = null){
+  const texto = escrito?.texto ?? cuentaEnUnRenglon(original);
   const id = `cuenta-${++ultimaCuentaPerfil}`;
   const quitar = '<button type="button" class="cuenta-quitar" onclick="quitarCuentaPerfil(this)">Quitar</button>';
-  const c = texto ? interpretarCuentaNinera(texto) : { banco: '', numero: '', moneda: '', sucursal: '' };
+  const c = escrito ? (escrito.texto == null ? escrito : null) : texto ? interpretarCuentaNinera(texto) : { banco: '', numero: '', moneda: '', sucursal: '' };
   if(!c) return `<div class="cuenta-perfil" data-original="${escaparHtml(original)}">
       <div class="field"><label for="${id}-texto">Cuenta</label>
         <input type="text" id="${id}-texto" class="cuenta-texto" maxlength="120" autocomplete="off" value="${escaparHtml(texto)}">
         <p class="helper">Así la tenemos guardada. Si cambió, corrígela, o quítala y agrega otra.</p></div>
       ${quitar}
     </div>`;
-  const otro = !!c.banco && !BANCOS_NINERA.includes(c.banco);
+  const otro = escrito ? c.otro : !!c.banco && !BANCOS_NINERA.includes(c.banco);
   return `<div class="cuenta-perfil" data-original="${escaparHtml(original)}">
       <div class="field"><label for="${id}-banco">Banco</label>
         <select id="${id}-banco" class="cuenta-banco" onchange="cambioBancoPerfil(this)">
@@ -178,6 +179,42 @@ function quitarCuentaPerfil(boton){
   if(!lista.children.length) lista.innerHTML = htmlCuentaPerfil();
   mostrarAgregarCuentaPerfil();
 }
+/* ---- Lo escrito y sin guardar (28/12/2026) ----
+   Salir a copiar el número al banco podía cerrar la app y perder todo, justo la primera vez. Mismo borrador que el cierre
+   (base.js); acá aparte porque las cuentas se suman y se quitan. */
+function leerPerfilEscrito(){
+  const v = (fila, clase) => fila.querySelector(clase)?.value || '';
+  const e = {};
+  if(document.querySelector('input[name="perfil-tipo"]')) e.tipo = document.querySelector('input[name="perfil-tipo"]:checked')?.value || '';
+  if(document.querySelector('.perfil-zona')) e.zonas = Array.from(document.querySelectorAll('.perfil-zona:checked'), z => z.value);
+  if(document.getElementById('perfil-cuentas')) e.cuentas = Array.from(document.querySelectorAll('.cuenta-perfil'), f => f.querySelector('.cuenta-texto')
+    ? { original: f.dataset.original, texto: v(f, '.cuenta-texto') }
+    : { original: f.dataset.original, otro: v(f, '.cuenta-banco') === OTRO_BANCO_NINERA, banco: v(f, '.cuenta-banco') === OTRO_BANCO_NINERA ? v(f, '.cuenta-otro') : v(f, '.cuenta-banco'),
+      moneda: f.querySelector('.cuenta-moneda[aria-pressed="true"]')?.value || '', numero: v(f, '.cuenta-numero'), sucursal: v(f, '.cuenta-sucursal') });
+  return e;
+}
+function cuidarPerfilNinera(que){
+  const raiz = document.querySelector('main.pantalla');
+  const alAbrir = JSON.stringify(leerPerfilEscrito());
+  const b = borradorVigenteNinera(claveBorradorNinera(que));
+  if(b){
+    if(b.tipo != null) raiz.querySelectorAll('input[name="perfil-tipo"]').forEach(r => { r.checked = r.value === b.tipo; });
+    if(b.zonas) raiz.querySelectorAll('.perfil-zona').forEach(z => { z.checked = b.zonas.includes(z.value); });
+    const lista = document.getElementById('perfil-cuentas-lista');
+    if(b.cuentas && b.cuentas.length && lista){ lista.innerHTML = b.cuentas.map(c => htmlCuentaPerfil(c.original, c)).join(''); mostrarAgregarCuentaPerfil(); }
+    if(JSON.stringify(leerPerfilEscrito()) === alAbrir) borrarBorradorNinera(que);
+    else raiz.querySelector('.cabecera, h1').insertAdjacentHTML('afterend', AVISO_BORRADOR_NINERA);
+  }
+  const guardar = () => {
+    if(!raiz.isConnected) return;
+    const ahora = leerPerfilEscrito();
+    if(JSON.stringify(ahora) === alAbrir) borrarBorradorNinera(que); else guardarCamposNinera(que, ahora);
+  };
+  raiz.addEventListener('input', guardar);
+  // La moneda, "Agregar otra cuenta" y "Quitar" son botones. El de guardar no: al terminar borra el borrador.
+  raiz.addEventListener('click', e => { if(e.target.closest('.cuenta-moneda, #perfil-cuenta-agregar, .cuenta-quitar')) setTimeout(guardar); });
+}
+
 // { cuentas } o { error } con lo que falta. Una tarjeta vacía no cuenta; una que no se tocó va como estaba.
 function leerCuentasPerfil(){
   const cuentas = [];
@@ -245,6 +282,7 @@ async function pantallaPerfil(modo, perfil){
     <p class="error-form" id="perfil-error" role="alert"></p>
     <button class="btn primary ancho" id="perfil-guardar" onclick="conGuardado(this, ()=>guardarPerfilNinera(${argJs(modo)}))">Guardar</button>
   </main>`);
+  cuidarPerfilNinera('perfil');
   mostrarAvisoAutoPerfil();
 }
 
@@ -285,7 +323,7 @@ async function guardarRcpPerfil(perfil){
       if(error) throw error;
     }catch(e){
       console.error('[perfil] al subir el certificado', e);
-      return FALLA_SUBIR_CERTIFICADO;
+      return textoFallaSubidaNinera(e, FALLA_SUBIR_CERTIFICADO);
     }
     conCertificado = true;
   }
@@ -332,7 +370,7 @@ async function subirFotoPerfilNinera(perfil, elegida){
     if(error) throw error;
   }catch(e){
     console.error('[perfil] al subir la foto', e);
-    return { error: FALLA_SUBIR_FOTO };
+    return { error: textoFallaSubidaNinera(e, FALLA_SUBIR_FOTO) };
   }
   return { ruta };
 }
@@ -367,6 +405,7 @@ async function guardarPerfilNinera(){
   if(foto.error){ aviso.textContent = foto.error; return; }
   const fallo = await guardarPerfilEnBaseNinera({ tipo: servicio.value, zonas, cuenta, fotoRuta: foto.ruta });
   if(fallo){ aviso.textContent = fallo; return; }
+  borrarBorradorNinera('perfil');
   limpiarFotoPerfil();
   toast(PERFIL_GUARDADO);
   await abrirPrimeraPantallaNinera();
@@ -529,6 +568,7 @@ async function guardarContrasenaNinera(){
   const pass = document.getElementById('pass-nueva').value;
   const pass2 = document.getElementById('pass-nueva2').value;
   if(pass.trim().length < MIN_PASSWORD_NINERA){ aviso.textContent = 'Mínimo 8 letras o números.'; return; }
+  if(contrasenaMuyLargaNinera(pass)){ aviso.textContent = CONTRASENA_MUY_LARGA; return; }
   if(pass !== pass2){ aviso.textContent = 'Las contraseñas no coinciden.'; return; }
   const vigente = tomarTurnoNinera();
   let error = null;
@@ -662,6 +702,7 @@ async function pantallaEditarPerfilNinera(parte){
     <p class="error-form" id="perfil-error" role="alert"></p>
     <button class="btn primary ancho" id="perfil-guardar" onclick="conGuardado(this, ()=>guardarParteNinera(${argJs(parte)}))">Guardar</button>
   </main>`);
+  if(parte === 'cobro') cuidarPerfilNinera('cobro');
   if(parte === 'servicios') mostrarAvisoAutoPerfil();
 }
 
@@ -722,5 +763,6 @@ async function guardarParteNinera(parte){
   if(foto.error){ avisarFallaGuardadoNinera(vigente, aviso, foto.error); return; }
   const fallo = await guardarPerfilEnBaseNinera({ tipo, zonas, cuenta, fotoRuta: foto.ruta });
   if(fallo){ avisarFallaGuardadoNinera(vigente, aviso, fallo); return; }
+  if(parte === 'cobro') borrarBorradorNinera('cobro');
   await listo();
 }

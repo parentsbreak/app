@@ -168,12 +168,11 @@ test.describe('la tarjeta del día', () => {
     await expect(botones(page)).toHaveCount(0);
     await expect(tarjeta(page).locator('.dia-botones')).toHaveText('Cuando lleguen los padres, lo cierras desde aquí.');
     expect(rpcs(e, 'ninera_marcar_evento')).toEqual([{ p_sitting_id: SID, p_tipo: 'entre' }]);
-    // Vuelve a la app a las 18:05, sin otra lectura de la base.
-    const lecturas = e.lecturasRpc.length;
+    // Vuelve a la app a las 18:05, sin conexión: con lo que ya tiene alcanza.
+    e.fallar = () => 'red';
     await page.evaluate(() => { const d = Date.parse('2026-10-04T18:05:00-03:00'); Date.now = () => d; document.dispatchEvent(new Event('visibilitychange')); });
     await verAcciones(page, ['Llegaron los padres']);
-    expect(e.lecturasRpc.length - lecturas).toBe(e.lecturasRpc.slice(lecturas).filter(w => w.tabla !== 'rpc/ninera_mi_dia').length);
-    verificarLimpio(e);
+    verificarLimpio(e, { ignorar: [/./] });
   });
 
   test('pasada la hora de fin sin "Ya entré": cerrar es lo que toca, y "Ya entré" sigue en "Algo pasó"', async ({ page }) => {
@@ -359,7 +358,7 @@ test.describe('la tarjeta del día', () => {
     const e = await abrir(page, { hora: '18:10' });
     e.rpc.ninera_marcar_evento = () => { throw errorRpc('ya_cerrado'); };
     await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
-    await expect(tarjeta(page).locator('.dia-error')).toHaveText('Este sitting ya está cerrado.');
+    await expect(page.locator('.toaststack .toast').last()).toHaveText('Este sitting ya está cerrado.');
     verificarLimpio(e, RUIDO);
   });
 
@@ -527,8 +526,8 @@ test.describe('el cierre', () => {
 
   test('pasada la medianoche: "Terminó al día siguiente" y se manda con la marca', async ({ page }) => {
     const e = await abrir(page, { hora: '2026-10-05T00:30' });
-    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Sitting en Pocitos. Familia U.');
-    await expect(tarjeta(page).locator('h2')).toHaveText('Ayer, 18:00 a 22:00');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Empezó ayer. Sitting en Pocitos. Familia U.');
+    await expect(tarjeta(page).locator('h2')).toHaveText('18:00 a 22:00');
     await abrirCierre(page);
     await page.locator('#cierre-hora').fill('00:15');
     await expect(page.locator('#cierre-diferencia')).toHaveText('2 h 15 min más de lo previsto (22:00). Terminó al día siguiente.');

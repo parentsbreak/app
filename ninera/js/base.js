@@ -6,8 +6,17 @@
 // localStorage: sin esto, la socia que tiene cuenta de admin y de niñera abriría una con la sesión
 // de la otra (decisiones.md 5.1). Solo la clave publicable: lo que ve cada niñera lo decide la
 // base. Si supabase-js no cargó, sbn queda en null y bootNinera lo avisa (como el panel).
-const sbn = window.supabase ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, storage: window.localStorage, storageKey: 'sb-ninera-auth' },
+// Con el almacenamiento bloqueado ("Bloquear todas las cookies") el navegador tira error con solo nombrar localStorage: la
+// app quedaba en "Cargando…" para siempre (28/12/2026). Sin él no hay sesión posible: bootNinera lo explica.
+const almacenNinera = (() => {
+  try{
+    localStorage.setItem('pb-ninera-prueba', '1');
+    localStorage.removeItem('pb-ninera-prueba');
+    return window.localStorage;
+  }catch(e){ return null; }
+})();
+const sbn = window.supabase && almacenNinera ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, storage: almacenNinera, storageKey: 'sb-ninera-auth' },
   global: typeof fetchConRegistro === 'function' ? { fetch: fetchConRegistro } : {},
 }) : null;
 // Sin el id: '#pedido/<id>' queda '#pedido'.
@@ -58,6 +67,8 @@ function borrarBorradoresNinera({ soloVencidos = false } = {}){
 }
 // Al abrir la app, con o sin sesión: los de un sitting que ya pasó no se vuelven a abrir y traen datos de la familia.
 borrarBorradoresNinera({ soloVencidos: true });
+function guardarCamposNinera(que, campos){ guardarLocalNinera(claveBorradorNinera(que), JSON.stringify({ guardado: Date.now(), campos })); }
+const AVISO_BORRADOR_NINERA = '<p class="aviso-info" id="aviso-borrador" role="status">Quedó lo que habías escrito. Todavía no se envió.</p>';
 // Después de pintar el formulario: pone lo que había quedado y desde ahí guarda con cada cambio.
 function cuidarLoEscritoNinera(que, alPoner){
   const raiz = document.querySelector('main.pantalla');
@@ -76,12 +87,12 @@ function cuidarLoEscritoNinera(que, alPoner){
     // Si ya es lo mismo que hay en la base (se guardó y la respuesta no llegó), no queda nada sin enviar.
     const ahora = leerCamposNinera(raiz);
     if(Object.keys(ahora).every(k => ahora[k] === alAbrir[k])) borrarBorradorNinera(que);
-    else raiz.querySelector('.cabecera')?.insertAdjacentHTML('afterend', '<p class="aviso-info" id="aviso-borrador" role="status">Quedó lo que habías escrito. Todavía no se envió.</p>');
+    else raiz.querySelector('.cabecera')?.insertAdjacentHTML('afterend', AVISO_BORRADOR_NINERA);
   }
   const guardar = () => {
     const ahora = leerCamposNinera(raiz);
     const campos = Object.fromEntries(Object.entries(ahora).filter(([k, v]) => v !== alAbrir[k]));
-    if(Object.keys(campos).length) guardarLocalNinera(claveBorradorNinera(que), JSON.stringify({ guardado: Date.now(), campos }));
+    if(Object.keys(campos).length) guardarCamposNinera(que, campos);
     else borrarBorradorNinera(que);
   };
   // Solo 'input': 'change' también sale al perder el foco, y después de enviar volvía a guardar lo enviado.
@@ -381,6 +392,7 @@ function htmlElegirFoto({ id, que, alElegir, redonda = false, cargada = false })
       <input type="file" id="${id}" class="solo-lector" tabindex="-1" accept="image/*" onchange="mostrarFotoElegida(this);${alElegir}(this)">
       <img id="${id}-previa" class="foto-previa${redonda ? ' redonda' : ''}" alt="Vista previa: ${escaparHtml(que)}" hidden>
       <button type="button" class="btn ghost" aria-label="${texto}: ${escaparHtml(que)}" data-que="${escaparHtml(que)}" onclick="document.getElementById(${argJs(id)}).click()">${texto}</button>
+      <button type="button" class="link-boton quitar-foto" aria-label="Quitar: ${escaparHtml(que)}" onclick="quitarFotoElegida(${argJs(id)})" hidden>Quitar</button>
     </div>`;
 }
 function mostrarFotoElegida(input){
@@ -390,6 +402,7 @@ function mostrarFotoElegida(input){
   const file = input.files && input.files[0];
   boton.textContent = file || caja.dataset.cargada === 'true' ? 'Cambiar foto' : 'Elegir foto';
   boton.setAttribute('aria-label', `${boton.textContent}: ${boton.dataset.que}`);
+  caja.querySelector('.quitar-foto').hidden = !file;
   img.hidden = !file;
   if(!file){ img.removeAttribute('src'); return; }
   const url = URL.createObjectURL(file);
@@ -398,4 +411,17 @@ function mostrarFotoElegida(input){
   img.onload = () => URL.revokeObjectURL(url);
   img.onerror = () => { URL.revokeObjectURL(url); if(input.files[0] === file) img.hidden = true; };
   img.src = url;
+}
+// Una foto que no sirve (un formato que no se puede leer) no puede trabar el resto del formulario (28/12/2026).
+function quitarFotoElegida(id){
+  const input = document.getElementById(id);
+  input.value = '';
+  input.onchange();
+  input.closest('.elegir-foto').querySelector('.btn').focus();
+}
+// Una foto muy pesada no es la conexión: reintentar no sirve.
+const FOTO_MUY_PESADA = 'Esa foto es muy pesada. Prueba con otra.';
+function textoFallaSubidaNinera(error, texto){
+  const codigo = String((error && (error.statusCode || error.status)) || '');
+  return codigo === '413' || /maximum allowed size|too large/i.test((error && error.message) || '') ? FOTO_MUY_PESADA : texto;
 }

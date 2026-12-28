@@ -79,9 +79,9 @@ function necesidadesSitting(s){
 
 /* ---- Pantalla ---- */
 
-// El acceso debajo de la tarjeta del día (dia.js), al lado de "Ficha de la familia": solo el sitting de hoy.
+// El acceso debajo de la tarjeta del día (dia.js), al lado de "Ficha de la familia": solo el sitting de hoy (o el de anoche que sigue).
 function htmlBotonParaSittingDia(s){
-  if(s.tipo === 'traslado' || s.fecha !== todayISO()) return '';
+  if(s.tipo === 'traslado' || (s.fecha !== todayISO() && !sigueDeAyerNinera(s))) return '';
   return htmlAtajoDia('<path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/>', 'Para este sitting',
     `pantallaParaSitting(${argJs(s.id)})`);
 }
@@ -118,7 +118,8 @@ async function cargarParaSitting(id){
       const { data, error } = await sbn.rpc('ninera_mis_sittings');
       if(error) throw error;
       if(Array.isArray(data)) sittingsNineraCargados = data;
-      return (Array.isArray(data) ? data : []).find(x => x.id === id) || null;
+      // El de anoche que sigue puede no venir acá: con lo del día alcanza para no dejarla sin los teléfonos.
+      return (Array.isArray(data) ? data : []).find(x => x.id === id) || diaNinera.find(x => x.id === id && sigueDeAyerNinera(x)) || null;
     }catch(err){
       if(ya){ console.error('[para este sitting] uso lo ya cargado', err); return ya; }
       throw err;
@@ -130,12 +131,20 @@ async function cargarParaSitting(id){
 
 async function pantallaParaSitting(id){
   marcarRuta(`#sitting/${id}/guia`);
-  mostrarCargaNinera();
+  const vigente = tomarTurnoNinera();
+  // Los teléfonos de emergencia, antes de leer nada: con internet colgada quedaba solo "Cargando…" (28/12/2026).
+  pintar(`<main class="pantalla pantalla-guia pantalla-para-sitting">
+    ${cabeceraGuia('Para este sitting')}
+    ${htmlEmergenciasParaSitting(id)}
+    <p class="vacio" role="status">Cargando…</p>
+    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
+  </main>`);
   let s, guia;
   try{
     ({ s, guia } = await cargarParaSitting(id));
   }catch(err){
     console.error('[para este sitting] al abrir', err);
+    if(!vigente()) return;
     // Los teléfonos quedan igual: son lo único que no puede faltar.
     pintar(`<main class="pantalla pantalla-guia pantalla-para-sitting">
       ${cabeceraGuia('Para este sitting')}
@@ -146,6 +155,7 @@ async function pantallaParaSitting(id){
     </main>`);
     return;
   }
+  if(!vigente()) return;
   if(!s || s.tipo === 'traslado'){
     toast('Este sitting ya no está en tus próximos sittings. Si algo no está bien, escríbenos por el chat.', 'bad');
     return renderInicio();

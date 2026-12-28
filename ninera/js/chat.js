@@ -151,6 +151,11 @@ function ponerRapidaChat(texto){
   campo.focus();
 }
 
+// Lo que estaba escribiendo sigue ahí si va a otra pestaña o se cierra la app (28/12/2026).
+function cuidarTextoChat(texto){
+  if(texto.trim()) guardarCamposNinera('chat', { texto }); else borrarBorradorNinera('chat');
+}
+
 async function pantallaChatNinera(){
   if(chatNineraSinMigrar) return renderInicio();
   marcarRuta('#chat');
@@ -164,11 +169,14 @@ async function pantallaChatNinera(){
       <p class="error-form" id="chat-error" role="alert"></p>
       <div class="chat-rapidas">${RAPIDAS_CHAT_NINERA.map(t => `<button type="button" onclick="ponerRapidaChat(${argJs(t)})">${t}</button>`).join('')}</div>
       <div class="chat-fila">
-        <textarea id="chat-texto" rows="1" maxlength="2000" placeholder="Escribe tu mensaje" aria-label="Tu mensaje" oninput="ajustarAltoChat(this)"></textarea>
+        <textarea id="chat-texto" rows="1" maxlength="2000" placeholder="Escribe tu mensaje" aria-label="Tu mensaje" oninput="ajustarAltoChat(this);cuidarTextoChat(this.value)"></textarea>
         <button class="btn primary chat-enviar" aria-label="Enviar" onclick="conGuardado(this, ()=>enviarMensajeNinera())">${iconoNinera('<path d="M12 19V5M5 12l7-7 7 7"/>')}</button>
       </div>
     </div>
   </main>`);
+  const campo = document.getElementById('chat-texto');
+  campo.value = borradorVigenteNinera(claveBorradorNinera('chat'))?.texto || '';
+  if(campo.value) ajustarAltoChat(campo);
   // Después de pintar: pintar() ya cerró lo de la apertura anterior.
   const apertura = ++aperturaChatNinera;
   idsChatNinera = new Set();
@@ -377,6 +385,7 @@ async function enviarMensajeNinera(){
   // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió.
   if(campo.value.startsWith(texto)){
     campo.value = campo.value.slice(texto.length).replace(/^\s+/, '');
+    if(campo.isConnected) cuidarTextoChat(campo.value);
     ajustarAltoChat(campo);
   }
 }

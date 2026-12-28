@@ -125,6 +125,14 @@ function precargarTemporadaNinera(t){
   }
 }
 
+// Lo marcado y sin guardar queda en este celular, como el cierre (base.js): un push que abre otra pantalla o "Volver" lo
+// perdía sin avisar (28/12/2026).
+function cuidarTemporadaNinera(){
+  const ahora = { marcada: temporadaMarcada, otros: temporadaOtros };
+  if(JSON.stringify(ahora) === temporadaAlAbrir) borrarBorradorNinera('temporada'); else guardarCamposNinera('temporada', ahora);
+}
+let temporadaAlAbrir = '';
+
 async function pantallaTemporadaNinera(){
   const vigente = tomarTurnoNinera();
   let t;
@@ -141,12 +149,16 @@ async function pantallaTemporadaNinera(){
   if(!vigente()) return;
   if(!t){ await renderInicio(); return; }
   precargarTemporadaNinera(t);
+  temporadaAlAbrir = JSON.stringify({ marcada: temporadaMarcada, otros: temporadaOtros });
+  const quedo = borradorVigenteNinera(claveBorradorNinera('temporada'));
+  if(quedo && quedo.marcada && quedo.otros){ temporadaMarcada = { ...temporadaMarcada, ...quedo.marcada }; temporadaOtros = quedo.otros; }
   marcarRuta('#temporada');
   pintar(`<main class="pantalla pantalla-temporada">
     <header class="cabecera">
       <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
       <h1>${escaparHtml(TITULO_TEMPORADA_NINERA)}</h1>
     </header>
+    ${quedo ? AVISO_BORRADOR_NINERA : ''}
     <p class="helper">Marca dónde vas a estar cada quincena.</p>
     <button type="button" class="btn ghost ancho" onclick="todoElVeranoEnPunta()">Todo el verano en Punta</button>
     <div class="temp-filas">${QUINCENAS_VERANO_NINERA.map(htmlFilaTemporada).join('')}</div>
@@ -181,11 +193,13 @@ function pintarFilaTemporada(q){
 function marcarLugarTemporada(q, lugar){
   temporadaMarcada[q] = lugar;
   pintarFilaTemporada(q);
+  cuidarTemporadaNinera();
   if(lugar === 'otro'){ const campo = document.getElementById(`temp-otro-${q}`); if(campo) campo.focus(); }
 }
 
 function escribirOtroTemporada(q, valor){
   temporadaOtros[q] = valor;
+  cuidarTemporadaNinera();
   const f = document.querySelector(`.temp-fila[data-q="${q}"]`);
   if(f) f.classList.remove('falta');
 }
@@ -193,6 +207,7 @@ function escribirOtroTemporada(q, valor){
 // Marca Punta de la 2da de diciembre a la 2da de febrero y deja el resto como estaba.
 function todoElVeranoEnPunta(){
   QUINCENAS_ATAJO_PUNTA_NINERA.forEach(q => { temporadaMarcada[q] = 'punta'; pintarFilaTemporada(q); });
+  cuidarTemporadaNinera();
 }
 
 // Con alguna de las 8 sin elegir o un "Otro" sin texto no se llama a la base: se marcan las filas y el
@@ -236,6 +251,7 @@ async function guardarTemporadaNinera(){
       : /sin_grupo_punta/.test(motivo) ? FALLA_GRUPO_PUNTA_TEMPORADA : FALLA_GUARDAR_TEMPORADA);
     return;
   }
+  borrarBorradorNinera('temporada');
   await terminarGuardadoNinera(vigente, '¡Listo! Guardamos tu temporada.', '#inicio', () => {
     toast('¡Listo! Guardamos tu temporada.');
     return renderInicio();

@@ -53,7 +53,9 @@ function htmlBotonFichaDia(s){
 // precargan de su propia ficha, nunca de la de otra niñera.
 async function pantallaFichaFamilia(id){
   marcarRuta(`#sitting/${id}/ficha`);
-  mostrarCargaNinera();
+  const vigente = tomarTurnoNinera();
+  // Con salida desde el principio: con internet colgada quedaba en "Cargando…" sin poder volver (28/12/2026).
+  pintarMensajeNinera('Cargando la ficha…', '<button type="button" class="link-boton" onclick="renderInicio()">Volver</button>');
   let s, ficha;
   try{
     await cargarDiaNinera();
@@ -61,10 +63,12 @@ async function pantallaFichaFamilia(id){
     ficha = s && !etapa8NineraSinMigrar ? await leerFichaFamiliaNinera(id) : null;
   }catch(err){
     console.error('[ficha] al abrir', err);
+    if(!vigente()) return;
     pintarMensajeNinera(FALLA_CARGAR_FICHA, `<button type="button" class="btn primary ancho" onclick="pantallaFichaFamilia(${argJs(id)})">Reintentar</button>
       <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>`);
     return;
   }
+  if(!vigente()) return;
   if(diaNineraSinMigrar || etapa8NineraSinMigrar) return renderInicio();
   if(!s){
     pintarMensajeNinera(SITTING_FUERA_DEL_DIA, '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
@@ -184,11 +188,11 @@ function htmlTarjetaCambio(c){
 }
 
 // La tarjeta del inicio: se pide sin esperar al resto. Si falla, lo dice con "Reintentar".
-function cargarTarjetaCambios(){
-  cargaCambiosNinera = leerTarjetaCambios();
+function cargarTarjetaCambios({ silencioso = false } = {}){
+  cargaCambiosNinera = leerTarjetaCambios(silencioso);
   return cargaCambiosNinera;
 }
-async function leerTarjetaCambios(){
+async function leerTarjetaCambios(silencioso){
   if(!document.getElementById('inicio-cambios') || etapa8NineraSinMigrar) return;
   let filas;
   try{
@@ -200,6 +204,7 @@ async function leerTarjetaCambios(){
     filas = Array.isArray(data) ? data : [];
   }catch(err){
     console.error('[cambios] al leer', err);
+    if(silencioso) return;
     const actual = document.getElementById('inicio-cambios');
     if(actual) actual.innerHTML = `<section class="tarjeta-dia">
       <p class="vacio">${escaparHtml(FALLA_CARGAR_CAMBIOS)}</p>
@@ -209,8 +214,11 @@ async function leerTarjetaCambios(){
   }finally{
     document.getElementById('inicio-cambios')?.setAttribute('data-cargada', '1');
   }
+  const iguales = JSON.stringify(filas) === JSON.stringify(cambiosNinera);
   cambiosNinera = filas;
   const actual = document.getElementById('inicio-cambios');
+  // Sin novedades no se toca: quedaría sin el error o el "gracias" que está leyendo.
+  if(silencioso && iguales && !actual?.querySelector('.vacio')) return;
   if(actual) actual.innerHTML = filas.map(htmlTarjetaCambio).join('');
 }
 
