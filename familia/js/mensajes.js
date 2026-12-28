@@ -13,6 +13,7 @@ let mensajesLeidosUnaVez = false; // hasta que una lectura ande, falta lo que ya
 let desdeMensajesFamilia = null;
 let textoMensajeFamilia = ''; // lo escrito y sin mandar: sigue ahí al volver
 let envioMensajeFamilia = null; // { id, texto, fallo } del que se está mandando o falló: reintentar no lo duplica
+let mandandoMensajeFamilia = null; // el envío en viaje: de a uno, aunque salga y vuelva a entrar (el botón nuevo no sabe del anterior)
 let relojMensajesFamilia = null;
 
 // Si no se pudo contar, queda el número de antes.
@@ -29,7 +30,7 @@ function olvidarMensajesFamilia(){
   mensajesLeidosUnaVez = false;
   desdeMensajesFamilia = null;
   textoMensajeFamilia = '';
-  envioMensajeFamilia = null;
+  envioMensajeFamilia = mandandoMensajeFamilia = null;
 }
 
 function htmlFilaMensajesFamilia(){
@@ -165,17 +166,21 @@ async function enviarMensajeFamilia(){
   avisarMensajeFamilia('');
   campo.focus();
   if(!texto) return;
+  if(mandandoMensajeFamilia){ avisarMensajeFamilia('Todavía se está mandando el anterior. Probá de nuevo en un momento.'); return; }
   if(envioMensajeFamilia?.texto !== texto) envioMensajeFamilia = { id: crypto.randomUUID(), texto };
-  const envio = envioMensajeFamilia, cuenta = sesionFamilia;
+  const envio = mandandoMensajeFamilia = envioMensajeFamilia, cuenta = sesionFamilia;
+  envio.fallo = false; // si es un reintento, el cuadro ya no tiene este mensaje
   campo.value = '';
   alEscribirMensajeFamilia();
   const { data, error } = await rpcFamilia('familia_enviar_mensaje', { p_id: envio.id, p_texto: texto });
+  if(mandandoMensajeFamilia === envio) mandandoMensajeFamilia = null;
   if(sesionFamilia?.user?.id !== cuenta.user?.id) return;
   if(error?.message === 'no_autorizada'){ olvidarMensajesFamilia(); pantallaFamiliaInactiva(); return; }
   if(!error){
     envioMensajeFamilia = null;
     sumarMensajesFamilia([data]);
     pintarMensajesFamilia({ bajar: true });
+    if(document.getElementById('msj-error')) avisarMensajeFamilia(''); // el de "todavía se está mandando"
     if(!mensajesLeidosUnaVez) leerMensajesFamilia(); // la lectura había fallado: falta lo anterior
     return;
   }

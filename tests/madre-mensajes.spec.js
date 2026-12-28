@@ -105,6 +105,52 @@ test('si una lectura lo trae antes que la respuesta, lo que está escribiendo qu
   verificarLimpio(e);
 });
 
+for (const anda of [true, false]) test(`sale y vuelve mientras se manda uno, que ${anda ? 'llega' : 'falla'}: el segundo espera y no se pierde ninguno`, async ({ page }) => {
+  const e = await abrirAppFamilia(page);
+  await fila(page).click();
+  const real = e.rpc.familia_enviar_mensaje;
+  let soltar;
+  e.rpc.familia_enviar_mensaje = async a => { await new Promise(ok => { soltar = ok; }); return anda ? real(a) : falla(); };
+  await escribir(page, 'Primero');
+  await expect.poll(() => !!soltar).toBe(true);
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await fila(page).click();
+  await escribir(page, 'Segundo');
+  await expect(page.locator('#msj-error')).toContainText('Todavía se está mandando el anterior');
+  await expect(page.locator('#msj-texto')).toHaveValue('Segundo');
+  e.rpc.familia_enviar_mensaje = real;
+  soltar();
+  await expect(page.locator('#msj-texto')).toHaveValue(anda ? 'Segundo' : 'Primero\nSegundo');
+  if (anda) await expect(page.locator('#msj-error')).toBeEmpty();
+  else await expect(page.locator('#msj-error')).toContainText('No se mandó');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect.poll(() => e.mensajesFamilia.map(m => m.texto)).toEqual(anda ? ['Primero', 'Segundo'] : ['Primero\nSegundo']);
+  verificarLimpio(e, RUIDO);
+});
+
+test('durante un reintento, una lectura que trae el mensaje no recorta lo que está escribiendo', async ({ page }) => {
+  const e = await abrirAppFamilia(page);
+  await fila(page).click();
+  const real = e.rpc.familia_enviar_mensaje, leer = e.rpc.familia_mensajes_leer;
+  e.rpc.familia_mensajes_leer = () => [];
+  e.rpc.familia_enviar_mensaje = a => { real(a); falla(); };
+  await escribir(page, 'Si');
+  await expect(page.locator('#msj-error')).toContainText('No se mandó');
+  let soltar;
+  e.rpc.familia_enviar_mensaje = async a => { await new Promise(ok => { soltar = ok; }); return real(a); };
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect.poll(() => !!soltar).toBe(true);
+  await page.locator('#msj-texto').fill('Si\npuede ser a las 5');
+  e.rpc.familia_mensajes_leer = leer;
+  await page.evaluate(() => leerMensajesFamilia());
+  await expect(globos(page)).toHaveCount(1);
+  await expect(page.locator('#msj-texto')).toHaveValue('Si\npuede ser a las 5');
+  soltar();
+  await expect(page.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+  await expect(page.locator('#msj-texto')).toHaveValue('Si\npuede ser a las 5');
+  verificarLimpio(e, RUIDO);
+});
+
 test('si falla el conteo al abrir la app, los mensajes se ofrecen igual', async ({ page }) => {
   const e = await abrirAppFamilia(page, { mensajes: [equipo(1, 'Hola')], fallar: p => p.tabla === 'rpc/familia_mensajes_sin_leer' ? { status: 500, message: 'boom' } : undefined });
   await fila(page).click();
