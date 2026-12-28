@@ -105,10 +105,24 @@ test('cerrado el sitting, el borrador de la ficha se borra: en el celular no que
   await page.fill('#ficha-otros', 'Un perro');
   expect(await claves(page)).toHaveLength(1);
   await ir(page, CIERRE);
+  // Antes de enviar le avisa que la ficha quedó sin guardar, con el camino para volver.
+  await page.locator('#cierre-ficha').getByRole('button', { name: 'Ir a la ficha' }).click();
+  await expect(page.locator('#ficha-otros')).toHaveValue('Un perro');
+  await ir(page, CIERRE);
   await page.locator('input[name="cierre-gasto"][value="no"]').check();
   await page.getByRole('button', { name: 'Enviar' }).click();
   await expect(page.locator('h1')).toHaveText('¡Gracias, Ana!');
   expect(await claves(page)).toEqual([]);
+  verificarLimpio(e);
+});
+
+test('cerrado desde otro celular: al volver al inicio el borrador de la ficha se va', async ({ page }) => {
+  const e = await abrir(page, { ruta: FICHA });
+  await parte(page, 'La casa').click();
+  await page.fill('#ficha-otros', 'Un perro');
+  (e.db.sitting_cierres = e.db.sitting_cierres || []).push({ sitting_id: SID, ninera_id: ID.nAna, hora_fin: '22:00', cerrado_en: '2026-10-04T17:00:00-03:00', creado_en: '2026-10-04T17:00:00-03:00' });
+  await volver(page);
+  await expect.poll(() => claves(page)).toEqual([]);
   verificarLimpio(e);
 });
 

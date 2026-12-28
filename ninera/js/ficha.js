@@ -56,7 +56,10 @@ function htmlBotonFichaDia(s){
 // Es una ayuda: si no se puede leer, o ya se fue a otra pantalla, no molesta (el botón de la ficha sigue en la tarjeta).
 async function proponerFichaAlLlegar(id){
   const s = diaNinera.find(x => x.id === id);
-  if(!s || s.tipo === 'traslado' || etapa8NineraSinMigrar) return;
+  const r = sittingsNineraCargados.find(x => x.id === id);
+  if(!s || s.tipo === 'traslado' || etapa8NineraSinMigrar || !sittingALaVistaNinera(s)) return;
+  // Una familia escrita a mano en el panel (sin zona, chicos ni dirección) no tiene dónde guardarla.
+  if(!s.zona && !r?.chicos && !r?.direccion) return;
   let ficha;
   try{ ficha = await leerFichaFamiliaNinera(id); }
   catch(err){ console.error('[ficha] al llegar', err); return; }
@@ -67,12 +70,22 @@ async function proponerFichaAlLlegar(id){
 /* ---- Los chicos de la ficha, uno por uno ---- */
 
 const MAXIMO_CHICOS_FICHA = 10;
-const SIN_NOMBRE_FICHA = /^Chico \d+$/;
+const SIN_NOMBRE_FICHA = /^Chico \d+$/, SIN_EDAD_FICHA = 'sin edad';
 // Los de la ficha abierta: [{ nombre, edad, unidad, alergias }]. Los que se sacan con "−" quedan al final por si fue sin querer.
 let chicosFicha = [];
 let cuantosChicosFicha = 0;
 
-const nombreChicoFicha = (c, i) => c.nombre.replace(/[\s,:.]+/g, ' ').trim() || `Chico ${i + 1}`;
+// Los nombres como se guardan: sin nombre, "Chico 2"; dos iguales, "Sofi" y "Sofi 2", así una alergia nunca es de la otra.
+function nombresChicosFicha(chicos){
+  const usados = [];
+  chicos.forEach((c, i) => {
+    const base = c.nombre.replace(/[\s,:.]+/g, ' ').trim() || `Chico ${i + 1}`;
+    let nombre = base;
+    for(let n = 2; usados.includes(nombre); n++) nombre = `${base} ${n}`;
+    usados.push(nombre);
+  });
+  return usados;
+}
 function edadChicoFicha(c){
   const n = parseInt(c.edad, 10);
   return Number.isFinite(n) ? `${n} ${c.unidad === 'meses' ? (n === 1 ? 'mes' : 'meses') : (n === 1 ? 'año' : 'años')}` : '';
@@ -80,30 +93,32 @@ function edadChicoFicha(c){
 // Uno solo y vacío es que todavía no escribió nada; con dos o más, cuántos son ya es un dato.
 function textoChicosFicha(chicos){
   if(chicos.length === 1 && !chicos[0].nombre.trim() && !edadChicoFicha(chicos[0]) && !chicos[0].alergias.trim()) return '';
-  return chicos.map((c, i) => [nombreChicoFicha(c, i), edadChicoFicha(c)].filter(Boolean).join(', ')).join('\n');
+  const nombres = nombresChicosFicha(chicos);
+  return chicos.map((c, i) => `${nombres[i]}, ${edadChicoFicha(c) || SIN_EDAD_FICHA}`).join('\n');
 }
 function textoAlergiasFicha(chicos){
-  return chicos.map((c, i) => c.alergias.trim() ? `${nombreChicoFicha(c, i)}: ${c.alergias.replace(/\s+/g, ' ').trim()}` : '').filter(Boolean).join('\n');
+  const nombres = nombresChicosFicha(chicos);
+  return chicos.map((c, i) => c.alergias.trim() ? `${nombres[i]}: ${c.alergias.replace(/\s+/g, ' ').trim()}` : '').filter(Boolean).join('\n');
 }
-// Del texto a los chicos. null si algún renglón no es "nombre, edad": ahí se deja el texto tal cual, sin adivinar.
+// Del texto a los chicos. null si algún renglón no es "nombre, edad": ahí se deja el texto tal cual, sin adivinar ("Juana, 4
+// años. Alergia al maní." no son dos chicos).
 function leerChicosFicha(texto){
   const renglones = String(texto || '').split(/\n|\.(?=\s|$)/).map(t => t.trim()).filter(Boolean);
   if(!renglones.length || renglones.length > MAXIMO_CHICOS_FICHA) return null;
   const chicos = renglones.map(t => {
-    const m = /^([\p{L}'’ -]+|Chico \d+)(?:, ?(\d{1,2}) (años?|mes|meses))?$/u.exec(t);
-    // Sin edad, solo si parece un nombre ("Dos" o "un bebé y su hermana" no lo son).
-    if(!m || (!m[2] && !SIN_NOMBRE_FICHA.test(t) && (!/^\p{Lu}/u.test(t) || t.split(' ').length > 3 || / y |^(una?|dos|tres|cuatro|cinco)\b/i.test(t)))) return null;
-    return { nombre: SIN_NOMBRE_FICHA.test(m[1]) ? '' : m[1].trim(), edad: m[2] || '', unidad: /^mes/.test(m[3] || '') ? 'meses' : 'años', alergias: '' };
+    const m = /^([^,:]{1,60}), ?(?:(\d{1,2}) (años?|mes|meses)|sin edad)$/.exec(t);
+    return m && { nombre: SIN_NOMBRE_FICHA.test(m[1]) ? '' : m[1].trim(), edad: m[2] || '', unidad: /^mes/.test(m[3] || '') ? 'meses' : 'años', alergias: '' };
   });
-  return chicos.includes(null) ? null : chicos;
+  const nombres = chicos.filter(c => c && c.nombre).map(c => c.nombre);
+  return chicos.includes(null) || new Set(nombres).size !== nombres.length ? null : chicos;
 }
 // Reparte las alergias entre los chicos. false si algún renglón no es de uno de ellos: una alergia nunca se pierde.
 function repartirAlergiasFicha(texto, chicos){
-  const alergias = chicos.map(() => '');
+  const nombres = nombresChicosFicha(chicos), alergias = chicos.map(() => '');
   for(const t of String(texto || '').split('\n').map(x => x.trim()).filter(Boolean)){
     const corte = t.indexOf(': ');
-    const i = corte < 0 ? -1 : chicos.findIndex((c, n) => nombreChicoFicha(c, n) === t.slice(0, corte) && !alergias[n]);
-    if(i < 0) return false;
+    const i = corte < 0 ? -1 : nombres.indexOf(t.slice(0, corte));
+    if(i < 0 || alergias[i]) return false;
     alergias[i] = t.slice(corte + 2);
   }
   chicos.forEach((c, i) => { c.alergias = alergias[i]; });
@@ -210,7 +225,7 @@ async function pantallaFichaFamilia(id, { alLlegar = false } = {}){
   }
   if(!vigente()) return;
   if(diaNineraSinMigrar || etapa8NineraSinMigrar) return renderInicio();
-  if(!s){
+  if(!s || !sittingALaVistaNinera(s)){
     pintarMensajeNinera(SITTING_FUERA_DEL_DIA, '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
     return;
   }

@@ -59,9 +59,11 @@ function borradorVigenteNinera(clave){
   return b && b.campos && Date.now() - b.guardado < BORRADOR_NINERA_MS ? b.campos : null;
 }
 function borrarBorradorNinera(que){ borrarLocalNinera(claveBorradorNinera(que)); }
-function borrarBorradoresNinera({ soloVencidos = false } = {}){
+// que y salvo: los de esta cuenta que empiezan así ("ficha:"), menos los de esos sittings.
+function borrarBorradoresNinera({ soloVencidos = false, que = null, salvo = [] } = {}){
+  const empieza = que ? claveBorradorNinera(que) : PREFIJO_BORRADOR_NINERA;
   try{
-    Object.keys(localStorage).filter(k => k.startsWith(PREFIJO_BORRADOR_NINERA) && !(soloVencidos && borradorVigenteNinera(k)))
+    Object.keys(localStorage).filter(k => k.startsWith(empieza) && !(soloVencidos && borradorVigenteNinera(k)) && !salvo.includes(k.slice(empieza.length)))
       .forEach(borrarLocalNinera);
   }catch(e){}
 }

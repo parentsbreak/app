@@ -271,6 +271,37 @@ test.describe('la ficha de la familia', () => {
     verificarLimpio(e);
   });
 
+  test('nunca adivina ni mezcla: una frase de salud no es un chico, y dos con el mismo nombre no se cruzan las alergias', async ({ page }) => {
+    const e = await abrir(page);
+    const r = await page.evaluate(() => {
+      const c = (nombre, edad, alergias = '') => ({ nombre, edad, unidad: 'años', alergias });
+      const dos = [c('Sofi', '3'), c('Sofi', '5', 'maní'), c('', '')];
+      const vuelta = leerChicosFicha(textoChicosFicha(dos));
+      return { raros: ['Juana, 4 años. Alergia al maní.', 'Felipe, 10 meses. Asmático.', 'Juana, 4 años\nCeliaca', 'Ma. José, 3 años', 'Dos', 'Sofi, 3 años. Sofi, 5 años.'].map(leerChicosFicha),
+        texto: textoChicosFicha(dos), repartidas: repartirAlergiasFicha(textoAlergiasFicha(dos), vuelta), vuelta: vuelta.map(x => [x.nombre, x.edad, x.alergias]) };
+    });
+    expect(r.raros).toEqual([null, null, null, null, null, null]);
+    expect(r.texto).toBe('Sofi, 3 años\nSofi 2, 5 años\nChico 3, sin edad');
+    expect(r.repartidas).toBe(true);
+    expect(r.vuelta).toEqual([['Sofi', '3', ''], ['Sofi 2', '5', 'maní'], ['', '', '']]);
+    verificarLimpio(e);
+  });
+
+  test('hoy, más de 3 horas después del fin y sin cerrar: ni botón ni ficha en blanco, y "Para este sitting" sigue abriendo', async ({ page }) => {
+    const datos = datosBase();
+    Object.assign(datos.sittings_traslados.find(s => s.id === SID), { hora_inicio: '10:00', hora_fin: '13:00' });
+    const e = await abrir(page, { hora: '17:00', datos, fichas: [] });
+    await expect(tarjetaDia(page).getByRole('button', { name: 'Ficha de la familia' })).toHaveCount(0);
+    await page.evaluate(id => proponerFichaAlLlegar(id), SID);
+    await expect(page.locator('main')).toHaveClass(/pantalla-inicio/);
+    await page.evaluate(id => irA(`#sitting/${id}/ficha`), SID);
+    await expect(page.locator('.mensaje')).toHaveText('Este sitting ya no está en tu día. Si algo no está bien, escríbenos por el chat.');
+    await page.evaluate(id => pantallaParaSitting(id), SID);
+    await expect(page.locator('a[href="tel:911"]')).toBeVisible();
+    await expect(page.locator('.pantalla-para-sitting')).not.toContainText('Cargando');
+    verificarLimpio(e);
+  });
+
   test('al marcar "Ya llegué" con la ficha ya hecha, o si no se puede leer: sigue en el inicio; "Más tarde" vuelve', async ({ page }) => {
     const e = await abrir(page, { hora: '18:05' });
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_ficha_familia' ? 'red' : null;

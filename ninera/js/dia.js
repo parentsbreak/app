@@ -22,6 +22,12 @@ function sigueDeAyerNinera(s, ahora = Date.now()){
   return ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(todayISO(), '03:00')) + 3 * 3600000;
 }
 
+// Hasta cuándo ve los datos de la familia: hasta que lo cierra o 3 horas después del fin (sin hora, hasta las 6). El mismo corte
+// que sitting_a_la_vista en la base (28/12/2026): pasado eso, la ficha no se ofrece ni se puede guardar.
+function sittingALaVistaNinera(s, ahora = Date.now()){
+  return !s.cerrado_en && ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(sumarDiasISO(s.fecha, 1), '03:00')) + 3 * 3600000;
+}
+
 // Las filas de la última lectura de ninera_mi_dia (la tarjeta y el cierre las buscan por id).
 let diaNinera = [];
 // Base sin la migración de la etapa 7 (la RPC da 404 PGRST202): ni tarjeta ni cierre.
@@ -66,6 +72,8 @@ async function cargarDiaNinera(){
   }
   diaNineraSinMigrar = false;
   diaNinera = Array.isArray(data) ? data : [];
+  // Lo que quedó sin guardar de una ficha se va con el sitting (cerrado desde otro celular, o ya pasó).
+  borrarBorradoresNinera({ que: 'ficha:', salvo: diaNinera.filter(s => sittingALaVistaNinera(s)).map(s => s.id) });
   return diaNinera;
 }
 
@@ -227,7 +235,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const entro = eventoDiaNinera(s, 'entre');
   const direccion = !traslado && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
   const atajos = (direccion ? htmlAtajoDia(ICONO_LLEGAR_DIA, 'Cómo llegar', `abrirComoLlegarNinera(${argJs(s.id)})`) : '')
-    + (traslado ? '' : (ayer ? '' : htmlBotonFichaDia(s)) + htmlBotonParaSittingDia(s))
+    + (traslado ? '' : (sittingALaVistaNinera(s, ahora) ? htmlBotonFichaDia(s) : '') + htmlBotonParaSittingDia(s))
     + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
     // Con los chicos a cargo (en la casa o en el auto), los teléfonos a un toque.
     + ((entro || eventoDiaNinera(s, 'busque')) && !eventoDiaNinera(s, 'deje') ? htmlAtajoDia(ICONO_AYUDA_DIA, 'Necesito ayuda', 'abrirUrgenciaGuia({ conChat: true })', ' aria-haspopup="dialog"') : '');
@@ -446,6 +454,8 @@ async function pantallaCierreSitting(id){
       </div>
       <p class="aviso-info" id="cierre-diferencia" aria-live="polite"></p>
     </div>
+    ${borradorVigenteNinera(claveBorradorNinera(`ficha:${id}`)) ? `<div class="aviso-info" id="cierre-ficha">Te quedó la ficha de la familia sin guardar. Si envías esto primero, se pierde.
+      <button type="button" class="link-boton" onclick="pantallaFichaFamilia(${argJs(id)})">Ir a la ficha</button></div>` : ''}
     <button type="button" class="btn ghost ancho" onclick="horaAhoraCierre()">Se extendió el sitting</button>
     ${htmlGastoCierre('¿Hubo algún gasto extra?')}
     <div class="field">

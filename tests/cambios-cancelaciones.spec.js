@@ -350,13 +350,13 @@ test.describe('Fichas de la familia', () => {
     const sec = page.locator('#fam-fichas');
     await expect(sec.locator('.card-section-title')).toHaveText('Fichas de la familia');
     await expect(sec.locator('.ficha-familia .helper')).toHaveText('La completó Ana Ficticia el 03/10/2026.');
-    await expect(sec.locator('.ficha-familia .ficha-familia-linea')).toHaveText(['Dirección exacta de la casa: Calle Falsa 123, apto 2',
-      'Pantallas, golosinas, salidas y otras reglas: <b onclick="window.__ataque=1">Sin pantallas</b>']);
+    await expect(sec.locator('.ficha-familia .ficha-familia-linea')).toHaveText(['Pantallas, golosinas, salidas y otras reglas: <b onclick="window.__ataque=1">Sin pantallas</b>',
+      'Dirección exacta de la casa: Calle Falsa 123, apto 2']);
     await expect(sec.locator('details summary')).toHaveText(['Anterior, del 20/09/2026']);
     await expect(sec).not.toContainText('llaves');
     await sec.locator('button', { hasText: 'Copiar para la próxima niñera' }).click();
     await expect(page.locator('.toaststack .toast', { hasText: 'Ficha copiada. Pegala en WhatsApp.' })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("*Ficha de la familia, Parents' Break*\n*Dirección exacta de la casa:* Calle Falsa 123, apto 2\n*Pantallas, golosinas, salidas y otras reglas:* <b onclick=\"window.__ataque=1\">Sin pantallas</b>");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("*Ficha de la familia, Parents' Break*\n*Pantallas, golosinas, salidas y otras reglas:* <b onclick=\"window.__ataque=1\">Sin pantallas</b>\n*Dirección exacta de la casa:* Calle Falsa 123, apto 2");
     expect(await page.evaluate(() => window.__ataque)).toBeUndefined();
     verificarLimpio(e);
   });
