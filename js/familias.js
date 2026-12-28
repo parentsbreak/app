@@ -421,7 +421,7 @@ function estadoAdultoFamilia(c){
   const i = c.invitacion;
   if(!i || i.usada_en || i.reemplazada_en) return { texto: 'Sin invitar', linkVigente: false };
   if(Date.parse(i.vence_en) <= Date.now()) return { texto: `Link vencido el ${fechaCortaApp(i.vence_en)}`, linkVigente: false };
-  return { texto: `Invitada el ${fechaCortaApp(i.creada_en)}, el link vence el ${fechaCortaApp(i.vence_en)}`, linkVigente: true };
+  return { texto: `Link creado el ${fechaCortaApp(i.creada_en)}, vence el ${fechaCortaApp(i.vence_en)}`, linkVigente: true };
 }
 async function pintarAppFamilia(familiaId){
   const { data, error } = await sb.from('familia_cuentas').select('id,nombre,celular,activa,user_id,app_activada_en,familia_invitaciones(creada_en,vence_en,usada_en,reemplazada_en)')
@@ -520,8 +520,8 @@ async function invitarAdultoFamilia(id){
   if(error || !fila?.token){ toast('No se pudo crear el link: '+motivoInvitacion(error, status), 'bad'); return; }
   const link = `${new URL('familia/', location.href).href}?i=${encodeURIComponent(fila.token)}`, nombre = c.nombre.split(' ')[0];
   invitacionAppMensaje = fila.es_reset
-    ? `¡Hola ${nombre}! Con este link podés crear una contraseña nueva para la app de Parents' Break: ${link} ${valeInvitacion(fila.vence_en)}`
-    : `¡Hola ${nombre}! Ahora también podés pedir niñera y escribirnos desde la app de Parents' Break. Entrá acá para crear tu contraseña: ${link} ${valeInvitacion(fila.vence_en)} Si preferís, por WhatsApp seguimos igual que siempre.`;
+    ? `¡Hola ${nombre}! Con este link podés crear una contraseña nueva para la app de Parents' Break:\n${link}\n${valeInvitacion(fila.vence_en)}`
+    : `¡Hola ${nombre}! Ahora también podés pedir niñera y escribirnos desde la app de Parents' Break. Entrá acá para crear tu contraseña:\n${link}\n${valeInvitacion(fila.vence_en)} Si preferís, por WhatsApp seguimos igual que siempre.`;
   mostrarInvitacionApp(fila.es_reset, nombre, c.celular);
   await pintarAppFamilia(familiaId);
 }

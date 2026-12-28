@@ -56,7 +56,7 @@ test('suma a la madre con el celular de la ficha y le arma el link', async ({ pa
   await expect(modal.locator('#invitar-mensaje')).toContainText(`¡Hola Lucía! Ahora también podés pedir niñera`);
   await expect(modal.locator('#invitar-mensaje')).toContainText(link);
   await expect(modal.getByRole('link', { name: 'Abrir WhatsApp' })).toHaveAttribute('href', /^https:\/\/wa\.me\/59898000111\?text=/);
-  await expect(ficha(page)).toContainText('Invitada el');
+  await expect(ficha(page)).toContainText('Link creado el');
   verificarLimpio(e);
 });
 
