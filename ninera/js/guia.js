@@ -1,8 +1,8 @@
 // App de niñeras (fase 1, etapa 4, 02/11/2026): la guía obligatoria y la firma anual (decisiones.md 4.6 a
 // 4.9 y 8). El contenido es ninera/guia/contenido.json (la guía de Paulina, sale de guia-original.html con
 // scripts/guia-desde-html.mjs; el texto queda en voseo, como el publicado). La base guarda lo leído y la
-// firma (ninera_estado_guia, ninera_marcar_leida, ninera_firmar_guia). Sin repasos con preguntas desde el 28/12/2026
-// (Paulina): alcanza con leer. Protocolos y RCP son obligatorios: sin terminarlos y firmar no llegan pedidos. Todo en
+// firma (ninera_estado_guia, ninera_marcar_leida, ninera_firmar_guia). Los repasos son tarjetas para dar vuelta, sin opciones
+// ni puntaje (Paulina, 28/12/2026): no se guardan y para firmar alcanza con leer. Protocolos y RCP son obligatorios: sin terminarlos y firmar no llegan pedidos. Todo en
 // una sola ruta, #guia (el link de los avisos). Textos en "tú".
 
 let guiaContenidoPromesa = null;
@@ -282,6 +282,9 @@ async function pantallaModuloGuia(moduloId){
         <span><b>${escaparHtml(l.titulo)}</b>${l.subtitulo ? `<small>${escaparHtml(l.subtitulo)}</small>` : ''}</span>
       </button>`).join('')}
     </div>`}
+    ${(m.repaso || []).length ? `<button type="button" class="guia-repaso" onclick="pantallaRepasoGuia(${argJs(m.id)})">
+      ${iconoNinera(ICONO_REPASO_GUIA)}
+      <span><b>Repaso</b>${m.repaso.length === 1 ? 'Una situación' : `${m.repaso.length} situaciones`} para pensar qué harías</span></button>` : ''}
     ${m.obligatorio && e.completa && !e.firma_vigente ? '<button type="button" class="btn primary ancho" onclick="pantallaFirmaGuia()">Firmar la guía</button>' : ''}
   </main>`);
 }
@@ -344,9 +347,10 @@ async function pantallaLeccionGuia(moduloId, leccionId, { sittingId } = {}){
 async function marcarLeidaGuia(moduloId, leccionId, sittingId){
   const vigente = tomarTurnoNinera();
   const aviso = document.getElementById('guia-error');
-  let guia;
+  let guia, e = guiaEstadoNinera;
   try{
     guia = await cargarContenidoGuia();
+    if(vistaPreviaGuia) e = estadoVistaPreviaGuia(guia); // antes de sumar esta
     await guardarEnGuia('ninera_marcar_leida', { p_leccion_id: leccionId, p_version: guia.version });
   }catch(err){
     console.error('[guía] al marcar leída', err);
@@ -359,16 +363,77 @@ async function marcarLeidaGuia(moduloId, leccionId, sittingId){
   const m = guia.modulos.find(x => x.id === moduloId);
   const i = m.lecciones.findIndex(x => x.id === leccionId);
   const ultima = i === m.lecciones.length - 1;
-  // Con todo lo obligatorio leído (en cualquier orden: Protocolos se elige con botones), directo a firmar.
-  if(guiaEstadoNinera?.lecciones_ciclo) guiaEstadoNinera.lecciones_ciclo.push(leccionId);
-  const leidas = guiaEstadoNinera?.lecciones_ciclo || [];
-  if(m.obligatorio && (ultima || guia.modulos.every(x => !x.obligatorio || x.lecciones.every(l => leidas.includes(l.id))))){
-    const e = await cargarEstadoGuia().catch(() => null);
-    if(!vigente()) return;
-    if(e && e.completa && !e.firma_vigente) return pantallaFirmaGuia();
+  if(!e) e = await cargarEstadoGuia().catch(() => null);
+  if(!vigente()) return;
+  // Al leer la que faltaba (en cualquier orden: Protocolos se elige con botones) o la última, el repaso; de ahí, a firmar.
+  if(e){
+    const laQueFaltaba = !leidasGuia(m, e).has(leccionId);
+    [e.lecciones_ciclo, e.lecciones_leidas].forEach(l => { if(l && !l.includes(leccionId)) l.push(leccionId); });
+    if((ultima || laQueFaltaba) && moduloTerminadoGuia(m, e)) return (m.repaso || []).length ? pantallaRepasoGuia(moduloId) : terminarRepasoGuia(moduloId);
   }
   if(!ultima) return pantallaLeccionGuia(moduloId, m.lecciones[i + 1].id);
   return pantallaModuloGuia(moduloId);
+}
+
+/* ---- El repaso (Paulina, 28/12/2026: "tienen que estar, pero vistos de otra forma"; antes eran de opción múltiple) ----
+   Una tarjeta por situación: piensa qué haría, la toca y aparece qué hacer. No hay respuesta para elegir, no se guarda. */
+const ICONO_REPASO_GUIA = '<rect x="8" y="4" width="12" height="14" rx="2.5"/><path d="M5 8v10a3 3 0 0 0 3 3h8"/>';
+
+async function pantallaRepasoGuia(moduloId, n = 0){
+  const vigente = tomarTurnoNinera();
+  let guia;
+  try{
+    guia = await cargarContenidoGuia();
+  }catch(err){
+    console.error('[guía] al abrir el repaso', err);
+    toast(FALLA_ABRIR_GUIA, 'bad');
+    return;
+  }
+  if(!vigente()) return;
+  const m = guia.modulos.find(x => x.id === moduloId);
+  const t = m && (m.repaso || [])[n];
+  if(!t) return pantallaGuiaNinera();
+  const total = m.repaso.length;
+  marcarRuta('#guia');
+  pintar(`<main class="pantalla pantalla-guia">
+    ${cabeceraGuia('Repaso', `pantallaModuloGuia(${argJs(m.id)})`, `Volver a ${m.nombre}`)}
+    <p class="helper guia-paso">${escaparHtml(m.nombre)}, ${n + 1} de ${total}</p>
+    <div class="guia-progreso" aria-hidden="true">${m.repaso.map((_, k) => `<i${k <= n ? ' class="ok"' : ''}></i>`).join('')}</div>
+    <div class="repaso-tarjeta">
+      <button type="button" class="repaso-situacion" id="repaso-situacion" aria-expanded="false" onclick="darVueltaRepaso()">
+        <span>${t.situacion}</span><small id="repaso-pista">Piensa qué harías y toca la tarjeta.</small></button>
+      <div aria-live="polite" id="repaso-hacer"></div>
+    </div>
+    <button type="button" class="btn primary ancho" id="repaso-seguir" onclick="seguirRepasoGuia(${argJs(m.id)}, ${n})">Ver qué hacer</button>
+  </main>`);
+  document.getElementById('repaso-hacer').dataset.texto = t.hacer;
+  window.scrollTo(0, 0);
+}
+
+// Muestra qué hacer; el botón de abajo pasa a "Siguiente" (o "Listo" en la última). false: ya estaba a la vista.
+function darVueltaRepaso(){
+  const caja = document.getElementById('repaso-hacer');
+  if(!caja || caja.firstChild) return false;
+  caja.innerHTML = `<div class="repaso-hacer"><b>Qué hacer</b><p>${caja.dataset.texto}</p></div>`;
+  document.getElementById('repaso-situacion').setAttribute('aria-expanded', 'true');
+  document.getElementById('repaso-pista').hidden = true;
+  const puntos = document.querySelectorAll('.guia-progreso i');
+  document.getElementById('repaso-seguir').textContent = puntos[puntos.length - 1].classList.contains('ok') ? 'Listo' : 'Siguiente';
+  return true;
+}
+function seguirRepasoGuia(moduloId, n){
+  if(darVueltaRepaso()) return;
+  if(document.getElementById('repaso-seguir').textContent === 'Listo') return terminarRepasoGuia(moduloId);
+  avisarCambioBajoElDedo(); // la próxima trae "Ver qué hacer" en el mismo lugar
+  return pantallaRepasoGuia(moduloId, n + 1);
+}
+// Del repaso de un módulo obligatorio, con todo leído y sin firmar, a la firma; si no, de vuelta al módulo.
+async function terminarRepasoGuia(moduloId){
+  const vigente = tomarTurnoNinera();
+  avisarCambioBajoElDedo();
+  const [guia, e] = await Promise.all([cargarContenidoGuia(), cargarEstadoGuia()]).catch(() => []);
+  if(!vigente()) return;
+  return e && e.completa && !e.firma_vigente && guia.modulos.find(x => x.id === moduloId)?.obligatorio ? pantallaFirmaGuia() : pantallaModuloGuia(moduloId);
 }
 
 /* ---- Firma anual (decisiones 4.7): la declaración, el nombre tipeado y la firma dibujada con el dedo ---- */

@@ -73,17 +73,12 @@ td.n{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowra
 .src a{color:var(--muted)}
 .mark{align-self:flex-start;font:inherit;font-weight:600;font-size:.9rem;border:1.5px solid var(--accent);background:transparent;color:var(--accent);border-radius:999px;padding:8px 16px;cursor:pointer}
 .lesson.done .mark{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}
-.mark:focus-visible,.opt:focus-visible,.seg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mark:focus-visible,.seg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* repaso */
-.quiz{background:var(--paper);border:1px dashed var(--accent);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:16px}
-.q{display:flex;flex-direction:column;gap:8px}
-.q p{font-weight:600}
-.opts{display:flex;flex-direction:column;gap:6px}
-.opt{font:inherit;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer}
-.opt.right{background:var(--ok-soft);border-color:var(--ok)}
-.opt.wrong{background:var(--warn-soft);border-color:var(--warn)}
-.fb{font-size:.9rem;color:var(--muted)}
+/* repaso: la situación y qué hacer (en la app, tarjetas que se dan vuelta) */
+.repaso{background:var(--paper);border:1px dashed var(--accent);border-radius:14px;padding:18px}
+.repaso dt{font-weight:600}
+.repaso dd{margin:4px 0 14px}
 .emerg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .num{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column}
 .num b{font-family:var(--mono);font-size:1.5rem;color:var(--clay);user-select:all}
@@ -347,8 +342,7 @@ footer{margin-top:48px}
     <p class="key"><b>Esto es para cuando cuidás en un evento:</b> llegan muchas familias y a cada chico lo viene a buscar alguien.</p>
     <ul class="tarjetas">
       <li><b>Solo a sus padres</b> O a quien ellos te hayan avisado antes, con nombre.</li>
-      <li><b>Si viene otra persona que no estaba avisada</b> Aunque diga que es familiar, no lo entregues. Llamá a los padres y esperá a que te confirmen ellos.</li>
-      <li><b>Si un adulto llega en un estado en que no puede cuidarlo</b> Por ejemplo, alcoholizado: no te vayas. Llamá a Parents' Break enseguida.</li>
+      <li><b>Si viene otra persona que no estaba avisada</b> No lo entregues. Llamá a los padres y esperá a que te confirmen ellos.</li>
       <li><b>Si nadie lo viene a buscar</b> Quedate con el chico. Escribí y llamá a la familia y avisá a Parents' Break.</li>
     </ul>
     <button class="mark" type="button">Ya lo leí</button>
@@ -404,6 +398,14 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Alguien viene a buscar al chico y nadie te avisó.</dt>
+    <dd>No lo entregás. Llamás a los padres y esperás a que te confirmen ellos.</dd>
+    <dt>En la plaza no ves al chico que cuidás.</dt>
+    <dd>Lo buscás un minuto sin alejarte y pedís ayuda a la gente y a seguridad. Si no aparece en pocos minutos, llamás al 911.</dd>
+    <dt>Sentís olor a gas en la cocina.</dt>
+    <dd>Salís con los chicos sin tocar nada eléctrico ni prender fuego, y llamás desde afuera.</dd>
+  </dl>
 </section><section class="module " id="auxilios" data-group="Antes de ir" data-name="RCP y primeros auxilios" data-age="emergencias médicas" hidden>
   <div class="mhead"><span class="age">emergencias médicas</span><h2>RCP y primeros auxilios</h2><p>Leer no alcanza para hacer RCP bien: hay que practicarlo con un muñeco en un curso presencial. Esto te sirve para repasar.</p></div>
   <div class="emerg">
@@ -555,6 +557,20 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Un bebé de 6 meses no responde y no respira. ¿Cómo hacés las compresiones?</dt>
+    <dd>Con los dos pulgares rodeando el pecho, o con el talón de una mano. Con dos dedos no: no alcanza la profundidad.</dd>
+    <dt>¿A qué ritmo se hacen las compresiones?</dt>
+    <dd>100 a 120 por minuto, dejando que el pecho vuelva entre cada una.</dd>
+    <dt>Un chico se quemó la mano con agua caliente.</dt>
+    <dd>Agua fresca de la canilla al menos 5 minutos, y después tapás con algo limpio. Nunca hielo ni remedios caseros.</dd>
+    <dt>Un chico convulsiona con fiebre.</dt>
+    <dd>Lo ponés de costado, le protegés la cabeza y mirás el reloj. Nunca nada en la boca. Si dura más de 5 minutos, es la primera vez o le cuesta respirar, 911. Avisá siempre a la familia.</dd>
+    <dt>Un bebé de 8 meses se atraganta: no llora ni tose.</dt>
+    <dd>Pedís que alguien llame al 911. 5 golpes en la espalda y 5 compresiones en el pecho, y repetís hasta que salga o llegue la ayuda. Nunca en la panza. Si deja de responder, empezás RCP.</dd>
+    <dt>Un chico se tragó un producto de limpieza y está consciente.</dt>
+    <dd>Llamás al CIAT, 1722, y a la familia. No provoques el vómito: ellos te dicen qué hacer según el producto.</dd>
+  </dl>
 </section><section class="module " id="recien" data-group="Por edad" data-name="Recién nacidos" data-age="0 a 3 meses" hidden>
   <div class="mhead"><span class="age">0 a 3 meses</span><h2>Recién nacidos</h2></div>
   <details class="lesson" data-id="r1"><summary><span class="dot">1</span><span class="stitle"><b>Sueño seguro</b><small>La lección más importante del curso</small></span><span class="chev">›</span></summary>
@@ -562,14 +578,13 @@ footer{margin-top:48px}
     <p>La Academia Americana de Pediatría actualizó sus recomendaciones en 2022. Valen para todos los bebés hasta el año, en cada siesta y cada noche.</p>
     <figure><img src="guia/dibujos/sueno-seguro.svg" alt="Una cuna vista desde arriba: el bebé boca arriba, sin almohada, sin peluches y sin mantas sueltas" width="320" height="200" loading="lazy"><figcaption>Boca arriba y con la cuna vacía.</figcaption></figure>
     <ul>
-      <li><b>Boca arriba, siempre.</b> Aunque la familia diga que de costado duerme mejor, vos lo acostás boca arriba.</li>
+      <li><b>Boca arriba, siempre.</b> En la siesta y a la noche.</li>
       <li><b>Superficie firme y plana:</b> cuna, moisés o practicuna con una sábana ajustada.</li>
       <li><b>Cuna vacía:</b> sin almohada, peluches, chichoneras, mantas sueltas ni posicionadores.</li>
       <li><b>No dormir en superficies inclinadas.</b> Si se duerme en la silla del auto, el cochecito, la hamaca o el sillón, lo pasás a la cuna.</li>
       <li><b>Nunca te duermas con el bebé encima</b>, ni en la cama ni en el sillón.</li>
       <li><b>Sin calor de más:</b> una capa más de ropa que la que tenés vos, y la cabeza descubierta para dormir.</li>
     </ul>
-    <p class="key"><b>Si la familia te pide algo distinto</b> (dormir boca abajo, con almohada), hacelo con calma: "Prefiero acostarlo boca arriba, es lo que nos piden en Parents' Break". Y lo comentás con las chicas.</p>
     <p class="src">Fuente: <a href="https://www.healthychildren.org/Spanish/ages-stages/baby/sleep/Paginas/A-Parents-Guide-to-Safe-Sleep.aspx" target="_blank" rel="noopener">HealthyChildren.org (AAP)</a></p>
     <button class="mark" type="button">Ya lo leí</button>
   </div></details><details class="lesson" data-id="r2"><summary><span class="dot">2</span><span class="stitle"><b>El llanto y qué hacer</b><small>Por qué llora, cómo calmarlo, cómo calmarte vos</small></span><span class="chev">›</span></summary>
@@ -657,6 +672,18 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Un bebé de 2 meses se durmió en la hamaca.</dt>
+    <dd>Lo pasás a la cuna, boca arriba y sin nada alrededor. Las superficies inclinadas no son seguras para dormir.</dd>
+    <dt>Un bebé de 6 semanas tiene 38,2 °C y se ve bien.</dt>
+    <dd>Llamás a la familia ya mismo. En menores de 3 meses, con 38 °C o más lo tiene que ver un médico.</dd>
+    <dt>Hace una hora que el bebé llora, nada lo calma y te sentís desbordada.</dt>
+    <dd>Lo acostás seguro en la cuna, salís un momento y nos escribís. Un bebé llorando en su cuna está seguro. Nunca se sacude a un bebé.</dd>
+    <dt>Estás jugando con un recién nacido y empieza a dar vuelta la cara y a bostezar.</dt>
+    <dd>Bajás el ritmo: ya tuvo suficiente estímulo. Si está muy cansado, le cuesta dormirse.</dd>
+    <dt>¿A qué distancia de su cara conviene mostrarle cosas a un recién nacido?</dt>
+    <dd>A unos 20 a 30 cm: ahí es donde mejor ve colores y formas.</dd>
+  </dl>
 </section><section class="module " id="bebes" data-group="Por edad" data-name="Bebés" data-age="3 a 12 meses" hidden>
   <div class="mhead"><span class="age">3 a 12 meses</span><h2>Bebés</h2></div>
   <details class="lesson" data-id="e1"><summary><span class="dot">1</span><span class="stitle"><b>Qué hace un bebé en cada etapa</b><small>Para saber qué esperar</small></span><span class="chev">›</span></summary>
@@ -670,7 +697,7 @@ footer{margin-top:48px}
       </tbody>
     </table></div>
     <p><b>De 8 a 12 meses experimenta:</b> tira cosas para ver cómo caen, empuja todo fuera de la mesa y prueba todo lo que alcanza, incluidas tazas, platos y mascotas. Así aprende causa y efecto. Necesita lugares seguros para explorar y que vos lo mires todo el tiempo.</p>
-    <p class="key"><b>Vos no evaluás ni diagnosticás.</b> Cada bebé tiene su ritmo. Si algo te llama la atención, se lo contás a Parents' Break, no a la familia directamente.</p>
+    <p class="key"><b>Vos no evaluás ni diagnosticás.</b> Cada bebé tiene su ritmo. Si algo te llama la atención, se lo contás a Parents' Break.</p>
     <p class="src">Fuentes: <a href="https://raisingchildren.net.au/babies/play-learning/play-baby-development/thinking-play-babies" target="_blank" rel="noopener">Raising Children Network</a> y <a href="https://www.cdc.gov/ncbddd/actearly/milestones/" target="_blank" rel="noopener">CDC</a></p>
     <button class="mark" type="button">Ya lo leí</button>
   </div></details><details class="lesson" data-id="e2"><summary><span class="dot">3</span><span class="stitle"><b>La casa cuando empieza a moverse</b><small>Gatear, pararse, llevarse todo a la boca</small></span><span class="chev">›</span></summary>
@@ -726,6 +753,14 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Tenés que buscar algo y el bebé de 7 meses está en el cambiador.</dt>
+    <dd>Lo bajás al piso o lo llevás con vos. Un bebé que se da vuelta se cae en un segundo: nunca solo en alturas.</dd>
+    <dt>Un bebé de 10 meses tira la cuchara al piso una y otra vez.</dt>
+    <dd>Es normal: está aprendiendo causa y efecto. Entre los 8 y los 12 meses tira cosas para ver qué pasa.</dd>
+    <dt>¿Cuántos juguetes conviene ofrecerle a la vez a un bebé?</dt>
+    <dd>Pocos, y que elija él. Muchas opciones juntas lo abruman.</dd>
+  </dl>
 </section><section class="module " id="toddlers" data-group="Por edad" data-name="Toddlers" data-age="1 a 3 años" hidden>
   <div class="mhead"><span class="age">1 a 3 años</span><h2>Toddlers</h2></div>
   <details class="lesson" data-id="t1"><summary><span class="dot">1</span><span class="stitle"><b>Cómo es un chico de 2 a 3 años</b><small>Emociones, lenguaje, movimiento</small></span><span class="chev">›</span></summary>
@@ -814,6 +849,14 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Un chico de 3 años se tira al piso porque no quiere irse de la plaza.</dt>
+    <dd>Te quedás cerca, tranquila, y le ponés nombre a lo que siente. La regla no cambia.</dd>
+    <dt>Un chico que está dejando el pañal se hace pis jugando.</dt>
+    <dd>Limpiás con calma y le decís que no importa. Los accidentes son parte del aprendizaje.</dd>
+    <dt>Un chico de 1 año dice "perro". ¿Qué le contestás para ayudarlo a hablar?</dt>
+    <dd>"Sí, perro grande". Repetir lo que dice y agregar una palabra le amplía el lenguaje.</dd>
+  </dl>
 </section><section class="module " id="preescolares" data-group="Por edad" data-name="Preescolares" data-age="3 a 5 años" hidden>
   <div class="mhead"><span class="age">3 a 5 años</span><h2>Preescolares</h2></div>
   <details class="lesson" data-id="p1"><summary><span class="dot">1</span><span class="stitle"><b>Cómo es un chico de 3 a 4 años</b><small>Preguntas, amigos, juego de roles</small></span><span class="chev">›</span></summary>
@@ -867,6 +910,10 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Una nena de 4 años tiene miedo de que haya un monstruo en el placard.</dt>
+    <dd>Le das importancia a lo que siente y la tranquilizás. A esta edad es común tenerles miedo a cosas imaginarias, y para ella es real.</dd>
+  </dl>
 </section><section class="module " id="escolar" data-group="Por edad" data-name="Edad escolar" data-age="5 a 8 años" hidden>
   <div class="mhead"><span class="age">5 a 8 años</span><h2>Edad escolar</h2></div>
   <details class="lesson" data-id="s1"><summary><span class="dot">1</span><span class="stitle"><b>Por qué el juego sigue siendo clave</b><small>Aunque ya vayan a la escuela</small></span><span class="chev">›</span></summary>
@@ -923,6 +970,12 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Falta poco para que el chico de 7 años se duerma y quiere jugar a la tablet.</dt>
+    <dd>Le proponés un cuento o un juego tranquilo. Con pantallas en la última hora cuesta más dormirse.</dd>
+    <dt>¿Cómo cortás la pantalla sin pelea?</dt>
+    <dd>Avisás antes y usás un corte natural, como el final del capítulo, o un temporizador.</dd>
+  </dl>
 </section><section class="module " id="preteens" data-group="Por edad" data-name="Preadolescentes" data-age="9 a 12 años" hidden>
   <div class="mhead"><span class="age">9 a 12 años</span><h2>Preadolescentes</h2></div>
   <details class="lesson" data-id="y1"><summary><span class="dot">1</span><span class="stitle"><b>Qué les está pasando</b><small>Cambios sociales y emocionales</small></span><span class="chev">›</span></summary>
@@ -947,7 +1000,7 @@ footer{margin-top:48px}
       <li><b>Ayudalo con las peleas:</b> con hermanos o amigos, enseñale a calmarse primero y después a resolver.</li>
       <li><b>Reglas de la familia, claras:</b> horarios, celular, salidas, quién puede venir. Si duda, "le pregunto a tus papás".</li>
     </ul>
-    <p class="alarm"><b>Si te cuenta algo que te preocupa</b> (que alguien lo molesta, algo que vio o le escribieron en internet, que se siente muy mal), escuchalo con calma, no prometas guardar el secreto y contáselo a Parents' Break ese mismo día. Nosotras vemos con la familia cómo seguir.</p>
+    <p class="alarm"><b>Si te cuenta algo que te preocupa</b> (que alguien lo molesta, algo que vio o le escribieron en internet, que se siente muy mal), escuchalo con calma, no prometas guardar el secreto y contáselo a Parents' Break ese mismo día. Nosotras seguimos desde ahí.</p>
     <p class="src">Fuente: <a href="https://raisingchildren.net.au/pre-teens/development/social-emotional-development/social-emotional-changes-9-15-years" target="_blank" rel="noopener">Raising Children Network</a></p>
     <button class="mark" type="button">Ya lo leí</button>
   </div></details><details class="lesson" data-id="act-y"><summary><span class="dot"></span><span class="stitle"><b>Actividades para 9 a 12 años</b><small>Proponer, no imponer</small></span><span class="chev">›</span></summary>
@@ -967,6 +1020,10 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Una nena de 11 te cuenta que alguien le manda mensajes que la hacen sentir mal, y te pide que no le digas a nadie.</dt>
+    <dd>La escuchás con calma y sin juzgar, no le prometés guardar el secreto y nos avisás ese mismo día.</dd>
+  </dl>
 </section><section class="module need" id="autismo" data-group="Necesidades especiales" data-name="Autismo" data-age="todas las edades" hidden>
   <div class="mhead"><span class="age">todas las edades</span><h2>Autismo</h2><p>Cada chico autista es distinto. La mejor guía siempre es su familia: preguntá cómo se comunica, qué lo calma y qué lo altera antes de quedarte sola.</p></div>
   <details class="lesson" data-id="a1"><summary><span class="dot">1</span><span class="stitle"><b>Cómo se comunican</b><small>Entender lo que te quiere decir</small></span><span class="chev">›</span></summary>
@@ -1011,6 +1068,14 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Un chico autista repite "¿querés agua?" varias veces.</dt>
+    <dd>Le ofrecés agua: puede ser su forma de pedirla. Repetir frases muchas veces es una manera de comunicarse.</dd>
+    <dt>Le pedís algo a un chico autista y no responde enseguida.</dt>
+    <dd>Le das unos 10 segundos para procesarlo. Una instrucción por vez.</dd>
+    <dt>El chico aletea las manos cuando está contento.</dt>
+    <dd>Lo dejás: lo ayuda a regularse. No hay que frenarlo si no es peligroso.</dd>
+  </dl>
 </section><section class="module need" id="tdah" data-group="Necesidades especiales" data-name="TDAH" data-age="todas las edades" hidden>
   <div class="mhead"><span class="age">todas las edades</span><h2>TDAH</h2><p>El trastorno por déficit de atención con hiperactividad hace que al chico le cueste concentrarse, quedarse quieto, esperar o manejar sus emociones. No es falta de ganas ni mala conducta.</p></div>
   <details class="lesson" data-id="h1"><summary><span class="dot">1</span><span class="stitle"><b>Cómo ayudar a un chico con TDAH</b><small>Instrucciones, rutinas y energía</small></span><span class="chev">›</span></summary>
@@ -1044,6 +1109,12 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Un chico con TDAH tiene que hacer los deberes y no se concentra.</dt>
+    <dd>Ratos cortos con un temporizador, pausas para moverse y menos distracciones.</dd>
+    <dt>¿Cómo le das instrucciones a un chico con TDAH?</dt>
+    <dd>Cortas, claras y de a una. Si hace falta, le mostrás cómo.</dd>
+  </dl>
 </section><section class="module need" id="discapacidad" data-group="Necesidades especiales" data-name="Discapacidad" data-age="todas las edades" hidden>
   <div class="mhead"><span class="age">todas las edades</span><h2>Discapacidad</h2><p>Cada discapacidad es distinta: física, intelectual, sensorial o varias juntas. Antes del sitting pedile a la familia que te explique cuidados específicos (cómo moverlo, cómo come, qué aparatos usa) y que te muestre cómo hacerlo.</p></div>
   <details class="lesson" data-id="d1"><summary><span class="dot">1</span><span class="stitle"><b>Jugar con un chico con discapacidad</b><small>Que disfrute y se sienta capaz</small></span><span class="chev">›</span></summary>
@@ -1078,6 +1149,12 @@ footer{margin-top:48px}
     <button class="mark" type="button">Ya lo leí</button>
   </div></details>
   <nav class="next"></nav>
+  <dl class="repaso">
+    <dt>Estás ayudando a un chico con discapacidad a ponerse las medias.</dt>
+    <dd>Lo dividís en pasos chicos, lo ayudás cada vez menos y lo felicitás cuando lo logra.</dd>
+    <dt>En la plaza, otros chicos dejan de lado al chico que cuidás.</dt>
+    <dd>Intervenís, y se lo contás a la familia y a nosotras.</dd>
+  </dl>
 </section>
 <section class="module adm" id="recibidas" data-group="Para Parents' Break" data-name="Fichas recibidas" data-age="solo admins" hidden>
   <div class="mhead"><span class="age">Solo para Parents' Break</span><h2>Fichas recibidas</h2><p>Las fichas que mandan las niñeras, de la más nueva a la más vieja. Copiala y mandásela por WhatsApp a la próxima niñera que vaya a esa familia.</p></div>
@@ -1091,7 +1168,6 @@ footer{margin-top:48px}
 </main>
 </div>
 <script>
-const QUIZ={};
 const KIT={"sopa": ["UGPPMJHFHV", "CUAAJSRLPA", "JVCTDSPOFC", "LEROOOEBCA", "TULLMVRRUP", "CCIRCBRMJU", "PLLJNMOOAP", "MOEFVDRNBG", "JROSOEHONN", "RONCFPNTIE"], "words": ["PERRO", "GATO", "LORO", "VACA", "PATO", "OSO", "LEON", "MONO"], "maze": [[[0, 0, 1, 1], [1, 0, 0, 1], [1, 1, 0, 0], [1, 1, 0, 0], [1, 0, 0, 0], [1, 0, 1, 0], [1, 0, 0, 1], [1, 0, 1, 0], [1, 0, 0, 1], [1, 0, 1, 0]], [[0, 0, 1, 1], [0, 1, 0, 1], [1, 1, 1, 0], [1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 0, 1], [0, 1, 1, 0], [0, 1, 0, 1], [0, 1, 1, 0], [0, 0, 1, 1]], [[0, 1, 0, 1], [1, 1, 0, 0], [1, 0, 1, 0], [0, 0, 1, 1], [1, 0, 1, 1], [1, 0, 0, 1], [1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0], [0, 1, 1, 0]], [[1, 0, 1, 1], [1, 0, 0, 1], [0, 1, 1, 0], [0, 0, 1, 1], [0, 0, 1, 1], [0, 1, 0, 1], [1, 0, 1, 0], [1, 1, 0, 1], [1, 1, 0, 0], [1, 0, 1, 0]], [[0, 0, 0, 1], [0, 1, 1, 0], [1, 1, 0, 1], [0, 0, 1, 0], [0, 0, 0, 1], [1, 1, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0], [1, 1, 0, 0], [0, 0, 1, 0]], [[0, 1, 0, 1], [1, 0, 1, 0], [1, 0, 0, 1], [0, 1, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0], [1, 0, 1, 0], [1, 0, 0, 1], [1, 1, 0, 0], [0, 1, 1, 0]], [[1, 0, 1, 1], [0, 0, 1, 1], [0, 0, 0, 1], [1, 0, 1, 0], [1, 0, 0, 1], [1, 1, 0, 0], [0, 1, 1, 0], [0, 0, 1, 1], [1, 1, 0, 1], [1, 0, 1, 0]], [[0, 0, 0, 1], [0, 1, 1, 0], [0, 1, 1, 1], [0, 0, 1, 1], [0, 0, 0, 1], [1, 1, 0, 0], [1, 0, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0], [0, 0, 1, 0]], [[0, 1, 0, 1], [1, 1, 0, 0], [1, 1, 0, 0], [0, 1, 1, 0], [0, 1, 1, 1], [1, 0, 0, 1], [0, 0, 1, 0], [1, 0, 0, 1], [1, 0, 1, 0], [0, 0, 1, 1]], [[1, 0, 0, 1], [1, 0, 1, 0], [1, 0, 0, 1], [1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 1, 0], [0, 0, 1, 1], [0, 0, 1, 1], [0, 1, 0, 1], [0, 1, 1, 0]], [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 1, 1], [1, 1, 0, 1], [1, 1, 0, 0], [0, 1, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0], [1, 0, 1, 0]], [[0, 1, 1, 1], [0, 1, 0, 1], [0, 1, 1, 0], [0, 1, 0, 1], [1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0], [1, 1, 0, 0], [0, 0, 1, 0]]]};
 const KEY="pb-curso-v1", DRAFT="pb-ficha-borrador";
 const $=s=>document.querySelector(s);
@@ -1155,18 +1231,6 @@ document.querySelectorAll(".lesson").forEach(l=>{
   l.querySelector(".mark").addEventListener("click",()=>{
     const id=l.dataset.id;if(done[id])delete done[id];else done[id]=1;store.set(KEY,done);render();
     if(done[id]){l.open=false;const nx=l.nextElementSibling;if(nx&&nx.matches(".lesson"))nx.open=true}
-  });
-});
-
-/* ---------- repasos ---------- */
-document.querySelectorAll("[data-quiz]").forEach(box=>{
-  (QUIZ[box.dataset.quiz]||[]).forEach(item=>{
-    const q=el("div","q");q.appendChild(el("p",null,item.q));
-    const opts=el("div","opts"),fb=el("span","fb");fb.setAttribute("aria-live","polite");
-    item.o.forEach((txt,i)=>{const b=el("button","opt",txt);b.type="button";
-      b.addEventListener("click",()=>{opts.querySelectorAll(".opt").forEach(x=>x.classList.remove("right","wrong"));b.classList.add(i===item.a?"right":"wrong");fb.textContent=(i===item.a?"Bien. ":"No es esa. ")+item.e});
-      opts.appendChild(b)});
-    q.append(opts,fb);box.appendChild(q);
   });
 });
 

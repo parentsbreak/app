@@ -170,7 +170,7 @@ paths:
   (solo faltan sus dos RPC; lo de las etapas 2 y 3 anda).
 - `tests/ninera-guia.spec.js` (02/11/2026, etapa 4): la guía en la app de niñeras: tarjeta del inicio (nueva, con plazo, "Seguir",
   "Ya leíste todo", gracia y vencida, al día), el índice por grupo, "Ya lo leí" (cuerpo exacto, la siguiente, falla, doble toque),
-  las 49 lecciones pintadas sin nada que se ejecute, las categorías de Protocolos y los dibujos, la firma con el dedo (faltas, subida y RPC exactas,
+  las 49 lecciones pintadas sin nada que se ejecute, las categorías de Protocolos y los dibujos, el repaso en tarjetas (y que la guía no opine sobre las familias), la firma con el dedo (faltas, subida y RPC exactas,
   falla al subir o al firmar, doble toque, "Borrar"), `#guia` desde un push, base sin migrar 'etapa4', RCP en el Perfil y 390 px.
   `tests/guia-panel.spec.js`: "Elegir niñeras" (marca sin casilla, `ninera_sin_guia` al mandar, aviso en "Asignar"), "Asignar" de
   "Pedidos en curso", la marca "Sin guía" de la lista y las filas "Guía" y "RCP presencial" de la ficha (links firmados, escape,

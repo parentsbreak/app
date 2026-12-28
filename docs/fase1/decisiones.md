@@ -832,6 +832,10 @@ en la fase 1 (SQL).
 - Cambió el 28/12/2026 (Paulina, al probar la app; migración `20270104_guia_sin_repasos`): sin repasos con preguntas en ningún módulo
   ("Guía completa" es haber leído las obligatorias), Protocolos por categorías con botones, dibujos en las lecciones
   (`ninera/guia/dibujos/`), lo del INAU en una sola línea. Lo de abajo sobre los repasos queda como historia.
+- Ese mismo día Paulina aclaró que los repasos van, "vistos de otra forma": tarjetas para dar vuelta (la situación y, al tocarla,
+  qué hacer), sin opciones ni puntaje. Salen al terminar cada módulo y desde su índice; no se guardan y no son requisito para
+  firmar (`repaso: [{ situacion, hacer }]`). Y la guía no opina sobre las familias: salió lo del adulto alcoholizado y "aunque la
+  familia diga". La versión sigue siendo 2026.12: no hay nada nuevo para volver a leer.
 - `ninera/guia/contenido.json`: `{ version, modulos: [{ id, nombre, grupo, edad, obligatorio,
   lecciones: [{ id, titulo, subtitulo, html }], repaso: [{ q, o, a, e }] }] }`. Se arma a partir
   de `guia-original.html` con un script (`scripts/guia-desde-html.mjs`, se corre una vez y queda

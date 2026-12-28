@@ -35,7 +35,7 @@
           "titulo": "Cuidado en eventos",
           "subtitulo": "Quién puede retirar al chico",
           "dibujo": "eventos",
-          "html": "<p class=\"key\"><b>Esto es para cuando cuidás en un evento:</b> llegan muchas familias y a cada chico lo viene a buscar alguien.</p>\n    <ul class=\"tarjetas\">\n      <li><b>Solo a sus padres</b> O a quien ellos te hayan avisado antes, con nombre.</li>\n      <li><b>Si viene otra persona que no estaba avisada</b> Aunque diga que es familiar, no lo entregues. Llamá a los padres y esperá a que te confirmen ellos.</li>\n      <li><b>Si un adulto llega en un estado en que no puede cuidarlo</b> Por ejemplo, alcoholizado: no te vayas. Llamá a Parents' Break enseguida.</li>\n      <li><b>Si nadie lo viene a buscar</b> Quedate con el chico. Escribí y llamá a la familia y avisá a Parents' Break.</li>\n    </ul>"
+          "html": "<p class=\"key\"><b>Esto es para cuando cuidás en un evento:</b> llegan muchas familias y a cada chico lo viene a buscar alguien.</p>\n    <ul class=\"tarjetas\">\n      <li><b>Solo a sus padres</b> O a quien ellos te hayan avisado antes, con nombre.</li>\n      <li><b>Si viene otra persona que no estaba avisada</b> No lo entregues. Llamá a los padres y esperá a que te confirmen ellos.</li>\n      <li><b>Si nadie lo viene a buscar</b> Quedate con el chico. Escribí y llamá a la familia y avisá a Parents' Break.</li>\n    </ul>"
         },
         {
           "id": "pr9",
@@ -64,6 +64,20 @@
           "subtitulo": "Cómo dejar la casa y contar el sitting",
           "dibujo": "terminar",
           "html": "<ul class=\"tarjetas lista\">\n      <li><b>La casa como la encontraste</b> Juguetes guardados, cocina limpia si la usaste.</li>\n      <li><b>Contale a la familia cómo fue</b> Qué comió, si durmió, qué hicieron, si pasó algo.</li>\n      <li><b>Golpes, fiebre o situaciones raras</b> Se cuentan aunque ya esté todo bien.</li>\n      <li><b>Avisá a Parents' Break</b> A qué hora terminaste.</li>\n    </ul>"
+        }
+      ],
+      "repaso": [
+        {
+          "situacion": "Alguien viene a buscar al chico y nadie te avisó.",
+          "hacer": "No lo entregás. Llamás a los padres y esperás a que te confirmen ellos."
+        },
+        {
+          "situacion": "En la plaza no ves al chico que cuidás.",
+          "hacer": "Lo buscás un minuto sin alejarte y pedís ayuda a la gente y a seguridad. Si no aparece en pocos minutos, llamás al 911."
+        },
+        {
+          "situacion": "Sentís olor a gas en la cocina.",
+          "hacer": "Salís con los chicos sin tocar nada eléctrico ni prender fuego, y llamás desde afuera."
         }
       ]
     },
@@ -153,6 +167,32 @@
           "subtitulo": "Lo más común en la plaza",
           "html": "<ul class=\"tarjetas\">\n      <li><b>Abeja</b> Sacá el aguijón raspando con una tarjeta, sin apretar. Frío envuelto. Mirá las señales de alergia grave.</li>\n      <li><b>Mordedura de perro o gato</b> Lavá bien con agua y jabón, apretá si sangra, tapá y avisá a la familia: siempre la tiene que ver un médico.</li>\n      <li><b>Se le salió un diente de leche</b> Apretá con una gasa si sangra. No se vuelve a poner.</li>\n      <li><b>Se le salió un diente definitivo</b> (chicos de 6 años en adelante): agarralo de la parte blanca, sin tocar la raíz ni frotarlo, guardalo en leche y consulta urgente con la familia.</li>\n    </ul>"
         }
+      ],
+      "repaso": [
+        {
+          "situacion": "Un bebé de 6 meses no responde y no respira. ¿Cómo hacés las compresiones?",
+          "hacer": "Con los dos pulgares rodeando el pecho, o con el talón de una mano. Con dos dedos no: no alcanza la profundidad."
+        },
+        {
+          "situacion": "¿A qué ritmo se hacen las compresiones?",
+          "hacer": "100 a 120 por minuto, dejando que el pecho vuelva entre cada una."
+        },
+        {
+          "situacion": "Un chico se quemó la mano con agua caliente.",
+          "hacer": "Agua fresca de la canilla al menos 5 minutos, y después tapás con algo limpio. Nunca hielo ni remedios caseros."
+        },
+        {
+          "situacion": "Un chico convulsiona con fiebre.",
+          "hacer": "Lo ponés de costado, le protegés la cabeza y mirás el reloj. Nunca nada en la boca. Si dura más de 5 minutos, es la primera vez o le cuesta respirar, 911. Avisá siempre a la familia."
+        },
+        {
+          "situacion": "Un bebé de 8 meses se atraganta: no llora ni tose.",
+          "hacer": "Pedís que alguien llame al 911. 5 golpes en la espalda y 5 compresiones en el pecho, y repetís hasta que salga o llegue la ayuda. Nunca en la panza. Si deja de responder, empezás RCP."
+        },
+        {
+          "situacion": "Un chico se tragó un producto de limpieza y está consciente.",
+          "hacer": "Llamás al CIAT, 1722, y a la familia. No provoques el vómito: ellos te dicen qué hacer según el producto."
+        }
       ]
     },
     {
@@ -167,7 +207,7 @@
           "id": "r1",
           "titulo": "Sueño seguro",
           "subtitulo": "La lección más importante del curso",
-          "html": "<p>La Academia Americana de Pediatría actualizó sus recomendaciones en 2022. Valen para todos los bebés hasta el año, en cada siesta y cada noche.</p>\n    <figure><img src=\"guia/dibujos/sueno-seguro.svg\" alt=\"Una cuna vista desde arriba: el bebé boca arriba, sin almohada, sin peluches y sin mantas sueltas\" width=\"320\" height=\"200\" loading=\"lazy\"><figcaption>Boca arriba y con la cuna vacía.</figcaption></figure>\n    <ul>\n      <li><b>Boca arriba, siempre.</b> Aunque la familia diga que de costado duerme mejor, vos lo acostás boca arriba.</li>\n      <li><b>Superficie firme y plana:</b> cuna, moisés o practicuna con una sábana ajustada.</li>\n      <li><b>Cuna vacía:</b> sin almohada, peluches, chichoneras, mantas sueltas ni posicionadores.</li>\n      <li><b>No dormir en superficies inclinadas.</b> Si se duerme en la silla del auto, el cochecito, la hamaca o el sillón, lo pasás a la cuna.</li>\n      <li><b>Nunca te duermas con el bebé encima</b>, ni en la cama ni en el sillón.</li>\n      <li><b>Sin calor de más:</b> una capa más de ropa que la que tenés vos, y la cabeza descubierta para dormir.</li>\n    </ul>\n    <p class=\"key\"><b>Si la familia te pide algo distinto</b> (dormir boca abajo, con almohada), hacelo con calma: \"Prefiero acostarlo boca arriba, es lo que nos piden en Parents' Break\". Y lo comentás con las chicas.</p>\n    <p class=\"src\">Fuente: <a href=\"https://www.healthychildren.org/Spanish/ages-stages/baby/sleep/Paginas/A-Parents-Guide-to-Safe-Sleep.aspx\" target=\"_blank\" rel=\"noopener\">HealthyChildren.org (AAP)</a></p>"
+          "html": "<p>La Academia Americana de Pediatría actualizó sus recomendaciones en 2022. Valen para todos los bebés hasta el año, en cada siesta y cada noche.</p>\n    <figure><img src=\"guia/dibujos/sueno-seguro.svg\" alt=\"Una cuna vista desde arriba: el bebé boca arriba, sin almohada, sin peluches y sin mantas sueltas\" width=\"320\" height=\"200\" loading=\"lazy\"><figcaption>Boca arriba y con la cuna vacía.</figcaption></figure>\n    <ul>\n      <li><b>Boca arriba, siempre.</b> En la siesta y a la noche.</li>\n      <li><b>Superficie firme y plana:</b> cuna, moisés o practicuna con una sábana ajustada.</li>\n      <li><b>Cuna vacía:</b> sin almohada, peluches, chichoneras, mantas sueltas ni posicionadores.</li>\n      <li><b>No dormir en superficies inclinadas.</b> Si se duerme en la silla del auto, el cochecito, la hamaca o el sillón, lo pasás a la cuna.</li>\n      <li><b>Nunca te duermas con el bebé encima</b>, ni en la cama ni en el sillón.</li>\n      <li><b>Sin calor de más:</b> una capa más de ropa que la que tenés vos, y la cabeza descubierta para dormir.</li>\n    </ul>\n    <p class=\"src\">Fuente: <a href=\"https://www.healthychildren.org/Spanish/ages-stages/baby/sleep/Paginas/A-Parents-Guide-to-Safe-Sleep.aspx\" target=\"_blank\" rel=\"noopener\">HealthyChildren.org (AAP)</a></p>"
         },
         {
           "id": "r2",
@@ -193,6 +233,28 @@
           "subtitulo": "Qué proponer a un recién nacido",
           "html": "<h3>Por qué importa el juego</h3>\n    <p>El juego ayuda al desarrollo cognitivo del recién nacido: su capacidad de pensar, entender, comunicarse, recordar, imaginar y anticipar lo que va a pasar.</p>\n    <p>A esta edad jugar es interactuar con el bebé y responder a sus señales. Cada vez que le contestás, su cerebro arma millones de conexiones nuevas.</p>\n    <p>En esos intercambios también aprende cómo es el mundo: si es un lugar seguro, si lo quieren y quiénes lo quieren. Un bebé que se siente seguro y querido se anima a seguir explorando, y eso le hace bien a su cerebro.</p>\n    <p>El vínculo cálido con las personas que lo cuidan es la base de todo lo que va a aprender. Mientras estás con él, vos sos parte de ese vínculo.</p>\n    <h3>Qué esperar a esta edad</h3>\n    <ul>\n      <li>Aprende muchísimo y muy rápido.</li>\n      <li>Desde que nace empieza a reconocer voces y a reaccionar a ellas.</li>\n      <li>Le fascinan las caras: te mira fijo, sobre todo cuando le hablás. Así aprende a recordar cómo son y cómo suenan las personas.</li>\n      <li>Puede quedarse mucho rato mirando un móvil de colores arriba de la cuna. Parece simple, pero está aprendiendo qué es el movimiento y qué son los colores.</li>\n      <li>Quiere conocer el mundo, pero de a poco. Mucha gente, mucho ruido o muchas actividades juntas lo agotan, y a veces queda tan cansado que no se puede dormir. Estate atenta a las señales de cansancio: bostezos, frotarse los ojos, dar vuelta la cara, ponerse molesto.</li>\n    </ul>\n    <h3>Ideas de juego</h3>\n    <p>Conviene probar actividades variadas: cada una le da una forma distinta de aprender sobre el mundo.</p>\n    <ul>\n      <li>Hablale seguido, tenelo en brazos y miralo a los ojos.</li>\n      <li>Leele, decile versitos o cantale. Repetir la misma canción, rima o cuento está muy bien: la repetición es una de las formas en que aprenden los bebés.</li>\n      <li>Hacé caras. Se juega desde que nace: si sacás la lengua o hacés una \"O\" con la boca, algunos bebés te imitan.</li>\n      <li>Mostrale cosas para mirar a unos 20 a 30 cm de su cara, por ejemplo libros o un gimnasio de bebé con colores y formas distintas.</li>\n      <li>Cuando ya tiene unas semanas, ofrecele un peluche blandito o un sonajero para que intente alcanzarlo y tocarlo.</li>\n      <li>Hamacalo suave, acaricialo o hacele masajitos. Podés tocarle los dedos de las manos y los pies y jugar a nombrarlos.</li>\n      <li>Escuchen juntos sonidos distintos: campanitas de viento, pájaros, distintos tipos de música.</li>\n      <li>Salgan a explorar: una vuelta o una plaza con el bebé en el cochecito.</li>\n    </ul>\n    <h3>Dejá que el bebé guíe</h3>\n    <p>Seguí lo que a él le interesa. Si está fascinado tocando un osito de peluche, sumate: \"Sí, el osito es suave\". Si no le interesa lo que le proponés o está muy cansado para jugar, cambiá de actividad.</p>\n    <p class=\"key\"><b>Cada bebé tiene su temperamento.</b> Con algunos hay que presentar las cosas nuevas despacio y con suavidad, para que no se abrumen.</p>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/newborns/play-learning/play-ideas/thinking-play-newborns\" target=\"_blank\" rel=\"noopener\">Raising Children Network, juego y desarrollo en recién nacidos</a></p>"
         }
+      ],
+      "repaso": [
+        {
+          "situacion": "Un bebé de 2 meses se durmió en la hamaca.",
+          "hacer": "Lo pasás a la cuna, boca arriba y sin nada alrededor. Las superficies inclinadas no son seguras para dormir."
+        },
+        {
+          "situacion": "Un bebé de 6 semanas tiene 38,2 °C y se ve bien.",
+          "hacer": "Llamás a la familia ya mismo. En menores de 3 meses, con 38 °C o más lo tiene que ver un médico."
+        },
+        {
+          "situacion": "Hace una hora que el bebé llora, nada lo calma y te sentís desbordada.",
+          "hacer": "Lo acostás seguro en la cuna, salís un momento y nos escribís. Un bebé llorando en su cuna está seguro. Nunca se sacude a un bebé."
+        },
+        {
+          "situacion": "Estás jugando con un recién nacido y empieza a dar vuelta la cara y a bostezar.",
+          "hacer": "Bajás el ritmo: ya tuvo suficiente estímulo. Si está muy cansado, le cuesta dormirse."
+        },
+        {
+          "situacion": "¿A qué distancia de su cara conviene mostrarle cosas a un recién nacido?",
+          "hacer": "A unos 20 a 30 cm: ahí es donde mejor ve colores y formas."
+        }
       ]
     },
     {
@@ -207,7 +269,7 @@
           "id": "e1",
           "titulo": "Qué hace un bebé en cada etapa",
           "subtitulo": "Para saber qué esperar",
-          "html": "<div class=\"table\"><table>\n      <thead><tr><th>Edad</th><th>Lo que suele hacer</th></tr></thead>\n      <tbody>\n        <tr><td class=\"n\">3 a 6 m</td><td>Hace ruiditos y te responde cuando le hablás, le sonríe a su reflejo en el espejo, agarra cosas y se las lleva a la boca.</td></tr>\n        <tr><td class=\"n\">6 a 9 m</td><td>Dice \"mamá\" o \"papá\" sin saber a quién, imita sonidos como \"ma\", \"ba\" y \"da\", reacciona a su nombre, sostiene la mamadera o come con la mano. Desde los 8 meses mira lo que le nombrás.</td></tr>\n        <tr><td class=\"n\">9 a 12 m</td><td>Dice \"mamá\" y \"papá\" a la persona correcta, entiende pedidos simples (\"dame el auto\"), hace caras o ruidos para hacerte reír, le encantan los juegos y cuentos que se repiten.</td></tr>\n      </tbody>\n    </table></div>\n    <p><b>De 8 a 12 meses experimenta:</b> tira cosas para ver cómo caen, empuja todo fuera de la mesa y prueba todo lo que alcanza, incluidas tazas, platos y mascotas. Así aprende causa y efecto. Necesita lugares seguros para explorar y que vos lo mires todo el tiempo.</p>\n    <p class=\"key\"><b>Vos no evaluás ni diagnosticás.</b> Cada bebé tiene su ritmo. Si algo te llama la atención, se lo contás a Parents' Break, no a la familia directamente.</p>\n    <p class=\"src\">Fuentes: <a href=\"https://raisingchildren.net.au/babies/play-learning/play-baby-development/thinking-play-babies\" target=\"_blank\" rel=\"noopener\">Raising Children Network</a> y <a href=\"https://www.cdc.gov/ncbddd/actearly/milestones/\" target=\"_blank\" rel=\"noopener\">CDC</a></p>"
+          "html": "<div class=\"table\"><table>\n      <thead><tr><th>Edad</th><th>Lo que suele hacer</th></tr></thead>\n      <tbody>\n        <tr><td class=\"n\">3 a 6 m</td><td>Hace ruiditos y te responde cuando le hablás, le sonríe a su reflejo en el espejo, agarra cosas y se las lleva a la boca.</td></tr>\n        <tr><td class=\"n\">6 a 9 m</td><td>Dice \"mamá\" o \"papá\" sin saber a quién, imita sonidos como \"ma\", \"ba\" y \"da\", reacciona a su nombre, sostiene la mamadera o come con la mano. Desde los 8 meses mira lo que le nombrás.</td></tr>\n        <tr><td class=\"n\">9 a 12 m</td><td>Dice \"mamá\" y \"papá\" a la persona correcta, entiende pedidos simples (\"dame el auto\"), hace caras o ruidos para hacerte reír, le encantan los juegos y cuentos que se repiten.</td></tr>\n      </tbody>\n    </table></div>\n    <p><b>De 8 a 12 meses experimenta:</b> tira cosas para ver cómo caen, empuja todo fuera de la mesa y prueba todo lo que alcanza, incluidas tazas, platos y mascotas. Así aprende causa y efecto. Necesita lugares seguros para explorar y que vos lo mires todo el tiempo.</p>\n    <p class=\"key\"><b>Vos no evaluás ni diagnosticás.</b> Cada bebé tiene su ritmo. Si algo te llama la atención, se lo contás a Parents' Break.</p>\n    <p class=\"src\">Fuentes: <a href=\"https://raisingchildren.net.au/babies/play-learning/play-baby-development/thinking-play-babies\" target=\"_blank\" rel=\"noopener\">Raising Children Network</a> y <a href=\"https://www.cdc.gov/ncbddd/actearly/milestones/\" target=\"_blank\" rel=\"noopener\">CDC</a></p>"
         },
         {
           "id": "b2",
@@ -232,6 +294,20 @@
           "titulo": "Actividades y juego",
           "subtitulo": "Ideas de 3 a 12 meses",
           "html": "<p>El juego de ida y vuelta le enseña cómo funciona el mundo. Jugar a \"¿dónde está? ¡acá está!\" le muestra que alguien que desaparece vuelve. Jugar con él también le dice que es importante, y eso le da confianza para seguir explorando.</p>\n    <h3>De 3 a 6 meses</h3>\n    <ul>\n      <li>Libros, canciones y versitos. Los libros de tela con texturas, solapas o títeres son ideales.</li>\n      <li>Pelotas de distintos tipos para agarrar, soltar y hacer rodar.</li>\n      <li>Sonajeros, campanitas y juguetes que hacen ruido.</li>\n      <li>Juguetes alrededor suyo para que se estire y se mueva a buscarlos.</li>\n    </ul>\n    <h3>De 6 a 12 meses</h3>\n    <ul>\n      <li>En el baño: juguetes para hundir, llenar, flotar y vaciar. Sirven envases de plástico limpios.</li>\n      <li>Juguetes con botones para apretar, cosas para sacudir y golpear.</li>\n      <li>Bloques para apilar y juguetes para empujar o hacer rodar por el piso.</li>\n      <li>Al leer, poné voces distintas a los personajes o hacé ruidos de animales.</li>\n    </ul>\n    <h3>Cómo acompañar</h3>\n    <ul>\n      <li>Ofrecé pocas opciones a la vez: muchas lo abruman.</li>\n      <li>Dejá que elija qué jugar y cómo. Seguilo.</li>\n      <li>A veces correte un poco para que lo resuelva solo.</li>\n      <li>Contale lo que pasa: \"¡Qué fuerte suena la olla!\".</li>\n      <li>Festejá cada descubrimiento, por chico que sea.</li>\n    </ul>\n    <h3>Para calmar</h3>\n    <ul><li>Canciones de cuna, mecerlo en brazos, luz baja y un ruido de fondo parejo.</li><li>El mismo cuento corto de siempre antes de la siesta.</li></ul>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/babies/play-learning/play-baby-development/thinking-play-babies\" target=\"_blank\" rel=\"noopener\">Raising Children Network, juego y aprendizaje en bebés</a></p>"
+        }
+      ],
+      "repaso": [
+        {
+          "situacion": "Tenés que buscar algo y el bebé de 7 meses está en el cambiador.",
+          "hacer": "Lo bajás al piso o lo llevás con vos. Un bebé que se da vuelta se cae en un segundo: nunca solo en alturas."
+        },
+        {
+          "situacion": "Un bebé de 10 meses tira la cuchara al piso una y otra vez.",
+          "hacer": "Es normal: está aprendiendo causa y efecto. Entre los 8 y los 12 meses tira cosas para ver qué pasa."
+        },
+        {
+          "situacion": "¿Cuántos juguetes conviene ofrecerle a la vez a un bebé?",
+          "hacer": "Pocos, y que elija él. Muchas opciones juntas lo abruman."
         }
       ]
     },
@@ -270,6 +346,20 @@
             "emociones"
           ]
         }
+      ],
+      "repaso": [
+        {
+          "situacion": "Un chico de 3 años se tira al piso porque no quiere irse de la plaza.",
+          "hacer": "Te quedás cerca, tranquila, y le ponés nombre a lo que siente. La regla no cambia."
+        },
+        {
+          "situacion": "Un chico que está dejando el pañal se hace pis jugando.",
+          "hacer": "Limpiás con calma y le decís que no importa. Los accidentes son parte del aprendizaje."
+        },
+        {
+          "situacion": "Un chico de 1 año dice \"perro\". ¿Qué le contestás para ayudarlo a hablar?",
+          "hacer": "\"Sí, perro grande\". Repetir lo que dice y agregar una palabra le amplía el lenguaje."
+        }
       ]
     },
     {
@@ -298,6 +388,12 @@
             "bingo",
             "diario"
           ]
+        }
+      ],
+      "repaso": [
+        {
+          "situacion": "Una nena de 4 años tiene miedo de que haya un monstruo en el placard.",
+          "hacer": "Le das importancia a lo que siente y la tranquilizás. A esta edad es común tenerles miedo a cosas imaginarias, y para ella es real."
         }
       ]
     },
@@ -335,6 +431,16 @@
             "diario"
           ]
         }
+      ],
+      "repaso": [
+        {
+          "situacion": "Falta poco para que el chico de 7 años se duerma y quiere jugar a la tablet.",
+          "hacer": "Le proponés un cuento o un juego tranquilo. Con pantallas en la última hora cuesta más dormirse."
+        },
+        {
+          "situacion": "¿Cómo cortás la pantalla sin pelea?",
+          "hacer": "Avisás antes y usás un corte natural, como el final del capítulo, o un temporizador."
+        }
       ]
     },
     {
@@ -355,7 +461,7 @@
           "id": "y2",
           "titulo": "Cómo llevarte bien con un preadolescente",
           "subtitulo": "Respeto, escucha y límites claros",
-          "html": "<p>A esta edad no quieren \"una niñera\". Te va mejor si te ven como una persona grande de confianza que los respeta.</p>\n    <ul>\n      <li><b>Escuchá de verdad:</b> dejá lo que estás haciendo, respetá lo que siente y opina aunque no estés de acuerdo.</li>\n      <li><b>Sé el ejemplo:</b> trato respetuoso, calma en las discusiones, nombrar lo que te pasa (\"ahora estoy cansada, hablemos en un rato\").</li>\n      <li><b>Mirá lo bueno:</b> en los momentos tensos, valorá lo que hace bien: que es buen amigo, que se esfuerza, lo que le gusta.</li>\n      <li><b>Ayudalo con las peleas:</b> con hermanos o amigos, enseñale a calmarse primero y después a resolver.</li>\n      <li><b>Reglas de la familia, claras:</b> horarios, celular, salidas, quién puede venir. Si duda, \"le pregunto a tus papás\".</li>\n    </ul>\n    <p class=\"alarm\"><b>Si te cuenta algo que te preocupa</b> (que alguien lo molesta, algo que vio o le escribieron en internet, que se siente muy mal), escuchalo con calma, no prometas guardar el secreto y contáselo a Parents' Break ese mismo día. Nosotras vemos con la familia cómo seguir.</p>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/pre-teens/development/social-emotional-development/social-emotional-changes-9-15-years\" target=\"_blank\" rel=\"noopener\">Raising Children Network</a></p>"
+          "html": "<p>A esta edad no quieren \"una niñera\". Te va mejor si te ven como una persona grande de confianza que los respeta.</p>\n    <ul>\n      <li><b>Escuchá de verdad:</b> dejá lo que estás haciendo, respetá lo que siente y opina aunque no estés de acuerdo.</li>\n      <li><b>Sé el ejemplo:</b> trato respetuoso, calma en las discusiones, nombrar lo que te pasa (\"ahora estoy cansada, hablemos en un rato\").</li>\n      <li><b>Mirá lo bueno:</b> en los momentos tensos, valorá lo que hace bien: que es buen amigo, que se esfuerza, lo que le gusta.</li>\n      <li><b>Ayudalo con las peleas:</b> con hermanos o amigos, enseñale a calmarse primero y después a resolver.</li>\n      <li><b>Reglas de la familia, claras:</b> horarios, celular, salidas, quién puede venir. Si duda, \"le pregunto a tus papás\".</li>\n    </ul>\n    <p class=\"alarm\"><b>Si te cuenta algo que te preocupa</b> (que alguien lo molesta, algo que vio o le escribieron en internet, que se siente muy mal), escuchalo con calma, no prometas guardar el secreto y contáselo a Parents' Break ese mismo día. Nosotras seguimos desde ahí.</p>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/pre-teens/development/social-emotional-development/social-emotional-changes-9-15-years\" target=\"_blank\" rel=\"noopener\">Raising Children Network</a></p>"
         },
         {
           "id": "act-y",
@@ -366,6 +472,12 @@
             "tateti",
             "sopa"
           ]
+        }
+      ],
+      "repaso": [
+        {
+          "situacion": "Una nena de 11 te cuenta que alguien le manda mensajes que la hacen sentir mal, y te pide que no le digas a nadie.",
+          "hacer": "La escuchás con calma y sin juzgar, no le prometés guardar el secreto y nos avisás ese mismo día."
         }
       ]
     },
@@ -389,6 +501,20 @@
           "subtitulo": "Cómo hacer que el sitting sea tranquilo",
           "html": "<ul>\n      <li><b>Rutinas:</b> lo predecible calma. Seguí la rutina de la familia al pie de la letra y sumá sus intereses especiales al día.</li>\n      <li><b>Avisá los cambios:</b> con anticipación y, si la familia los usa, con dibujos o pictogramas (\"primero baño, después cuento\").</li>\n      <li><b>Apoyos visuales:</b> una imagen de lavarse las manos ayuda más que la frase sola.</li>\n      <li><b>Sentidos:</b> muchos chicos se saturan con ruido, luz o mucha gente. Un lugar tranquilo, luz más baja, auriculares o un juguete para apretar los ayudan a calmarse.</li>\n      <li><b>Stimming:</b> aletear, balancearse o repetir sonidos los ayuda a regularse. No lo frenes si no es peligroso.</li>\n      <li><b>Pedidos:</b> una sola instrucción por vez, y esperá unos 10 segundos para que la procese. Decí lo que tiene que hacer (\"caminamos\") en vez de lo que no (\"no corras\").</li>\n      <li><b>Elogios concretos:</b> nombrá exactamente lo que hizo bien. Si habla poco, sirven un choque de manos o un pulgar arriba.</li>\n    </ul>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/autism/behaviour/understanding-behaviour/positive-behaviour-autistic-children-teenagers\" target=\"_blank\" rel=\"noopener\">Raising Children Network, conducta positiva en chicos autistas</a></p>"
         }
+      ],
+      "repaso": [
+        {
+          "situacion": "Un chico autista repite \"¿querés agua?\" varias veces.",
+          "hacer": "Le ofrecés agua: puede ser su forma de pedirla. Repetir frases muchas veces es una manera de comunicarse."
+        },
+        {
+          "situacion": "Le pedís algo a un chico autista y no responde enseguida.",
+          "hacer": "Le das unos 10 segundos para procesarlo. Una instrucción por vez."
+        },
+        {
+          "situacion": "El chico aletea las manos cuando está contento.",
+          "hacer": "Lo dejás: lo ayuda a regularse. No hay que frenarlo si no es peligroso."
+        }
       ]
     },
     {
@@ -411,6 +537,16 @@
           "subtitulo": "Concentración, impulsos y emociones",
           "html": "<ul>\n      <li><b>Nombrá lo que siente:</b> preguntale cómo se siente en el cuerpo y en el ánimo, y contale lo que te pasa a vos en voz alta, así aprende.</li>\n      <li><b>Lo difícil primero,</b> cuando está más fresco. Terminarlo lo motiva.</li>\n      <li><b>Temporizador de a poco:</b> empezá con 2 a 5 minutos de tarea, quedate cerca y alargalo de a poco.</li>\n      <li><b>Pausas cortas,</b> de unos 5 minutos, moviéndose.</li>\n      <li><b>Menos distracciones:</b> tele apagada, hermanos jugando en otro lado.</li>\n      <li><b>Dejalo moverse:</b> balancear las piernas o apretar algo en la mano muchas veces lo ayuda a concentrarse.</li>\n      <li><b>Frenar antes de actuar:</b> enseñale cuatro pasos: parar, pensar qué va a hacer, hacerlo y ver cómo salió.</li>\n      <li><b>Para calmarse:</b> una caminata, una pausa o respirar juntos. Descubran qué le funciona a él.</li>\n    </ul>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/adhd/social-emotional-wellbeing/adhd-emotions/self-regulation-child-with-adhd\" target=\"_blank\" rel=\"noopener\">Raising Children Network, autorregulación y TDAH</a></p>"
         }
+      ],
+      "repaso": [
+        {
+          "situacion": "Un chico con TDAH tiene que hacer los deberes y no se concentra.",
+          "hacer": "Ratos cortos con un temporizador, pausas para moverse y menos distracciones."
+        },
+        {
+          "situacion": "¿Cómo le das instrucciones a un chico con TDAH?",
+          "hacer": "Cortas, claras y de a una. Si hace falta, le mostrás cómo."
+        }
       ]
     },
     {
@@ -432,6 +568,16 @@
           "titulo": "Ayudarlo a hacer cosas solo",
           "subtitulo": "Paso a paso, con apoyo que se va retirando",
           "html": "<p>Sirve para chicos con discapacidad y con TDAH. Preguntale a la familia qué está aprendiendo ahora (vestirse, lavarse las manos, guardar los juguetes) para practicar lo mismo.</p>\n    <ul>\n      <li><b>Una cosa por vez.</b> A veces ya está usando mucha energía en algo como mantenerse sentado.</li>\n      <li><b>Dividí la tarea en pasos chicos</b> y practicá uno por vez. Un truco: empezar por el último paso, para que sienta la satisfacción de terminar.</li>\n      <li><b>Mostrá primero:</b> que te mire, hacelo despacio y contá lo que hacés en voz alta. Si le cuesta mirarte de frente, que se siente a tu lado.</li>\n      <li><b>Instrucciones claras y cortas,</b> en tono tranquilo, y dale hasta un minuto para responder.</li>\n      <li><b>Ayudas que se van retirando:</b> primero guiarle las manos, después un gesto, después una pista.</li>\n      <li><b>Dibujos o canciones</b> para recordar los pasos.</li>\n      <li><b>Felicitalo</b> cada vez que lo logra, diciendo qué hizo bien.</li>\n      <li><b>Si se cansa o pierde interés,</b> dejalo para otro momento.</li>\n    </ul>\n    <p class=\"src\">Fuente: <a href=\"https://raisingchildren.net.au/disability/school-play-work/learning-behaviour/teaching-skills-to-children-with-disability\" target=\"_blank\" rel=\"noopener\">Raising Children Network, enseñar habilidades a chicos con discapacidad o TDAH</a></p>"
+        }
+      ],
+      "repaso": [
+        {
+          "situacion": "Estás ayudando a un chico con discapacidad a ponerse las medias.",
+          "hacer": "Lo dividís en pasos chicos, lo ayudás cada vez menos y lo felicitás cuando lo logra."
+        },
+        {
+          "situacion": "En la plaza, otros chicos dejan de lado al chico que cuidás.",
+          "hacer": "Intervenís, y se lo contás a la familia y a nosotras."
         }
       ]
     }

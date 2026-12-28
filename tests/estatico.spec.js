@@ -141,7 +141,12 @@ test.describe('estático', () => {
     expect(guia.modulos.find(m => m.id === 'protocolos').lecciones.map(l => l.id)).not.toContain('b2');
     for (const m of guia.modulos) {
       expect(m.nombre && m.grupo && m.edad, m.id).toBeTruthy();
-      expect(m.repaso, m.id).toBeUndefined(); // sin preguntas (Paulina, 28/12/2026)
+      // El repaso son tarjetas (la situación y qué hacer), nunca opción múltiple (Paulina, 28/12/2026).
+      expect(m.repaso.length, m.id).toBeGreaterThan(0);
+      for (const t of m.repaso) {
+        expect(Object.keys(t), m.id).toEqual(['situacion', 'hacer']);
+        expect(t.situacion && t.hacer && !/[<>]/.test(t.situacion + t.hacer), m.id).toBeTruthy();
+      }
     }
     // Cada dibujo existe, dice qué muestra y es una imagen quieta (nada que se ejecute).
     for (const l of lecciones) {
