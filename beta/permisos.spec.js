@@ -47,6 +47,21 @@ test('una niñera solo ve lo suyo', async () => {
   }
 });
 
+test('el sitting que pasa la medianoche lo ve su niñera, y nadie más', async () => {
+  const anoche = new Date(Date.now() - 24 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'America/Montevideo' });
+  const fila = { id: crypto.randomUUID(), tipo: 'sitting', fecha: anoche, hora_inicio: '22:00', hora_fin: '23:59', termina_dia_siguiente: true, estado: 'confirmado',
+    familia_id: ID.fUno, familia_nombre: 'Familia Prueba Uno', ninera_id: ID.nCarla, ninera_nombre: 'Carla Inventada' };
+  await exigir(beta, '/rest/v1/sittings_traslados', { metodo: 'POST', cuerpo: fila });
+  const ve = async cuenta => (await (await como(cuenta))('/rest/v1/rpc/ninera_mis_sittings', { metodo: 'POST', cuerpo: {} }));
+  try {
+    expect((await ve(CUENTAS.carla)).json.map(s => s.id)).toContain(fila.id);
+    for (const otra of [CUENTAS.admin, CUENTAS.sinAcceso, CUENTAS.madreUno]) expect((await ve(otra)).json).toEqual([]);
+    expect((await ve(null)).status).toBe(401);
+  } finally {
+    await exigir(beta, `/rest/v1/sittings_traslados?id=eq.${fila.id}`, { metodo: 'DELETE' });
+  }
+});
+
 // Lo mismo para quien no es admin: ni una fila cambiada, borrada o sumada, tabla por tabla.
 async function noPuedeEscribir(cuenta) {
   const base = await como(cuenta);

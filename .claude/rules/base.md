@@ -138,3 +138,5 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
   bajar los archivos de los buckets privados, así ese repo no guarda ninguna clave que pueda borrar Storage. Pide
   `x-respaldo-secret` (app_secrets 'respaldo_secret'). Un bucket nuevo entra solo en el respaldo. La lógica en
   `firmar.ts`, con tests de Deno.
+- `supabase/pruebas/ninera_medianoche.sql` (28/12/2026): `ninera_mis_sittings` trae el sitting de anoche sin cerrar hasta 3 horas después de su
+  fin (sin hora de fin, hasta las 6), nunca el previsto, el cancelado, el cerrado, el revisado ni el de otra niñera.

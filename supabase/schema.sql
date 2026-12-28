@@ -3778,7 +3778,8 @@ $function$;
 revoke execute on function public.ninera_ficha_familia(uuid) from public, anon;
 grant execute on function public.ninera_ficha_familia(uuid) to authenticated;
 
--- Los próximos sittings de la niñera de la sesión (de hoy a 60 días), sin cancelados. Nunca
+-- Los próximos sittings de la niñera de la sesión (de hoy a 60 días, y el de anoche sin cerrar hasta 3 horas después
+-- de su fin: 28/12/2026, sigueDeAyerNinera en la app), sin cancelados. Nunca
 -- montos, cobrado / pagado, notas internas ni precios (docs/fase1, decisiones 5.3). La dirección
 -- (y el origen / destino de un traslado) solo cuando está confirmado: un previsto todavía puede
 -- cambiar de niñera. notas_para_ninera (solo confirmado), horario_aproximado y precio_hora (lo ofrecido, nunca
@@ -3842,7 +3843,11 @@ as $function$
    where s.ninera_id = (select public.ninera_actual())
      and not s.cancelado
      and s.estado in ('previsto', 'confirmado')
-     and s.fecha between public.hoy_mvd() and public.hoy_mvd() + 60
+     and (s.fecha between public.hoy_mvd() and public.hoy_mvd() + 60
+          or (s.fecha = public.hoy_mvd() - 1 and s.estado = 'confirmado' and s.revisado_at is null
+              and not exists (select 1 from public.sitting_cierres c where c.sitting_id = s.id and c.ninera_id = s.ninera_id)
+              and now() < coalesce((s.fecha + case when s.termina_dia_siguiente then 1 else 0 end) + s.hora_fin,
+                                   (s.fecha + 1) + time '03:00') at time zone 'America/Montevideo' + interval '3 hours'))
    order by s.fecha, s.hora_inicio
 $function$;
 revoke execute on function public.ninera_mis_sittings() from public, anon;
