@@ -16,7 +16,7 @@ const CONTENIDO = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', '..',
 const OBLIGATORIOS = CONTENIDO.modulos.filter(m => m.obligatorio);
 const CONFIG_GUIA = {
   plazo_dias: 7, gracia_anual_dias: 7, version_vigente: CONTENIDO.version,
-  modulos_obligatorios: OBLIGATORIOS.map(m => m.id),
+  modulos_obligatorios: [],
   lecciones_obligatorias: OBLIGATORIOS.flatMap(m => m.lecciones.map(l => l.id)),
 };
 const RPC_ETAPA_4 = ['ninera_estado_guia', 'ninera_marcar_leida', 'ninera_aprobar_repaso', 'ninera_firmar_guia', 'ninera_guardar_rcp'];

@@ -140,10 +140,10 @@ test('"Quitar" de una foto aparece recién con una foto elegida', async ({ page 
 test('guía: cada lección dice cuál es y cuántas hay; desde un sitting, no', async ({ page }) => {
   const e = await abrir(page);
   await ir(page, "pantallaLeccionGuia('protocolos', 'pr2')");
-  await expect(page.locator('.guia-repaso-paso')).toHaveText(/^Lección 2 de \d+$/);
+  await expect(page.locator('.guia-paso')).toHaveText(/^Lección 2 de \d+$/);
   await ir(page, `pantallaLeccionGuia('protocolos', 'pr2', { sittingId: '${SID}' })`);
   await expect(page.locator('h1')).toBeVisible();
-  await expect(page.locator('.guia-repaso-paso')).toHaveCount(0);
+  await expect(page.locator('.guia-paso')).toHaveCount(0);
   verificarLimpio(e);
 });
 

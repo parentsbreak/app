@@ -2590,14 +2590,15 @@ revoke insert, update, delete on public.guia_progreso, public.guia_repasos, publ
 -- plazo_dias: para las que ya trabajaban, desde que activan la app (decisiones 4.8); gracia_anual_dias:
 -- después del año de la firma (4.9). lecciones_obligatorias: las de Protocolos (sin b2, que pasó a Bebés)
 -- y las de RCP y primeros auxilios, iguales a ninera/guia/contenido.json (lo controla
--- tests/estatico.spec.js): la base no lee el JSON y las necesita para saber si está completa.
+-- tests/estatico.spec.js): la base no lee el JSON y las necesita para saber si está completa. modulos_obligatorios son
+-- los que piden un repaso aprobado: ninguno desde el 28/12/2026 (20270104_guia_sin_repasos), alcanza con leer.
 insert into public.app_config (id, valor) values ('guia', jsonb_build_object(
   'plazo_dias', 7,
   'gracia_anual_dias', 7,
-  'version_vigente', '2026.10',
-  'modulos_obligatorios', jsonb_build_array('protocolos', 'auxilios'),
+  'version_vigente', '2026.12',
+  'modulos_obligatorios', jsonb_build_array(),
   'lecciones_obligatorias', jsonb_build_array(
-    'pr1', 'pr2', 'pr3', 'pr4', 'pr5', 'pr6', 'pr7',
+    'pr1', 'pr2', 'pr3', 'pr4', 'pr5', 'pr7', 'pr8', 'pr9',
     'x1', 'x2', 'x3', 'x4', 'x5', 'x6', 'x7', 'x8', 'x9', 'x10', 'x11', 'x12', 'x13')))
 on conflict (id) do nothing;
 

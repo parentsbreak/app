@@ -124,28 +124,31 @@ test.describe('estático', () => {
     });
   });
 
-  test('la guía (ninera/guia/contenido.json): 11 módulos, 48 lecciones, b2 en Bebés y nada que se ejecute', () => {
+  test('la guía (ninera/guia/contenido.json): 11 módulos, 49 lecciones, b2 en Bebés, los dibujos y nada que se ejecute', () => {
     // Etapa 4 (02/11/2026): sale de docs/fase1/guia-original.html con scripts/guia-desde-html.mjs (14 módulos
     // menos inicio, ficha y recibidas; b2 se mueve de Protocolos a Bebés, no se borra). Etapa 12 (03/11/2026): los
     // juegos del kit van en `juegos` de las cuatro lecciones de actividades (los monta ninera/js/juegos.js), con el
     // "Para jugar acá" del original; el HTML sigue sin el kit.
     const guia = JSON.parse(leer('ninera/guia/contenido.json'));
-    expect(guia.version).toBe('2026.10');
+    expect(guia.version).toBe('2026.12');
     expect(guia.modulos.map(m => m.id)).toEqual(['protocolos', 'auxilios', 'recien', 'bebes', 'toddlers', 'preescolares',
       'escolar', 'preteens', 'autismo', 'tdah', 'discapacidad']);
     expect(guia.modulos.filter(m => m.obligatorio).map(m => m.id)).toEqual(['protocolos', 'auxilios']);
     const lecciones = guia.modulos.flatMap(m => m.lecciones);
-    expect(lecciones).toHaveLength(48);
-    expect(new Set(lecciones.map(l => l.id)).size).toBe(48);
+    expect(lecciones).toHaveLength(49);
+    expect(new Set(lecciones.map(l => l.id)).size).toBe(49);
     expect(guia.modulos.find(m => m.id === 'bebes').lecciones[1].id).toBe('b2');
     expect(guia.modulos.find(m => m.id === 'protocolos').lecciones.map(l => l.id)).not.toContain('b2');
     for (const m of guia.modulos) {
       expect(m.nombre && m.grupo && m.edad, m.id).toBeTruthy();
-      expect(m.repaso.length, m.id).toBeGreaterThan(0);
-      for (const r of m.repaso) {
-        expect(r.q && r.e && r.o.length >= 2, m.id).toBeTruthy();
-        expect(Number.isInteger(r.a) && r.a >= 0 && r.a < r.o.length, `${m.id}: ${r.q}`).toBe(true);
-      }
+      expect(m.repaso, m.id).toBeUndefined(); // sin preguntas (Paulina, 28/12/2026)
+    }
+    // Cada dibujo existe, dice qué muestra y es una imagen quieta (nada que se ejecute).
+    for (const l of lecciones) {
+      const fotos = [...l.html.matchAll(/<img ([^>]*)>/g)].map(x => x[1]);
+      for (const f of fotos) expect(f, l.id).toMatch(/^src="guia\/dibujos\/[a-z-]+\.svg" alt="[^"]{10,}" width="\d+" height="\d+" loading="lazy"$/);
+      const archivos = [...fotos.map(f => /dibujos\/([a-z-]+)/.exec(f)[1]), ...(l.dibujo ? [`i-${l.dibujo}`] : [])];
+      for (const a of archivos) expect(leer(`ninera/guia/dibujos/${a}.svg`), a).not.toMatch(/<script|\son[a-z]+\s*=|href=/i);
     }
     for (const l of lecciones) {
       expect(l.titulo && l.html, l.id).toBeTruthy();
@@ -166,10 +169,10 @@ test.describe('estático', () => {
   });
 
   test('las lecciones obligatorias de la base son las de Protocolos y RCP del JSON', () => {
-    // La base no lee el JSON: app_config 'guia'.lecciones_obligatorias (schema.sql y la migración) tiene que coincidir.
+    // La base no lee el JSON: app_config 'guia'.lecciones_obligatorias (schema.sql y la última migración que la cambia) tiene que coincidir.
     const guia = JSON.parse(leer('ninera/guia/contenido.json'));
     const delJson = guia.modulos.filter(m => m.obligatorio).flatMap(m => m.lecciones.map(l => l.id)).sort();
-    for (const archivo of ['supabase/schema.sql', 'supabase/migraciones/20261105_guia.sql']) {
+    for (const archivo of ['supabase/schema.sql', 'supabase/migraciones/20270104_guia_sin_repasos.sql']) {
       const lista = /'lecciones_obligatorias', jsonb_build_array\(([^)]*)\)/.exec(leer(archivo));
       expect(lista, archivo).not.toBeNull();
       expect([...lista[1].matchAll(/'([^']+)'/g)].map(m => m[1]).sort(), archivo).toEqual(delJson);

@@ -78,7 +78,7 @@ Primera línea = título; segunda = cuerpo.
 - Carsitting enviado: ¡Listo! Gracias.
 - Carsitting aprobado: Ya puedes recibir solicitudes de traslados.
 - Temporada: ¿Dónde vas a estar esta temporada? Por cada quincena: Punta del Este / Montevideo / La Paloma / Fuera del país / Otro. Atajo "Todo el verano en Punta".
-- Guía obligatoria: Antes de tu primer sitting. Lee Protocolos, RCP y primeros auxilios y responde el repaso. Hasta que lo termines no te llegarán pedidos. (A las que ya reciben pedidos: "Tienes hasta el [fecha] para completarla.", 1 semana.)
+- Guía obligatoria: Antes de tu primer sitting. Lee Protocolos y RCP y primeros auxilios, y firma al final. Hasta que lo termines no te llegarán pedidos. (A las que ya reciben pedidos: "Tienes hasta el [fecha] para completarla.", 1 semana.)
 - Guía terminada: ¡Listo! Ya puedes recibir pedidos. Esta guía no reemplaza un curso presencial de RCP: si hiciste uno, cárgalo en tu perfil.
 
 ## 7. Avisos a las admins

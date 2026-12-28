@@ -330,7 +330,7 @@ button.aviso-item:hover{border-color:var(--accent);}
 .guia-leccion-num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-fuerte);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}
 /* El HTML de la lección (el de la guía original). */
 .guia-leccion{display:flex;flex-direction:column;gap:14px;font-size:16px;line-height:1.5;margin:8px 0 18px;overflow-wrap:anywhere;}
-.guia-leccion h3{font-size:16px;margin:6px 0 0;}
+.guia-leccion h3{font:700 20px/1.2 'Baloo 2',sans-serif;margin:10px 0 0;}
 .guia-leccion p{margin:0;}
 .guia-leccion ul,.guia-leccion ol{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;}
 .guia-leccion .key{background:var(--clay-soft);border-radius:10px;padding:12px 14px;}
@@ -347,22 +347,39 @@ button.aviso-item:hover{border-color:var(--accent);}
 .guia-leccion .num{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;}
 .guia-leccion .num b{font-size:22px;color:var(--clay-text);user-select:all;}
 .guia-leccion .num small{color:var(--ink-soft);font-size:13px;}
-/* Repaso */
-.guia-repaso-paso{margin:-10px 0 10px;font-size:14px;}
+.guia-categorias{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 18px;}
+.guia-categoria{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:148px;padding:16px 14px;border:none;border-radius:22px;background:#E7E8F8;font:14px/1.35 'Inter',sans-serif;color:var(--ink);text-align:left;cursor:pointer;overflow-wrap:anywhere;}
+.guia-categoria b{display:block;font:700 17px/1.2 'Baloo 2',sans-serif;}
+.guia-categoria small{display:block;margin-top:3px;font-size:13px;color:#4A4862;}
+.guia-categoria-leida{margin-top:auto;font-size:13px;font-weight:600;color:#2E6140;}
+.guia-categoria:is([data-leccion="pr1"],[data-leccion="pr3"]){background:#FBEBD3;}
+.guia-categoria:is([data-leccion="pr4"],[data-leccion="pr5"]){background:#FBE3E4;}
+.guia-categoria[data-leccion="pr7"]{background:#DFEFE4;}
+/* Lo de siempre (antes y las reglas) a lo ancho; en el medio, cada situación. */
+.guia-categoria:is([data-leccion="pr1"],[data-leccion="pr2"]){grid-column:1/-1;flex-direction:row;align-items:center;gap:16px;min-height:84px;}
+.guia-categoria:is([data-leccion="pr1"],[data-leccion="pr2"]) .guia-categoria-leida{margin:0 0 0 auto;flex:none;}
+.guia-categoria[data-leccion="pr2"]{background:#565DA6;color:#fff;}
+.guia-categoria[data-leccion="pr2"] b{font-size:25px;}
+.guia-categoria[data-leccion="pr2"] small{font-size:14.5px;color:#fff;}
+.guia-categoria[data-leccion="pr2"] img{background:#E7E8F8;border-radius:14px;padding:5px;box-sizing:content-box;}
+.guia-categoria[data-leccion="pr2"] .guia-categoria-leida{color:#fff;}
+/* Las lecciones: pasos numerados, tarjetas con el dato en negrita y dibujos (Paulina, 28/12/2026: "que no sea una lista de bullets aburrida"). */
+.guia-leccion figure{margin:8px 0;}
+.guia-leccion figure img{display:block;width:100%;max-width:400px;height:auto;margin:0 auto;}
+.guia-leccion figcaption{margin-top:6px;font-size:13.5px;color:var(--ink-soft);text-align:center;}
+.guia-leccion ol{list-style:none;padding:0;gap:14px;counter-reset:paso;}
+.guia-leccion ol>li{position:relative;padding-left:42px;min-height:28px;counter-increment:paso;}
+.guia-leccion ol>li::before{content:counter(paso);position:absolute;left:0;top:-1px;width:28px;height:28px;border-radius:50%;background:#565DA6;color:#fff;font:700 16px/29px 'Baloo 2',sans-serif;text-align:center;}
+.guia-leccion ol>li figure{margin-left:-42px;}
+.guia-leccion .tarjetas{list-style:none;padding:0;gap:10px;}
+.guia-leccion .tarjetas>li{background:#F3F3FB;border-radius:18px;padding:14px 16px;}
+.guia-leccion .tarjetas>li>b:first-child{display:block;margin-bottom:2px;font:700 18px/1.25 'Baloo 2',sans-serif;color:#3B4184;}
+.guia-leccion .tarjetas.lista>li{position:relative;padding-left:52px;}
+.guia-leccion .tarjetas.lista>li::before{content:"✓";position:absolute;left:14px;top:13px;width:26px;height:26px;border-radius:50%;background:#DFEFE4;color:#2E6140;font:700 15px/26px 'Inter',sans-serif;text-align:center;}
+.guia-paso{margin:-10px 0 10px;font-size:14px;}
 .guia-progreso{display:flex;gap:6px;margin:0 0 18px;}
 .guia-progreso i{flex:1;height:5px;border-radius:3px;background:var(--line);}
 .guia-progreso i.ok{background:var(--accent);}
-.guia-pregunta{border:1px solid var(--line);border-radius:20px;padding:18px;margin:0 0 16px;background:var(--paper);}
-.guia-pregunta h2{font-size:20px;font-weight:700;line-height:1.25;margin:0 0 14px;overflow-wrap:anywhere;}
-.guia-pregunta h2:focus{outline:none;}
-.guia-opcion{display:block;width:100%;min-height:48px;text-align:left;margin:0 0 9px;padding:13px 14px;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;font:500 15px/1.4 'Inter',sans-serif;color:var(--ink);cursor:pointer;}
-.guia-opcion.bien{background:var(--good-soft);border-color:var(--good);}
-.guia-opcion.mal{background:var(--bad-soft);border-color:var(--bad);}
-.guia-explicacion{margin:4px 0 0;font-size:14px;line-height:1.45;}
-.guia-explicacion b{display:block;margin-bottom:2px;}
-.guia-explicacion.bien,.guia-explicacion.mal{border-radius:12px;padding:12px 14px;}
-.guia-explicacion.bien{background:var(--good-soft);color:#2E6140;}
-.guia-explicacion.mal{background:var(--bad-soft);color:#8E3B33;}
 /* "Ver la guía como niñera" desde el panel */
 .guia-vista-previa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px;background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-size:14px;line-height:1.45;}
 .guia-vista-previa p{margin:0;}

@@ -701,35 +701,33 @@ function textoPerfilApp(n){
    la vista (link firmado de ninieras-privado). Se lee al abrir la ficha, aparte de la lista. Sin la migración
    o si falla una lectura, lo dice en esa línea y la ficha sigue. */
 async function cargarGuiaFicha(id){
-  const [puede, firmas, progreso, repasos, cfg] = await Promise.all([
+  const [puede, firmas, progreso, cfg] = await Promise.all([
     sb.rpc('ninera_puede_recibir_pedidos', { p_ninera_id: id }),
     sb.from('guia_firmas').select('firmado_en,version,firma_ruta').eq('ninera_id', id).order('firmado_en', { ascending:false }).limit(1),
     sb.from('guia_progreso').select('leccion_id,leido_en').eq('ninera_id', id),
-    sb.from('guia_repasos').select('modulo_id,aprobado_en').eq('ninera_id', id),
     sb.from('app_config').select('valor').eq('id', 'guia').maybeSingle(),
   ]);
   const cont = document.getElementById('vn-guia');
   if(!cont || cont.dataset.ninera !== id) return;
-  const error = puede.error || firmas.error || progreso.error || repasos.error || cfg.error;
+  const error = puede.error || firmas.error || progreso.error || cfg.error;
   if(error){ cont.textContent = esFaltaFuncion(puede.error) ? 'Falta actualizar la base para ver la guía.' : 'No se pudo leer la guía.'; return; }
   const e = (Array.isArray(puede.data) ? puede.data[0] : puede.data) || {};
   const firma = (firmas.data || [])[0] || null;
-  cont.innerHTML = htmlGuiaFicha(e, firma, progreso.data || [], repasos.data || [], cfg.data?.valor || {});
+  cont.innerHTML = htmlGuiaFicha(e, firma, progreso.data || [], cfg.data?.valor || {});
 }
 function fechaLargaGuia(ts){ return ts ? fmtFechaCv(fechaNegocioISO(new Date(ts))) : ''; }
 // "tiene hasta el" dice el día anterior a `hasta` (el plazo y la gracia vencen ese día a la hora en que activó la
 // app o firmó: ese día ya no lo tiene completo; orquestador, 02/11/2026), como la app de niñeras.
 function fechaDiaGuia(hasta){ return hasta ? fmtFechaCv(sumarDiasISO(String(hasta).slice(0, 10), -1)) : ''; }
 // Pura (para probarla): el texto de la fila "Guía" con el estado (ninera_puede_recibir_pedidos), su última firma
-// y lo que leyó y aprobó después de esa firma, contra las obligatorias de app_config 'guia'.
-function htmlGuiaFicha(e, firma, progreso, repasos, cfg){
+// y lo que leyó después de esa firma, contra las obligatorias de app_config 'guia'. Los repasos se sacaron el 28/12/2026.
+function htmlGuiaFicha(e, firma, progreso, cfg){
   const desde = firma ? Date.parse(firma.firmado_en) : -Infinity;
-  const lecciones = cfg.lecciones_obligatorias || [], modulos = cfg.modulos_obligatorios || [];
+  const lecciones = cfg.lecciones_obligatorias || [];
   const leidas = new Set(progreso.filter(p => Date.parse(p.leido_en) > desde).map(p => p.leccion_id));
-  const aprobados = new Set(repasos.filter(r => Date.parse(r.aprobado_en) > desde).map(r => r.modulo_id));
-  const nLeidas = lecciones.filter(l => leidas.has(l)).length, nAprob = modulos.filter(m => aprobados.has(m)).length;
-  const completa = lecciones.length > 0 && nLeidas === lecciones.length && nAprob === modulos.length;
-  const avance = completa ? 'leyó todo, le falta firmar' : `leyó ${nLeidas} de ${lecciones.length} lecciones y aprobó ${nAprob} de ${modulos.length} repasos`;
+  const nLeidas = lecciones.filter(l => leidas.has(l)).length;
+  const completa = lecciones.length > 0 && nLeidas === lecciones.length;
+  const avance = completa ? 'leyó todo, le falta firmar' : `leyó ${nLeidas} de ${lecciones.length} lecciones`;
   const verFirma = firma ? ` <button type="button" class="smallbtn" onclick="verArchivoPrivadoNinera(${argJs(firma.firma_ruta)}, 'la firma')">Ver firma</button>` : '';
   let texto;
   if(e.puede && !e.motivo) texto = `Completa, firmada el ${fechaLargaGuia(firma?.firmado_en)}${firma?.version ? ` (v${firma.version})` : ''}.`;

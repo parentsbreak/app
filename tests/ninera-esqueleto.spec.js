@@ -79,12 +79,11 @@ test.describe('el borde de arriba del iPhone (safe-area)', () => {
 
 const barra = page => page.locator('#barra-ninera');
 const pestana = (page, nombre) => page.locator(`#barra-ninera .tab[data-tab="${nombre}"]`);
-// Todo leído y los dos repasos obligatorios aprobados: solo le falta firmar.
+// Todo leído: solo le falta firmar.
 const OBLIGATORIAS = CONTENIDO.modulos.filter(m => m.obligatorio).flatMap(m => m.lecciones.map(l => l.id));
 function guiaParaFirmar(datos) {
   datos.guia_firmas = [];
-  datos.guia_progreso = OBLIGATORIAS.map(id => ({ ninera_id: ID.nAna, leccion_id: id, version: '2026.10', leido_en: '2026-10-03T12:00:00.000Z' }));
-  datos.guia_repasos = CONTENIDO.modulos.filter(m => m.obligatorio).map(m => ({ ninera_id: ID.nAna, modulo_id: m.id, version: '2026.10', aprobado_en: '2026-10-03T12:00:00.000Z' }));
+  datos.guia_progreso = OBLIGATORIAS.map(id => ({ ninera_id: ID.nAna, leccion_id: id, version: '2026.12', leido_en: '2026-10-03T12:00:00.000Z' }));
   return datos;
 }
 

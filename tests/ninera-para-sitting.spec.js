@@ -85,7 +85,7 @@ test.describe('Para este sitting', () => {
     await page.locator('[data-modulo="escolar"] .guia-leccion-fila', { hasText: 'Pantallas durante el sitting' }).click();
     await page.getByRole('button', { name: 'Ya lo leí' }).click();
     await expect(page.locator('h1')).toHaveText('Para este sitting');
-    expect(e.escrituras.filter(w => w.tabla === 'rpc/ninera_marcar_leida').map(w => w.cuerpo)).toEqual([{ p_leccion_id: 's2', p_version: '2026.10' }]);
+    expect(e.escrituras.filter(w => w.tabla === 'rpc/ninera_marcar_leida').map(w => w.cuerpo)).toEqual([{ p_leccion_id: 's2', p_version: '2026.12' }]);
     verificarLimpio(e, RUIDO);
   });
 
