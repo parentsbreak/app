@@ -52,15 +52,18 @@ insert into solicitudes (id, familia_id, familia_nombre, tipo, fecha, hora_inici
 insert into pedidos_familia (id, familia_id, tipo, fecha, hora_inicio, hora_fin, chicos, huella, solicitud_id, cancelado_en)
   select ('f6000000-0000-4000-8000-00000000000' || n)::uuid, 'f2000000-0000-4000-8000-000000000001', 'puntual', hoy_mvd() + 3, '20:00', '23:00', '{}', 'x',
          ('f5000000-0000-4000-8000-00000000000' || n)::uuid, case when n = 4 then now() end from unnest(array[1, 3, 4]) n;
-update solicitudes set estado = 'pendiente_confirmar' where familia_id = 'f2000000-0000-4000-8000-000000000001';
-select pg_temp.verificar('mientras se busca, nada', (select count(*) = 0 from avisos where para_familia_id is not null));
 update solicitudes set estado = 'confirmada' where familia_id = 'f2000000-0000-4000-8000-000000000001';
-select pg_temp.verificar('confirmado: solo el de la app que sigue en pie', (select count(*) = 1 and bool_and(clave = 'familia:pedido:f6000000-0000-4000-8000-000000000001:confirmado'
-  and titulo = 'Tu pedido está confirmado' and cuerpo = dia_corto_texto(hoy_mvd() + 3) || ' a las 20:00. Entrá para ver quién va.') from avisos where para_familia_id is not null));
-update solicitudes set estado = 'sin_asignar' where id = 'f5000000-0000-4000-8000-000000000001';
-update solicitudes set estado = 'confirmada' where id = 'f5000000-0000-4000-8000-000000000001';
+select pg_temp.verificar('confirmado y todavía sin quién va: nada', (select count(*) = 0 from avisos where para_familia_id is not null));
+create function pg_temp.registrar() returns void language sql as $$
+  insert into sittings_traslados (tipo, fecha, hora_inicio, hora_fin, familia_id, familia_nombre, ninera_nombre, solicitud_id)
+    select 'sitting', fecha, hora_inicio, hora_fin, familia_id, familia_nombre, 'Ana Ficticia', id from solicitudes where familia_id = 'f2000000-0000-4000-8000-000000000001'
+$$;
+select pg_temp.registrar();
+select pg_temp.verificar('con el registro: solo el de la app que sigue en pie, sin el apellido', (select count(*) = 1 and bool_and(clave = 'familia:pedido:f6000000-0000-4000-8000-000000000001:confirmado'
+  and titulo = 'Tu pedido está confirmado' and cuerpo = dia_corto_texto(hoy_mvd() + 3) || ' a las 20:00, con Ana.') from avisos where para_familia_id is not null));
+select pg_temp.registrar();
 update solicitudes set estado = 'cancelada' where id = 'f5000000-0000-4000-8000-000000000001';
-select pg_temp.verificar('volver a confirmarlo o cancelarlo no manda otro', (select count(*) = 1 from avisos where para_familia_id is not null));
+select pg_temp.verificar('volver a asignarlo o cancelarlo no manda otro', (select count(*) = 1 from avisos where para_familia_id is not null));
 
 select pg_temp.verificar('un aviso tiene un solo destinatario', pg_temp.error_de($$insert into avisos (clave, para_admin, para_familia_id, tipo, titulo) values ('x', 'todas', 'f2000000-0000-4000-8000-000000000001', 'x', 'x')$$) like '%avisos_un_destinatario%'
   and pg_temp.error_de($$insert into avisos (clave, tipo, titulo) values ('x', 'x', 'x')$$) like '%avisos_un_destinatario%');

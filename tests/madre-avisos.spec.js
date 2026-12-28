@@ -7,12 +7,11 @@ const fila = page => page.getByRole('button', { name: /Recibir avisos en el celu
 const activar = page => page.getByRole('button', { name: 'Activar avisos' });
 const ENDPOINT = 'https://push.ejemplo.test/uno';
 
-// permiso: el que hay al abrir; responde: lo que contesta al pedirlo; guardada: ya estaba activado, y con qué cuenta.
-async function fingir(page, { permiso = 'default', responde = 'granted', guardada = null, instalada = false } = {}) {
-  await page.addInitScript(({ permiso, responde, guardada, instalada, ENDPOINT }) => {
+// permiso: el que hay al abrir; responde: lo que contesta al pedirlo; suscripta: este celular ya tenía una.
+async function fingir(page, { permiso = 'default', responde = 'granted', suscripta = false, instalada = false } = {}) {
+  await page.addInitScript(({ permiso, responde, suscripta, instalada, ENDPOINT }) => {
     const sub = { endpoint: ENDPOINT, toJSON: () => ({ endpoint: ENDPOINT, keys: { p256dh: 'p', auth: 'a' } }), unsubscribe: async () => { actual = null; window.__bajas = (window.__bajas || 0) + 1; return true; } };
-    let actual = guardada ? sub : null;
-    if (guardada) localStorage.setItem('pb-familia-avisos', `${guardada}|${ENDPOINT}`);
+    let actual = suscripta ? sub : null;
     const reg = { scope: new URL('/familia/', location.href).href, active: { state: 'activated' }, pushManager: { getSubscription: async () => actual, subscribe: async () => (actual = sub) } };
     navigator.serviceWorker.register = async () => reg;
     navigator.serviceWorker.getRegistration = async () => reg;
@@ -22,7 +21,7 @@ async function fingir(page, { permiso = 'default', responde = 'granted', guardad
     Object.defineProperty(Notification, 'permission', { get: () => window.__permiso, configurable: true });
     Notification.requestPermission = async () => (window.__permiso = responde);
     if (instalada) Object.defineProperty(navigator, 'standalone', { get: () => true });
-  }, { permiso, responde, guardada, instalada, ENDPOINT });
+  }, { permiso, responde, suscripta, instalada, ENDPOINT });
 }
 const guardadas = e => e.db.push_subscriptions || [];
 
@@ -45,7 +44,7 @@ test('si la base no lo guarda, lo dice y se puede reintentar', async ({ page }) 
   e.fallar = ({ tabla }) => tabla === 'push_subscriptions' ? { status: 500, message: 'boom' } : undefined;
   await activar(page).click();
   await expect(page.locator('#avisos-error')).toContainText('No pudimos activarlos. Revisá tu conexión');
-  expect(await page.evaluate(() => [window.__bajas, localStorage.getItem('pb-familia-avisos')])).toEqual([1, null]);
+  expect(await page.evaluate(() => window.__bajas)).toBe(1);
   e.fallar = null;
   await activar(page).click();
   await expect(fila(page)).toHaveCount(0);
@@ -64,22 +63,32 @@ test('si dice que no, muestra cómo activarlos desde los ajustes', async ({ page
   verificarLimpio(e);
 });
 
-test('si en este celular los había activado otra cuenta, se le ofrecen a ella', async ({ page }) => {
-  await fingir(page, { permiso: 'granted', guardada: 'otra-cuenta' });
+test('suscripto pero sin guardar en la base (cambió la contraseña, o era de otra cuenta): se le ofrece de nuevo', async ({ page }) => {
+  await fingir(page, { permiso: 'granted', suscripta: true });
   const e = await abrirAppFamilia(page);
-  await expect(fila(page)).toBeVisible();
+  await fila(page).click();
+  await activar(page).click();
+  await expect(fila(page)).toHaveCount(0);
+  expect(guardadas(e)).toHaveLength(1);
+  // Al cerrar sesión, este celular deja de recibirlos.
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.locator('#entrar-celular')).toBeVisible();
+  expect(guardadas(e)).toHaveLength(0);
+  expect(await page.evaluate(() => window.__bajas)).toBe(1);
   verificarLimpio(e);
 });
 
-test('al cerrar sesión, este celular deja de recibirlos', async ({ page }) => {
-  await fingir(page, { permiso: 'granted', guardada: USUARIO_FAMILIA.id });
+test('ya activados: la fila no aparece, y tampoco si la base no contesta', async ({ page }) => {
+  await fingir(page, { permiso: 'granted', suscripta: true });
   const e = await abrirAppFamilia(page);
-  await expect(fila(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
-  await expect(page.locator('#entrar-celular')).toBeVisible();
-  expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions').map(w => w.metodo)).toEqual(['DELETE']);
-  expect(await page.evaluate(() => [window.__bajas, localStorage.getItem('pb-familia-avisos')])).toEqual([1, null]);
-  verificarLimpio(e);
+  await expect(fila(page)).toBeVisible();
+  for (const respuesta of [{ json: [{ id: 's1' }] }, { status: 500, json: { message: 'x' } }]) {
+    await page.route(/push_subscriptions/, r => r.fulfill(respuesta));
+    await page.reload();
+    await expect(page.getByRole('button', { name: /Mensajes con el equipo/ })).toBeVisible();
+    await expect(fila(page)).toHaveCount(0);
+  }
+  verificarLimpio(e, RUIDO);
 });
 
 test('tocar el aviso de un mensaje abre la conversación, y volver lleva al inicio', async ({ page }) => {

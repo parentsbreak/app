@@ -6069,8 +6069,9 @@ revoke execute on function public.familia_mensajes_avisar() from public, anon, a
 create trigger familia_mensajes_avisar after insert on public.familia_mensajes
   for each row when (new.de = 'admin') execute function public.familia_mensajes_avisar();
 
--- Se confirmó algo que pidió por la app, una sola vez. Lo que se arregló por WhatsApp no avisa, y una cancelación tampoco:
--- eso lo cuenta el equipo. Sin el nombre de quién va: puede guardarse después.
+-- Ya hay quien vaya a algo que pidió por la app, una sola vez. Se mira el registro y no el estado del pedido: "Asignar" lo
+-- confirma primero, y si después falla algo lo vuelve atrás. Lo que se arregló por WhatsApp no avisa, y una cancelación
+-- tampoco: eso lo cuenta el equipo.
 create or replace function public.pedido_familia_avisar_confirmado()
 returns trigger
 language plpgsql
@@ -6078,20 +6079,20 @@ security definer
 set search_path to 'public'
 as $function$
 declare
-  v_p public.pedidos_familia;
+  v_id uuid;
 begin
   if new.fecha < public.hoy_mvd() then return null; end if;
-  select p.* into v_p from public.pedidos_familia p where p.solicitud_id = new.id and p.cancelado_en is null;
+  select p.id into v_id from public.pedidos_familia p where p.solicitud_id = new.solicitud_id and p.familia_id = new.familia_id and p.cancelado_en is null;
   if not found then return null; end if;
-  perform public.encolar_aviso_familia('familia:pedido:' || v_p.id || ':confirmado', v_p.familia_id, 'pedido',
+  perform public.encolar_aviso_familia('familia:pedido:' || v_id || ':confirmado', new.familia_id, 'pedido',
     case when new.tipo = 'traslado' then 'Tu traslado está confirmado' else 'Tu pedido está confirmado' end,
-    public.dia_corto_texto(new.fecha) || ' a las ' || to_char(new.hora_inicio, 'HH24:MI') || '. Entrá para ver quién va.', './');
+    public.dia_corto_texto(new.fecha) || coalesce(' a las ' || to_char(new.hora_inicio, 'HH24:MI'), '') || ', con ' || public.nombre_de_pila(new.ninera_nombre) || '.', './');
   return null;
 end
 $function$;
 revoke execute on function public.pedido_familia_avisar_confirmado() from public, anon, authenticated;
-create trigger pedido_familia_avisar_confirmado after update of estado on public.solicitudes
-  for each row when (new.estado = 'confirmada' and old.estado is distinct from 'confirmada')
+create trigger pedido_familia_avisar_confirmado after insert on public.sittings_traslados
+  for each row when (new.solicitud_id is not null and new.ninera_nombre is not null and not new.cancelado)
   execute function public.pedido_familia_avisar_confirmado();
 
 -- ---- Registro de errores de las apps (27/12/2026, 20261227_registro_errores) ----

@@ -2,14 +2,12 @@
 // enviar-avisos cuando el equipo escribe o cuando se confirma un pedido (20270102_avisos_familia).
 
 const FAMILIA_URL_BASE = new URL('./', location.href).href;
-const CLAVE_AVISOS_FAMILIA = 'pb-familia-avisos'; // qué suscripción de este celular quedó guardada, y de qué cuenta
 // Qué falta para que le lleguen: 'activar', 'instalar' (en el iPhone solo andan desde la pantalla de inicio), 'bloqueados',
 // o vacío (ya andan, o este navegador no puede y no se ofrece nada).
 let faltaAvisosFamilia = '';
 
 function esIPhoneFamilia(){ return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
 function esInstaladaFamilia(){ return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
-function marcaAvisosFamilia(sub){ return `${sesionFamilia.user.id}|${sub.endpoint}`; }
 // La suscripción de esta puerta, nunca la del panel ni la de niñeras.
 async function suscripcionFamilia(){
   const reg = await navigator.serviceWorker.getRegistration(FAMILIA_URL_BASE);
@@ -23,7 +21,11 @@ async function mirarAvisosFamilia(){
     if(Notification.permission !== 'granted') return 'activar';
     try{
       const sub = await suscripcionFamilia();
-      return sub && localStorage.getItem(CLAVE_AVISOS_FAMILIA) === marcaAvisosFamilia(sub) ? '' : 'activar';
+      if(!sub) return 'activar';
+      // Que esté guardada y sea suya lo dice la base (solo ve las propias): cambiar la contraseña las borra, y pudo activarlos
+      // otra cuenta en este celular. Si no se pudo mirar, no se ofrece de nuevo.
+      const { data, error } = await sbf.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint);
+      return error || data.length ? '' : 'activar';
     }catch(e){ return 'activar'; }
   })();
 }
@@ -38,14 +40,16 @@ function pantallaAvisosFamilia(){
     activar: `<p>Te avisamos cuando te escribimos y cuando se confirma un pedido. Nada más.</p>
       <button type="button" class="b primary" onclick="conGuardado(this, ()=>activarAvisosFamilia())">Activar avisos</button>`,
     instalar: `<p>En el iPhone los avisos llegan solo si la app está en tu pantalla de inicio. Es una vez sola:</p>
-      ${pasos(['Abrí esta página en Safari.', 'Tocá Compartir, el cuadrado con la flecha.', 'Elegí "Agregar a inicio".', 'Abrí Parents’ Break desde el ícono y entrá con tu celular y tu contraseña.', 'Volvé a tocar "Recibir avisos en el celular".'])}
+      ${pasos(['Abrí esta página en Safari.', 'Tocá Compartir, el cuadrado con la flecha. Si no lo ves, tocá los tres puntos.', 'Bajá en la lista y elegí "Agregar a inicio".', 'Abrí Parents’ Break desde el ícono y entrá con tu celular y tu contraseña.', 'Volvé a tocar "Recibir avisos en el celular".'])}
       <button type="button" class="b bor" onclick="copiarAlPortapapeles(${argJs(FAMILIA_URL_BASE)}, 'Link copiado.')">Copiar el link</button>`,
-    bloqueados: `<p>Están bloqueados en este celular. Se activan desde sus ajustes:</p>
-      ${pasos([esIPhoneFamilia() ? 'Abrí Ajustes y entrá en Notificaciones.' : 'Mantené apretado el ícono de la app y entrá en Información.', esIPhoneFamilia() ? 'Elegí Parents’ Break.' : 'Elegí Notificaciones.', 'Permití las notificaciones.'])}
+    bloqueados: `<p>Están bloqueados en este celular o computadora. Para permitirlos:</p>
+      ${pasos(esIPhoneFamilia() ? ['Abrí Ajustes y entrá en Notificaciones.', 'Elegí Parents’ Break.', 'Permití las notificaciones.']
+        : esInstaladaFamilia() ? ['Mantené apretado el ícono de la app y entrá en Información.', 'Elegí Notificaciones.', 'Permití las notificaciones.']
+        : ['Tocá el dibujo que está al lado de la dirección, arriba.', 'Entrá en los permisos del sitio.', 'Permití las notificaciones.'])}
       <button type="button" class="b primary" onclick="conGuardado(this, ()=>activarAvisosFamilia())">Ya los activé</button>`,
   }[faltaAvisosFamilia] || '<p>Ya están activados en este celular.</p>';
   pintarFamilia(`<header class="arriba"><button type="button" class="red" onclick="volverFamilia()" aria-label="Volver">${icoFamilia('atras')}</button></header>
-  <main class="col"><h1 class="preg">Avisos en el celular</h1>${como}<p id="avisos-error" class="error" role="alert"></p></main>`);
+  <main class="col avisos"><h1 class="preg">Avisos en el celular</h1>${como}<p id="avisos-error" class="error" role="alert"></p></main>`);
 }
 
 async function activarAvisosFamilia(){
@@ -68,7 +72,6 @@ async function activarAvisosFamilia(){
     const { endpoint, keys } = sub.toJSON();
     const { error } = await sbf.from('push_subscriptions').upsert({ usuario: sesionFamilia.user.email, endpoint, p256dh: keys.p256dh, auth_key: keys.auth, user_id: sesionFamilia.user.id }, { onConflict: 'endpoint' });
     if(error) throw error;
-    localStorage.setItem(CLAVE_AVISOS_FAMILIA, marcaAvisosFamilia(sub));
   }catch(e){
     console.error('[avisos]', e);
     // Pudo quedar guardada a nombre de otra cuenta que usó este celular: la próxima vez se pide una nueva.
@@ -94,7 +97,6 @@ async function registroAvisosFamilia(){
 // suscripción ya no existe y enviar-avisos la borra.
 async function quitarAvisosFamilia(){
   try{
-    localStorage.removeItem(CLAVE_AVISOS_FAMILIA);
     const sub = 'serviceWorker' in navigator && 'PushManager' in window ? await suscripcionFamilia() : null;
     if(!sub) return;
     const { error } = await sbf.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);

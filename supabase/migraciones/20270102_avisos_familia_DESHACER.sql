@@ -1,6 +1,6 @@
 -- Deshace 20270102_avisos_familia.sql. Se borran los avisos a familias (quedan sus mensajes y sus pedidos).
 begin;
-drop trigger if exists pedido_familia_avisar_confirmado on public.solicitudes;
+drop trigger if exists pedido_familia_avisar_confirmado on public.sittings_traslados;
 drop trigger if exists familia_mensajes_avisar on public.familia_mensajes;
 drop function if exists public.pedido_familia_avisar_confirmado();
 drop function if exists public.familia_mensajes_avisar();

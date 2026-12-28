@@ -35,7 +35,7 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   admin escribe directo, con permiso por columna (`de` queda en 'admin'). En el panel, `abrirMensajesFamilia(id)` (familias.js): desde Hoy, la
   campanita (`tipo` 'chat_familia'), el push (`?ir=familias&mensajes=<id>`) y la ficha.
 - Avisos al celular (28/12/2026, migración `20270102_avisos_familia`): `avisos.para_familia_id`, a todos los adultos activos que los tengan prendidos
-  (`enviar-avisos`). Salen dos, por triggers: un mensaje del equipo y un pedido hecho por la app que se confirma (una vez). Un sitting no manda "ya
+  (`enviar-avisos`). Salen dos, por triggers: un mensaje del equipo y un pedido hecho por la app cuando ya tiene su registro con quién va (una vez; no por el estado, que "Asignar" puede volver atrás). Un sitting no manda "ya
   entré" ni nada más; una cancelación la cuenta el equipo. Son optativos: una fila en el inicio (`familia/js/avisos.js`), con los pasos para el iPhone.
   `familia/sw.js` tiene su alcance y su suscripción, que se borra al cerrar sesión. Un aviso nuevo usa `encolar_aviso_familia()`.
 - Las que puede preferir salen de `familia_conocidas`: activas y que ya fueron (por id, nunca por nombre), sin incidentes ahí ni "no volvería".
