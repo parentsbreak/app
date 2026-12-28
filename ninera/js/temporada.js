@@ -129,7 +129,7 @@ function precargarTemporadaNinera(t){
 // perdía sin avisar (28/12/2026).
 function cuidarTemporadaNinera(){
   const ahora = { marcada: temporadaMarcada, otros: temporadaOtros };
-  if(JSON.stringify(ahora) === temporadaAlAbrir) borrarBorradorNinera('temporada'); else guardarCamposNinera('temporada', ahora);
+  if(JSON.stringify(ahora) === temporadaAlAbrir) borrarBorradorNinera('temporada'); else guardarCamposNinera('temporada', { ...ahora, base: temporadaAlAbrir });
 }
 let temporadaAlAbrir = '';
 
@@ -150,8 +150,10 @@ async function pantallaTemporadaNinera(){
   if(!t){ await renderInicio(); return; }
   precargarTemporadaNinera(t);
   temporadaAlAbrir = JSON.stringify({ marcada: temporadaMarcada, otros: temporadaOtros });
-  const quedo = borradorVigenteNinera(claveBorradorNinera('temporada'));
-  if(quedo && quedo.marcada && quedo.otros){ temporadaMarcada = { ...temporadaMarcada, ...quedo.marcada }; temporadaOtros = quedo.otros; }
+  let quedo = borradorVigenteNinera(claveBorradorNinera('temporada'));
+  // Si la temporada guardada cambió desde entonces, manda la base (como cuidarPerfilNinera).
+  if(quedo && quedo.base !== temporadaAlAbrir){ borrarBorradorNinera('temporada'); quedo = null; }
+  if(quedo){ temporadaMarcada = quedo.marcada; temporadaOtros = quedo.otros; }
   marcarRuta('#temporada');
   pintar(`<main class="pantalla pantalla-temporada">
     <header class="cabecera">

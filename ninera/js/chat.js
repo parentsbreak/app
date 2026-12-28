@@ -382,12 +382,13 @@ async function enviarMensajeNinera(){
     return;
   }
   agregarMensajesChatNinera([fila], { bajar: true });
-  // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió.
-  if(campo.value.startsWith(texto)){
-    campo.value = campo.value.slice(texto.length).replace(/^\s+/, '');
-    if(campo.isConnected) cuidarTextoChat(campo.value);
-    ajustarAltoChat(campo);
-  }
+  // Lo que escribió mientras se mandaba queda: se saca solo lo que ya salió. Pudo ir a otra pestaña y volver: es otro cuadro.
+  const actual = document.getElementById('chat-texto');
+  const escrito = actual ? actual.value : borradorVigenteNinera(claveBorradorNinera('chat'))?.texto || '';
+  if(!escrito.startsWith(texto)) return;
+  const resto = escrito.slice(texto.length).replace(/^\s+/, '');
+  cuidarTextoChat(resto);
+  if(actual){ actual.value = resto; ajustarAltoChat(actual); }
 }
 
 /* ---- Avisos (#mis-avisos) ----

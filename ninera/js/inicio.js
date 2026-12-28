@@ -85,13 +85,18 @@ function refrescarInicioNinera({ aunqueGuarde = false } = {}){
   const inicio = document.querySelector('main.pantalla-inicio');
   if(!inicio || document.visibilityState !== 'visible') return;
   if(!aunqueGuarde && (arrastreNinera || document.getElementById('modal-ninera') || inicio.querySelector('[data-guardando]'))) return;
-  if(diaDelInicioNinera !== todayISO()) return renderInicio();
+  if(diaDelInicioNinera !== todayISO()) return pintarDiaNuevoNinera();
   return Promise.all([
     cargarTarjetaDia({ silencioso: !aunqueGuarde }),
     perfilNineraSinMigrar ? null : cargarProximosSittings({ silencioso: true }),
     cargarTarjetaCambios({ silencioso: true }),
     cargarPedidosNinera({ silencioso: true }),
   ]);
+}
+// Primero lee: sin señal a las 00:00 se iba la tarjeta del sitting en curso. Si no puede, prueba en la próxima vuelta.
+async function pintarDiaNuevoNinera(){
+  try{ await cargarDiaNinera(); }catch(e){ console.error('[inicio] día nuevo', e); return refrescarTarjetasDia(); }
+  if(document.querySelector('main.pantalla-inicio') && diaDelInicioNinera !== todayISO() && !arrastreNinera && !document.getElementById('modal-ninera')) return renderInicio();
 }
 document.addEventListener('visibilitychange', () => refrescarInicioNinera());
 setInterval(() => { if(diaDelInicioNinera !== todayISO()) refrescarInicioNinera(); }, 30000);

@@ -16,7 +16,7 @@
 
 // Las que siguen siendo "de hoy" aunque empezaron ayer: el sitting que pasó la medianoche, hasta 3 horas después de la
 // hora prevista de fin (los padres se pueden atrasar). Sin hora de fin, hasta las 6 de la mañana. (28/12/2026: a las 00:00
-// se iban los teléfonos de emergencia, los chicos y "Cómo llegar".) La base usa el mismo corte en ninera_mis_sittings.
+// se iban los teléfonos de emergencia, los chicos y "Cómo llegar".)
 function sigueDeAyerNinera(s, ahora = Date.now()){
   if(s.fecha !== sumarDiasISO(todayISO(), -1)) return false;
   return ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(todayISO(), '03:00')) + 3 * 3600000;
@@ -598,6 +598,7 @@ function montoEscritoNinera(texto){
 // El gasto del cierre: lo que falta en la pantalla y, si hubo, la foto subida a comprobantes/ninieras/<su id>/<id>.jpg
 // (la base arma la misma ruta). null (con el aviso escrito) si falta algo o falló la subida; si no, { monto, concepto }
 // (null los dos sin gasto).
+let gastoCierreMandado = ''; // el último que salió con un cierre
 async function gastoCierreSubido(id, aviso, falta = 'Responde si hubo algún gasto extra.'){
   const gasto = document.querySelector('input[name="cierre-gasto"]:checked');
   if(!gasto){ aviso.textContent = falta; return null; }
@@ -620,7 +621,10 @@ async function gastoCierreSubido(id, aviso, falta = 'Responde si hubo algún gas
     try{ filas = await cargarDiaNinera(); }catch(e){ /* sigue sin conexión */ }
     const fila = filas && filas.find(x => x.id === id);
     if(!filas || (fila && !fila.cerrado_en)){ aviso.textContent = textoFallaSubidaNinera(err, FALLA_SUBIR_COMPROBANTE); return null; }
+    // La base se queda con el primer cierre: si aquel no llevaba este gasto, no puede creer que se sumó.
+    if(gastoCierreMandado !== `${id}|${monto}|${concepto}`) toast('El cierre ya estaba registrado. El gasto no se sumó: escríbenos por el chat.', 'bad');
   }
+  gastoCierreMandado = `${id}|${monto}|${concepto}`;
   return { monto, concepto };
 }
 

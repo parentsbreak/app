@@ -190,13 +190,15 @@ test.describe('los pedidos', () => {
     const e = await abrir(page, { datos: dosPedidos(conPerfil()) });
     const puedo = page.locator('#pedidos-por-responder').getByRole('button', { name: 'Puedo', exact: true });
     await expect(puedo).toHaveCount(2);
+    // La pausa no vence sola: con la máquina cargada, el segundo toque podía llegar tarde.
+    await page.evaluate(() => { window.avisarCambioBajoElDedo = () => { cambioBajoElDedo = 1; }; });
     await puedo.first().click();
     await expect(puedo).toHaveCount(1);
     // El segundo toque, en el mismo punto, cae en el del pedido que sigue.
     await puedo.evaluate(b => b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: ultimoToqueNinera.x, clientY: ultimoToqueNinera.y })));
     await page.waitForTimeout(100);
     expect(rpcs(e, 'responder_pedido')).toHaveLength(1);
-    await page.waitForFunction(() => !cambioBajoElDedo);
+    await page.evaluate(() => { cambioBajoElDedo = 0; });
     await puedo.click();
     await expect.poll(() => rpcs(e, 'responder_pedido').length).toBe(2);
     verificarLimpio(e);
@@ -313,6 +315,71 @@ test.describe('lo escrito no se pierde', () => {
     await page.evaluate(() => irA('#chat'));
     await expect(page.locator('#chat-texto')).toHaveValue('');
     verificarLimpio(e);
+  });
+});
+
+test.describe('lo que encontró la revisión', () => {
+  test('cobro: si el equipo corrigió la cuenta, el borrador viejo no la pisa', async ({ page }) => {
+    const d = conPerfil();
+    const ana = d.ninieras.find(n => n.id === ID.nAna);
+    ana.cuenta_bancaria = ['BROU 0001111111 pesos'];
+    const e = await abrir(page, { datos: d });
+    await page.evaluate(() => irA('#perfil/cobro'));
+    await page.getByRole('button', { name: 'Agregar otra cuenta' }).click();
+    await page.locator('.cuenta-numero').nth(1).fill('0003333333');
+    e.db.ninieras.find(n => n.id === ID.nAna).cuenta_bancaria = ['BROU 0002222222 pesos'];
+    await page.reload();
+    await expect(page.locator('#inicio-dia[data-cargada]')).toBeAttached();
+    await page.evaluate(() => irA('#perfil/cobro'));
+    await expect(page.locator('.cuenta-numero')).toHaveCount(1);
+    await expect(page.locator('.cuenta-numero')).toHaveValue('0002222222');
+    await expect(page.locator('#aviso-borrador')).toHaveCount(0);
+    verificarLimpio(e);
+  });
+
+  test('un mensaje enviado con internet lenta no vuelve al cuadro', async ({ page }) => {
+    const e = await abrir(page, { ruta: '/ninera/#chat' });
+    await page.evaluate(() => { const real = sbn.rpc.bind(sbn); sbn.rpc = (n, p) => n === 'ninera_enviar_mensaje' ? new Promise(ok => { window.soltar = () => real(n, p).then(ok); }) : real(n, p); });
+    await page.locator('#chat-texto').fill('Llego tarde');
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await page.waitForFunction(() => window.soltar);
+    await page.evaluate(() => irA('#inicio'));
+    await page.evaluate(() => irA('#chat'));
+    await page.evaluate(() => window.soltar());
+    await expect(page.locator('#chat-texto')).toHaveValue('');
+    expect(await page.evaluate(() => localStorage.getItem(claveBorradorNinera('chat')))).toBeNull();
+    verificarLimpio(e);
+  });
+
+  test('a medianoche sin señal, la tarjeta del sitting en curso queda', async ({ page }) => {
+    const d = conPerfil();
+    Object.assign(d.sittings_traslados.find(s => s.id === SID), { hora_inicio: '22:00:00', hora_fin: '02:00:00', termina_dia_siguiente: true });
+    const e = await abrir(page, { ahora: '2026-10-04T23:50', datos: d });
+    e.fallar = () => 'red';
+    await pasaElTiempo(page, e, '2026-10-05T00:01');
+    await volverALaApp(page);
+    await expect(tarjeta(page).locator('.dia-donde')).toContainText('Empezó ayer.');
+    await expect(tarjeta(page).getByRole('button', { name: 'Para este sitting' })).toBeVisible();
+    verificarLimpio(e, { ignorar: [/./] });
+  });
+
+  test('cerró sin gasto y se cortó: si después agrega uno, le dice que no se sumó', async ({ page }) => {
+    const e = await abrir(page, { ahora: '2026-10-04T22:05', ruta: `/ninera/#sitting/${SID}/cierre` });
+    await page.locator('input[name="cierre-gasto"][value="no"]').check();
+    const real = e.rpc.ninera_cerrar_sitting;
+    e.rpc.ninera_cerrar_sitting = p => { real(p); throw errorRpc('corte', { status: 503 }); };
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.locator('#cierre-error')).toContainText('Revisa tu conexión');
+    e.rpc.ninera_cerrar_sitting = real;
+    e.fallar = ({ tabla }) => tabla.startsWith('/storage/') ? { status: 403, json: { statusCode: '403', message: 'row-level security' } } : null;
+    await page.locator('input[name="cierre-gasto"][value="si"]').check();
+    await page.locator('#cierre-gasto-monto').fill('200');
+    await page.locator('#cierre-gasto-concepto').fill('Taxi');
+    await page.locator('#cierre-gasto-foto').setInputFiles({ name: 'c.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(aviso(page)).toHaveText('El cierre ya estaba registrado. El gasto no se sumó: escríbenos por el chat.');
+    await expect(page.locator('h1')).toHaveText('¡Gracias, Ana!');
+    verificarLimpio(e, { ignorar: [/./] });
   });
 });
 

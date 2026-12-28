@@ -192,7 +192,9 @@ function cargarTarjetaCambios({ silencioso = false } = {}){
   cargaCambiosNinera = leerTarjetaCambios(silencioso);
   return cargaCambiosNinera;
 }
+let lecturaCambiosNinera = 0; // una respuesta vieja no revive un cambio que ya contestó
 async function leerTarjetaCambios(silencioso){
+  const lectura = ++lecturaCambiosNinera;
   if(!document.getElementById('inicio-cambios') || etapa8NineraSinMigrar) return;
   let filas;
   try{
@@ -214,6 +216,7 @@ async function leerTarjetaCambios(silencioso){
   }finally{
     document.getElementById('inicio-cambios')?.setAttribute('data-cargada', '1');
   }
+  if(lectura !== lecturaCambiosNinera) return;
   const iguales = JSON.stringify(filas) === JSON.stringify(cambiosNinera);
   cambiosNinera = filas;
   const actual = document.getElementById('inicio-cambios');
@@ -243,6 +246,7 @@ async function responderCambioNinera(id, ok){
     if(aviso) aviso.textContent = mensajeErrorCambio(err);
     return;
   }
+  lecturaCambiosNinera++;
   cambiosNinera = cambiosNinera.filter(c => c.id !== id);
   const tarjeta = document.getElementById(`cambio-${id}`);
   if(tarjeta) tarjeta.outerHTML = `<p class="aviso-info aviso-cambio" role="status">${escaparHtml(quedo

@@ -196,7 +196,10 @@ function leerPerfilEscrito(){
 function cuidarPerfilNinera(que){
   const raiz = document.querySelector('main.pantalla');
   const alAbrir = JSON.stringify(leerPerfilEscrito());
-  const b = borradorVigenteNinera(claveBorradorNinera(que));
+  let b = borradorVigenteNinera(claveBorradorNinera(que));
+  // Si lo guardado cambió desde entonces (lo corrigió el equipo, o se guardó y la respuesta se cortó), manda la base:
+  // reponer el borrador volvía a poner la cuenta vieja.
+  if(b && b.base !== alAbrir){ borrarBorradorNinera(que); b = null; }
   if(b){
     if(b.tipo != null) raiz.querySelectorAll('input[name="perfil-tipo"]').forEach(r => { r.checked = r.value === b.tipo; });
     if(b.zonas) raiz.querySelectorAll('.perfil-zona').forEach(z => { z.checked = b.zonas.includes(z.value); });
@@ -208,7 +211,7 @@ function cuidarPerfilNinera(que){
   const guardar = () => {
     if(!raiz.isConnected) return;
     const ahora = leerPerfilEscrito();
-    if(JSON.stringify(ahora) === alAbrir) borrarBorradorNinera(que); else guardarCamposNinera(que, ahora);
+    if(JSON.stringify(ahora) === alAbrir) borrarBorradorNinera(que); else guardarCamposNinera(que, { ...ahora, base: alAbrir });
   };
   raiz.addEventListener('input', guardar);
   // La moneda, "Agregar otra cuenta" y "Quitar" son botones. El de guardar no: al terminar borra el borrador.
