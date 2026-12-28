@@ -157,6 +157,8 @@ paths:
 - `tests/madre-cuenta.spec.js` (27/12/2026; los de la app de madres empiezan con `madre-`, así corren también en Safari): app de madres (`familia/`, con `abrirAppFamilia`): el link (crear, cambiar, cada error, falla y
   reintento, doble toque, sin conexión), entrar con el celular, cuenta de baja, cerrar sesión y cuatro medidas.
 - `tests/fijos-pedidos.spec.js` (27/12/2026): "Piden un fijo" en la Agenda: ver, armar con lo que pidió la madre, marcar resuelto y sus fallas.
+- `tests/madre-mensajes.spec.js` y `tests/mensajes-familias.spec.js` (28/12/2026): la conversación entre la familia y el equipo, del lado de la
+  madre y del panel: leer, contestar, reintentar sin duplicar, fallas, base sin la tabla y cuatro tamaños.
 - `tests/madre-pedir.spec.js` (27/12/2026): el inicio de la madre, pedir (una vez, todas las semanas, traslado, repetir, cambiar, borrador), enviar
   con mala conexión y cancelar, en cuatro tamaños. Las RPC, en `tests/support/rpc-familia.js`; sus datos, con `abrirAppFamilia(page, { familia })`.
 - `tests/ninera-temporada.spec.js` (31/10/2026): tarjeta del inicio (sin cargar, al día, fuera de

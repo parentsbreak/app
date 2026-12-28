@@ -23,10 +23,10 @@ descartado (19/10/2026): no proponerlo de nuevo.
   `ninera/`; revisar qué ven si abren el panel).
 
 ## App de madres (27/12/2026)
-Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio y "Pedir una niñera" están hechos; falta, en este orden:
-- Las pantallas de la maqueta que faltan (mensajes, mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio, "Pedir una niñera" y los mensajes con el equipo están hechos; falta, en este orden:
+- Las pantallas de la maqueta que faltan (mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
   funciones en la base. Separar en `js/` lo que terminen compartiendo con la app de niñeras.
-- Instalar la app y avisos en `familia/` (service worker propio).
+- Instalar la app y avisos en `familia/` (service worker propio). Sin eso, la madre ve lo que contesta el equipo recién al abrir la app (el panel lo dice).
 - Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
   (ahí hay que mandar un link nuevo).
 - Antes de invitar a la primera familia: revisar en Supabase (Authentication, Email) que cambiar el mail pida confirmación. Sin eso, una cuenta con

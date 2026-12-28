@@ -383,15 +383,18 @@ async function abrirAppNinera(page, opciones = {}) {
 /**
  * Abre la app de madres (familia/, 27/12/2026) con Supabase simulado. familia_activar_app responde como la base: la fecha
  * del primer ingreso, o null si la cuenta no es de una familia o está de baja (activa: false). familia: lo que cambia de
- * familia_inicio() (tests/support/rpc-familia.js); baseSinMigrar: sin los pedidos.
+ * familia_inicio() (tests/support/rpc-familia.js); mensajes: la conversación
+ * con el equipo; baseSinMigrar: sin los pedidos ni los mensajes ('mensajes': solo sin los mensajes).
  */
 async function abrirAppFamilia(page, { sesion = true, activa = true, consulta = '', funciones = {}, fallar = null, usuario = USUARIO_FAMILIA, notch = false,
-  familia = {}, baseSinMigrar = false } = {}) {
+  familia = {}, mensajes = [], baseSinMigrar = false } = {}) {
   const ahora = '2026-10-04T12:00:00-03:00';
   const estado = crearEstado({});
-  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia), enviosFamilia: {} });
+  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia), enviosFamilia: {}, mensajesFamilia: mensajes });
   Object.assign(estado.rpc, rpcFamilia(estado, { ahora }));
-  if (baseSinMigrar) ['familia_inicio', 'familia_pedir', 'familia_cancelar_pedido'].forEach(nombre => { estado.rpc[nombre] = rpcNoExiste(nombre); });
+  const deMensajes = ['familia_mensajes_leer', 'familia_mensajes_sin_leer', 'familia_mensajes_marcar_leidos', 'familia_enviar_mensaje'];
+  const faltan = baseSinMigrar === 'mensajes' ? deMensajes : baseSinMigrar ? ['familia_inicio', 'familia_pedir', 'familia_cancelar_pedido', ...deMensajes] : [];
+  faltan.forEach(nombre => { estado.rpc[nombre] = rpcNoExiste(nombre); });
   Object.assign(estado.funciones, funciones);
   estado.fallar = fallar;
   await prepararPagina(page, estado, { usuario, claveSesion: 'sb-familia-auth', sesion, ahora });

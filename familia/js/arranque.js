@@ -34,7 +34,7 @@ async function arrancarFamilia(){
 async function seguirConSesionFamilia(){
   mostrarCargaFamilia();
   // Juntas: el inicio no espera a que se anote el ingreso.
-  const [activada, inicio] = await Promise.all([rpcFamilia('familia_activar_app'), rpcFamilia('familia_inicio')]);
+  const [activada, inicio] = await Promise.all([rpcFamilia('familia_activar_app'), rpcFamilia('familia_inicio'), contarMensajesFamilia()]);
   if(activada.error){ mostrarErrorFamilia(); return; }
   if(!activada.data){ pantallaFamiliaInactiva(); return; }
   if(inicio.error && inicio.error.code !== 'PGRST202'){ mostrarErrorFamilia(); return; }

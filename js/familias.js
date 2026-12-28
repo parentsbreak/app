@@ -356,6 +356,7 @@ function verFamilia(id){
     ${f.cuenta_bancaria && f.cuenta_bancaria.length ? `<div class="helper">Cuenta: ${escaparHtml(textoCuentasBancarias(f.cuenta_bancaria))}</div>` : ''}
     ${f.notas?`<div class="helper">${escaparHtml(f.notas)}</div>`:''}
     ${historialHtml}
+    <div id="fam-mensajes" data-familia="${escaparHtml(f.id)}" style="margin-top:14px;"></div>
     <div id="fam-saldo" style="margin-top:14px;"></div>
     <div id="fam-variantes" style="margin-top:14px;"></div>
     <div id="fam-fichas" data-familia="${escaparHtml(f.id)}" style="margin-top:14px;"></div>
@@ -397,6 +398,130 @@ function verFamilia(id){
   pintarPreciosNineraEnFicha(f.id);
   pintarLoQueDijeronNinieras(f.id); // etapa 7 (pedidos.js)
   pintarFichasFamilia(f.id); // etapa 8
+  pintarAccesoMensajesFamilia(f.id);
+}
+/* ---- Mensajes con una familia (app de madres, 28/12/2026) ----
+   Una conversación por familia, en su propio modal: se abre desde Hoy, la campanita, el push o su ficha. La admin escribe
+   directo en familia_mensajes (la base deja solo de 'admin'); lo de la madre llega por Realtime. Sin la tabla (base sin
+   migrar) no se muestra nada. Los estilos y la hora son los del chat de las niñeras (ninieras.js). */
+let mensajesFamSinMigrar = null; // null: todavía no se sabe
+let canalMensajesFam = null;
+let mensajesFamAbiertos = null;  // { familiaId, filas } de la conversación a la vista
+
+// En la ficha: el botón, solo si algún adulto ya entra a la app.
+async function pintarAccesoMensajesFamilia(familiaId){
+  if(mensajesFamSinMigrar) return;
+  const { data, error } = await sb.from('familia_cuentas').select('id').eq('familia_id', familiaId).eq('activa', true).not('user_id', 'is', null).limit(1);
+  const caja = document.getElementById('fam-mensajes');
+  if(!caja || caja.dataset.familia !== familiaId || error || !data.length) return;
+  caja.innerHTML = `<button class="btn ghost" onclick="abrirMensajesFamilia(${argJs(familiaId)})">Mensajes de la app</button>`;
+}
+async function abrirMensajesFamilia(familiaId){
+  asegurarEstilosChat();
+  abrirModal(`<h2 style="margin:0 44px 10px 0;" id="fammsj-titulo">Mensajes</h2>
+    <div id="fammsj-hilo" class="chatf-hilo" aria-live="polite"><div class="helper">Cargando…</div></div>
+    <div class="chatf-escribir">
+      <textarea id="fammsj-texto" rows="2" maxlength="2000" oninput="guardarBorradorMensajeFam(${argJs(familiaId)}, this)" placeholder="Escribile a la familia" aria-label="Escribile a la familia"></textarea>
+      <button class="btn primary" onclick="conGuardado(this, ()=>enviarMensajeFam(${argJs(familiaId)}))">Enviar</button>
+    </div>
+    <div class="helper" style="margin-top:8px;">Lo ve cuando abre la app: todavía no le llega un aviso al celular. Si es urgente, WhatsApp.</div>`);
+  const conversacion = mensajesFamAbiertos = { familiaId, filas: [] };
+  document.getElementById('fammsj-texto').value = leerBorrador('mensajefam:'+familiaId)?.texto || '';
+  // El canal antes que la lectura: lo que llegue mientras carga no se pierde (se suma por id).
+  const canal = canalMensajesFam = sb.channel(`mensajes-familia-${familiaId}-${modalToken}`)
+    .on('postgres_changes', { event:'INSERT', schema:'public', table:'familia_mensajes', filter:`familia_id=eq.${familiaId}` }, p=>{
+      if(p?.new) sumarMensajesFam(conversacion, [p.new]);
+    }).subscribe();
+  alCerrarModal(()=>{
+    if(mensajesFamAbiertos === conversacion) mensajesFamAbiertos = null;
+    sb.removeChannel(canal).catch(e=>console.error('[mensajes] al quitar el canal', e));
+  });
+  await cargarMensajesFam(conversacion);
+}
+async function cargarMensajesFam(conversacion){
+  const [mensajes, familia] = await Promise.all([
+    sb.from('familia_mensajes').select('id,de,autor,texto,creado_en,leido_admin_en').eq('familia_id', conversacion.familiaId).order('creado_en', { ascending:false }).limit(200),
+    sb.from('familias').select('nombre').eq('id', conversacion.familiaId).maybeSingle(),
+  ]);
+  if(mensajesFamAbiertos !== conversacion) return;
+  if(familia.data) document.getElementById('fammsj-titulo').textContent = 'Mensajes con '+familia.data.nombre;
+  if(mensajes.error){
+    document.getElementById('fammsj-hilo').innerHTML = `<div class="helper">No se pudieron leer los mensajes: ${escaparHtml(motivoError(mensajes.error))}. <button class="smallbtn" onclick="cargarMensajesFam(mensajesFamAbiertos)">Reintentar</button></div>`;
+    return;
+  }
+  conversacion.leidos = true; // recién ahora se ven: antes no se marca nada
+  sumarMensajesFam(conversacion, mensajes.data, true);
+}
+function sumarMensajesFam(conversacion, filas, bajar = false){
+  const hilo = document.getElementById('fammsj-hilo');
+  if(mensajesFamAbiertos !== conversacion || !hilo) return;
+  const hay = new Set(conversacion.filas.map(m=>m.id));
+  conversacion.filas = [...conversacion.filas, ...filas.filter(m=>!hay.has(m.id))].sort((a,b)=>Date.parse(a.creado_en)-Date.parse(b.creado_en));
+  if(!conversacion.leidos) return;
+  const abajo = hilo.scrollHeight - hilo.scrollTop - hilo.clientHeight < 60;
+  pintarSiCambio(hilo, conversacion.filas.map(m=>`<div class="chatf-msg ${m.de==='familia' ? 'ella' : 'equipo'}"><span class="chatf-autor">${escaparHtml(m.autor)}</span><span class="chatf-texto">${escaparHtml(m.texto)}</span><span class="chatf-hora">${escaparHtml(momentoChatFicha(m.creado_en))}</span></div>`).join('')
+    || '<div class="helper">Todavía no hay mensajes.</div>');
+  if(bajar || abajo) hilo.scrollTop = hilo.scrollHeight;
+  marcarMensajesFamLeidos(conversacion);
+}
+// Hasta el último a la vista. Con el panel en segundo plano no los vio nadie: se marcan al volver.
+async function marcarMensajesFamLeidos(conversacion){
+  const faltan = conversacion.filas.filter(m=>m.de==='familia' && !m.leido_admin_en);
+  if(!faltan.length || document.visibilityState !== 'visible') return;
+  const ahora = new Date().toISOString();
+  faltan.forEach(m=>{ m.leido_admin_en = ahora; });
+  const { error } = await sb.from('familia_mensajes').update({ leido_admin_en: ahora })
+    .eq('familia_id', conversacion.familiaId).eq('de', 'familia').is('leido_admin_en', null).lte('creado_en', faltan.at(-1).creado_en);
+  if(error){ faltan.forEach(m=>{ m.leido_admin_en = null; }); return; } // sigue en Hoy y en la campanita
+  cargarNotificaciones();
+  cargarMensajesFamiliasHoy();
+}
+// Al volver al panel se lee de nuevo: con la pantalla apagada, Realtime pudo perder algo.
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && mensajesFamAbiertos?.leidos) cargarMensajesFam(mensajesFamAbiertos); });
+function guardarBorradorMensajeFam(id, campo){
+  if(!campo.value.trim()){ borrarBorrador('mensajefam:'+id); return; }
+  programarBorrador('mensajefam:'+id, ()=>({ texto: campo.value }));
+}
+// El cuadro se vacía al mandar; si falla, el texto vuelve adelante de lo que se haya escrito mientras tanto.
+async function enviarMensajeFam(id){
+  const conversacion = mensajesFamAbiertos, campo = document.getElementById('fammsj-texto');
+  const texto = campo.value.trim();
+  if(!texto){ campo.focus(); return; }
+  campo.value = '';
+  borrarBorrador('mensajefam:'+id);
+  const { data, error } = await sb.from('familia_mensajes').insert({ familia_id: id, autor: nombreUsuario(), texto }).select('id,de,autor,texto,creado_en,leido_admin_en').single();
+  if(!error){
+    if(mensajesFamAbiertos === conversacion) sumarMensajesFam(conversacion, [data], true);
+    else toast('Mensaje enviado.');
+    return;
+  }
+  toast('No se pudo enviar el mensaje: '+motivoError(error), 'bad');
+  guardarBorradoresPendientes();
+  const abierto = mensajesFamAbiertos?.familiaId === id ? document.getElementById('fammsj-texto') : null;
+  const despues = (abierto ? abierto.value : leerBorrador('mensajefam:'+id)?.texto) || '';
+  const junto = despues.trim() ? `${texto}\n${despues}` : texto;
+  if(abierto) abierto.value = junto;
+  escribirBorrador('mensajefam:'+id, { texto: junto });
+}
+
+// En Hoy: una fila por familia con mensajes que ninguna admin leyó, la que escribió última arriba.
+async function cargarMensajesFamiliasHoy(){
+  if(!document.getElementById('dash-chat-familias') || mensajesFamSinMigrar) return;
+  const { data, error } = await sb.from('familia_mensajes').select('familia_id,autor,texto,creado_en,familias(nombre)')
+    .eq('de', 'familia').is('leido_admin_en', null).order('creado_en', { ascending:false }).limit(500);
+  const caja = document.getElementById('dash-chat-familias');
+  if(error){ if(esFaltaTabla(error)) mensajesFamSinMigrar = true; return; } // quedan los de antes; la campanita también avisa
+  mensajesFamSinMigrar = false;
+  if(!caja) return;
+  const grupos = new Map();
+  data.forEach(m=>{ const g = grupos.get(m.familia_id); if(g) g.cant++; else grupos.set(m.familia_id, { ...m, cant: 1 }); });
+  if(!grupos.size){ pintarSiCambio(caja, ''); return; }
+  asegurarEstilosChat();
+  pintarSiCambio(caja, `<div class="card chat-hoy-card"><h2 style="margin:0 0 6px;">Mensajes de familias</h2>
+    ${[...grupos.values()].map(g=>`<button type="button" class="chat-hoy-fila" onclick="abrirMensajesFamilia(${argJs(g.familia_id)})">
+      <span class="chat-hoy-cuerpo"><b>${escaparHtml(g.familias?.nombre || 'Familia')}</b><span class="chat-hoy-ultimo">${escaparHtml(recortarMensajeHoy(`${g.autor}: ${g.texto}`))}</span></span>
+      <span class="chat-hoy-cant" aria-label="${g.cant} sin leer">${g.cant}</span>
+    </button>`).join('')}</div>`);
 }
 /* "Fichas de la familia" (fase 1, etapa 8, 02/11/2026; decisiones 6.5): las que completaron las niñeras con los padres
    en la app, la última arriba y las dos anteriores plegadas. Son de cada sitting: no pisan nada de esta ficha.
