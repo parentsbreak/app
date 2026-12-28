@@ -91,9 +91,10 @@ create table public.avisos (
   intentos integer default 0 not null,
   leido_en timestamp with time zone,
   creado_en timestamp with time zone default now() not null,
+  para_familia_id uuid, -- 28/12/2026: a todos los adultos de una familia
   constraint avisos_pkey PRIMARY KEY (id),
   constraint avisos_clave_key UNIQUE (clave),
-  constraint avisos_un_destinatario CHECK (((para_ninera_id IS NULL) <> (para_admin IS NULL)))
+  constraint avisos_un_destinatario CHECK (num_nonnulls(para_ninera_id, para_admin, para_familia_id) = 1)
 );
 
 -- Borradores de lo que se está escribiendo (21/10/2026): una fila por usuaria y por formulario
@@ -962,6 +963,7 @@ alter table public.asignaciones add constraint asignaciones_familia_id_fkey FORE
 alter table public.asignaciones add constraint asignaciones_ninera_id_fkey FOREIGN KEY (ninera_id) REFERENCES ninieras(id) ON DELETE SET NULL;
 alter table public.carsitting_datos add constraint carsitting_datos_ninera_id_fkey FOREIGN KEY (ninera_id) REFERENCES ninieras(id) ON DELETE SET NULL;
 alter table public.avisos add constraint avisos_para_ninera_id_fkey FOREIGN KEY (para_ninera_id) REFERENCES ninieras(id) ON DELETE CASCADE;
+alter table public.avisos add constraint avisos_para_familia_id_fkey FOREIGN KEY (para_familia_id) REFERENCES familias(id) ON DELETE CASCADE;
 alter table public.chat_mensajes add constraint chat_mensajes_ninera_id_fkey FOREIGN KEY (ninera_id) REFERENCES ninieras(id) ON DELETE CASCADE;
 alter table public.entrevistas add constraint entrevistas_candidata_id_fkey FOREIGN KEY (candidata_id) REFERENCES candidatas(id) ON DELETE CASCADE;
 alter table public.hijos_familia add constraint hijos_familia_familia_id_fkey FOREIGN KEY (familia_id) REFERENCES familias(id) ON DELETE CASCADE;
@@ -1012,6 +1014,7 @@ CREATE INDEX idx_carsitting_ninera_id ON public.carsitting_datos USING btree (ni
 CREATE INDEX idx_avisos_pendientes ON public.avisos USING btree (enviado_en, enviar_desde);
 CREATE INDEX idx_avisos_ninera ON public.avisos USING btree (para_ninera_id, creado_en DESC);
 -- Los avisos de las admins, los más nuevos primero: los lee la campanita todo el tiempo (30/10/2026).
+CREATE INDEX idx_avisos_familia ON public.avisos USING btree (para_familia_id) WHERE (para_familia_id IS NOT NULL);
 CREATE INDEX idx_avisos_admins ON public.avisos USING btree (creado_en DESC) WHERE (para_admin IS NOT NULL);
 CREATE INDEX idx_chat_mensajes_ninera ON public.chat_mensajes USING btree (ninera_id, creado_en);
 -- Los mensajes de niñeras sin leer por las admins: los leen Hoy y la campanita todo el tiempo (30/10/2026).
@@ -6034,6 +6037,69 @@ end
 $function$;
 revoke execute on function public.familia_enviar_mensaje(uuid, text) from public, anon;
 grant execute on function public.familia_enviar_mensaje(uuid, text) to authenticated;
+
+-- ---- Avisos al celular de una familia (28/12/2026, 20270102_avisos_familia) ----
+-- Le llegan a cada adulto activo que los tenga prendidos (enviar-avisos busca sus dispositivos). La madre no lee la tabla.
+create or replace function public.encolar_aviso_familia(p_clave text, p_familia_id uuid, p_tipo text, p_titulo text, p_cuerpo text, p_url text)
+returns void
+language sql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+  insert into public.avisos (clave, para_familia_id, tipo, titulo, cuerpo, url) values (p_clave, p_familia_id, p_tipo, p_titulo, p_cuerpo, p_url)
+  on conflict (clave) do nothing
+$function$;
+revoke execute on function public.encolar_aviso_familia(text, uuid, text, text, text, text) from public, anon, authenticated;
+
+-- El equipo le escribió. tipo 'chat': si el celular está apagado, el aviso vence al día siguiente.
+create or replace function public.familia_mensajes_avisar()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  perform public.encolar_aviso_familia('familia:mensaje:' || new.id, new.familia_id, 'chat', 'Te escribió el equipo',
+    new.autor || ': ' || left(new.texto, 120), '?ir=mensajes');
+  return null;
+exception when others then
+  raise warning 'familia_mensajes_avisar: no se encoló el aviso (%)', sqlerrm; -- un aviso nunca frena un guardado
+  return null;
+end
+$function$;
+revoke execute on function public.familia_mensajes_avisar() from public, anon, authenticated;
+create trigger familia_mensajes_avisar after insert on public.familia_mensajes
+  for each row when (new.de = 'admin') execute function public.familia_mensajes_avisar();
+
+-- Ya hay quien vaya a algo que pidió por la app, una sola vez. Se mira el registro y no el estado del pedido: "Asignar" lo
+-- confirma primero, y si después falla algo lo vuelve atrás. Lo que se arregló por WhatsApp no avisa, y una cancelación
+-- tampoco: eso lo cuenta el equipo. Sin el nombre de la niñera: puede cambiar después.
+create or replace function public.pedido_familia_avisar_confirmado()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_id uuid;
+begin
+  if new.fecha < public.hoy_mvd() then return null; end if;
+  select p.id into v_id from public.pedidos_familia p where p.solicitud_id = new.solicitud_id and p.familia_id = new.familia_id and p.cancelado_en is null;
+  if not found then return null; end if;
+  perform public.encolar_aviso_familia('familia:pedido:' || v_id || ':confirmado', new.familia_id, 'pedido',
+    case when new.tipo = 'traslado' then 'Tu traslado está confirmado' else 'Tu pedido está confirmado' end,
+    public.dia_corto_texto(new.fecha) || coalesce(' a las ' || to_char(new.hora_inicio, 'HH24:MI'), '') || '. Entrá para ver quién va.', './');
+  return null;
+exception when others then
+  raise warning 'pedido_familia_avisar_confirmado: no se encoló el aviso (%)', sqlerrm; -- un aviso nunca frena un guardado
+  return null;
+end
+$function$;
+revoke execute on function public.pedido_familia_avisar_confirmado() from public, anon, authenticated;
+create trigger pedido_familia_avisar_confirmado after insert on public.sittings_traslados
+  for each row when (new.solicitud_id is not null and new.ninera_nombre is not null and not new.cancelado)
+  execute function public.pedido_familia_avisar_confirmado();
 
 -- ---- Registro de errores de las apps (27/12/2026, 20261227_registro_errores) ----
 create table public.errores_app (

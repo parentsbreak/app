@@ -21,9 +21,9 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   lo suelta.
 - Corregir el celular o dar de baja anula el link que ya salió. Corregir el celular, además, borra la cuenta que ya existiera (pudo crearla otra
   persona): se manda un link nuevo y el panel lo tiene que avisar. Borrar el adulto o la familia también la borra.
-- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio`, `pedir`, `mensajes` y `arranque` (último). Cliente `sbf` con su
+- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio`, `pedir`, `mensajes`, `avisos` y `arranque` (último). Cliente `sbf` con su
   sesión en `sb-familia-auth`; `familia_activar_app` da null si la cuenta no puede entrar. Textos de "vos". Estilos de la maqueta aprobada: `.b primary`
-  y `.b bor` para los botones, `.campo` para lo que se escribe. Los formularios son `<form>` con su botón por `conGuardado`. Sin service worker: llega con los avisos.
+  y `.b bor` para los botones, `.campo` para lo que se escribe. Los formularios son `<form>` con su botón por `conGuardado`.
 - Pedir (27/12/2026, migración `20261231_pedidos_familia`): `familia_inicio()` trae todo el inicio en una lectura, con nombres de pila.
   `familia_pedir(id, pedido)` guarda lo pedido en `pedidos_familia`; un sitting o un traslado crea además una `solicitudes` sin asignar (lo que
   escribió la madre va en `notas`, interna, nunca en `notas_para_ninera`) y avisa a las admins. Un fijo solo avisa y queda en "Piden un fijo", arriba de la
@@ -33,7 +33,11 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   `familia_mensajes_leer(desde)`, `_sin_leer`, `_marcar_leidos(hasta)` y `familia_enviar_mensaje(id, texto)` (el id lo pone el celular: reintentar no
   duplica). No lee la tabla, así que no hay Realtime: `familia/js/mensajes.js` pregunta cada 10 segundos con la conversación a la vista. La
   admin escribe directo, con permiso por columna (`de` queda en 'admin'). En el panel, `abrirMensajesFamilia(id)` (familias.js): desde Hoy, la
-  campanita (`tipo` 'chat_familia'), el push (`?ir=familias&mensajes=<id>`) y la ficha. A la madre todavía no le llega un aviso al celular.
+  campanita (`tipo` 'chat_familia'), el push (`?ir=familias&mensajes=<id>`) y la ficha.
+- Avisos al celular (28/12/2026, migración `20270102_avisos_familia`): `avisos.para_familia_id`, a todos los adultos activos que los tengan prendidos
+  (`enviar-avisos`). Salen dos, por triggers: un mensaje del equipo y un pedido hecho por la app cuando ya tiene su registro con quién va (una vez; no por el estado, que "Asignar" puede volver atrás). Un sitting no manda "ya
+  entré" ni nada más; una cancelación la cuenta el equipo. Son optativos: una fila en el inicio (`familia/js/avisos.js`), con los pasos para el iPhone.
+  `familia/sw.js` tiene su alcance y su suscripción, que se borra al cerrar sesión. Un aviso nuevo usa `encolar_aviso_familia()`.
 - Las que puede preferir salen de `familia_conocidas`: activas y que ya fueron (por id, nunca por nombre), sin incidentes ahí ni "no volvería".
 - Navegación: cada pantalla es un paso del historial (`irFamilia`, `alInicioFamilia` en `base.js`), así anda el gesto de volver. El pedido a medias
   queda en `localStorage` (`pb-familia-pedido`), solo para esa cuenta, y se borra al enviar o al cerrar sesión.
