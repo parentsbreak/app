@@ -161,7 +161,7 @@ function embebidos(select) {
 function singular(tabla) { return tabla.replace(/es$/, '').replace(/s$/, ''); }
 // La columna que apunta a una tabla cuando no sale de su nombre: ninieras -> ninera_id (01/11/2026,
 // precios_ninera_familia con ninieras(nombre)).
-const FK_EMBEBIDO = { ninieras: 'ninera_id' };
+const FK_EMBEBIDO = { ninieras: 'ninera_id', familia_cuentas: 'cuenta_id' };
 function resolverEmbebidos(filas, tabla, select, db) {
   const embs = embebidos(select);
   if (!embs.length) return filas;
@@ -172,7 +172,7 @@ function resolverEmbebidos(filas, tabla, select, db) {
       const fk = Object.keys(f).find(k => k === singular(emb) + '_id' || k === emb.replace(/s$/, '') + '_id' || k === FK_EMBEBIDO[emb]);
       if (fk) copia[emb] = hijos.find(h => h.id === f[fk]) || null;
       else {
-        const clavePadre = Object.keys(hijos[0] || {}).find(k => k.endsWith('_id') && (k === singular(tabla) + '_id' || k === tabla.replace(/s$/, '') + '_id' || k === 'evento_id'));
+        const clavePadre = Object.keys(hijos[0] || {}).find(k => k.endsWith('_id') && (k === FK_EMBEBIDO[tabla] || k === singular(tabla) + '_id' || k === tabla.replace(/s$/, '') + '_id' || k === 'evento_id'));
         copia[emb] = clavePadre ? hijos.filter(h => h[clavePadre] === f.id) : [];
       }
     }
@@ -225,6 +225,7 @@ function rpcDiaDelTest(db, ninera, ahora, { sinEtapa7, sinEtapa11b }) {
  *     también la saca (también en abrirAppNinera).
  *     'cv' (01/11/2026): solo falta 20261104_cv_automatico: ninieras sin cv_datos ni cv_generado_con (leerlas da
  *     42703 y escribirlas PGRST204). true también las saca.
+ *   tablasSinMigrar: además, estas tablas dan 404 PGRST205.
  *   Con los pedidos de la etapa 5, app_config 'pedidos_app'.solo_practica arranca en true (como la migración): un
  *   test que manda pedidos de familias reales lo apaga con estado.db.app_config (ver tests/simulador-pedidos.spec.js).
  */
@@ -270,7 +271,7 @@ async function abrirApp(page, opciones = {}) {
   await prepararPagina(page, estado, { usuario: USUARIO, claveSesion: `sb-${REF_PROD}-auth-token`, sesion, ahora,
     baseSinMigrar: sinMigrarTodo, sinEtapa5, sinEtapa6, sinEtapa4, sinEtapa8, sinEtapa10, sinEtapa11, sinCv,
     tablasSinMigrar: [...(baseSinMigrar === 'etapa5' ? TABLAS_ETAPA_5 : baseSinMigrar && !['etapa4', 'etapa7', 'etapa8', 'etapa10', 'etapa11', 'etapa11b', 'etapa12'].includes(baseSinMigrar) ? [...TABLAS_ETAPA_3, ...TABLAS_ETAPA_5] : []),
-      ...(sinEtapa4 ? TABLAS_ETAPA_4 : []), ...(sinEtapa7 ? TABLAS_ETAPA_7 : []), ...(sinEtapa8 ? TABLAS_ETAPA_8 : [])] });
+      ...(sinEtapa4 ? TABLAS_ETAPA_4 : []), ...(sinEtapa7 ? TABLAS_ETAPA_7 : []), ...(sinEtapa8 ? TABLAS_ETAPA_8 : []), ...(opciones.tablasSinMigrar || [])] });
 
   await page.goto(ruta);
   if (sesion) await expect(page.locator('#modcontent')).toBeVisible();

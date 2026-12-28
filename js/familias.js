@@ -356,7 +356,7 @@ function verFamilia(id){
     ${f.cuenta_bancaria && f.cuenta_bancaria.length ? `<div class="helper">Cuenta: ${escaparHtml(textoCuentasBancarias(f.cuenta_bancaria))}</div>` : ''}
     ${f.notas?`<div class="helper">${escaparHtml(f.notas)}</div>`:''}
     ${historialHtml}
-    <div id="fam-mensajes" data-familia="${escaparHtml(f.id)}" style="margin-top:14px;"></div>
+    <div id="fam-app" data-familia="${escaparHtml(f.id)}" style="margin-top:14px;"></div>
     <div id="fam-saldo" style="margin-top:14px;"></div>
     <div id="fam-variantes" style="margin-top:14px;"></div>
     <div id="fam-fichas" data-familia="${escaparHtml(f.id)}" style="margin-top:14px;"></div>
@@ -398,7 +398,7 @@ function verFamilia(id){
   pintarPreciosNineraEnFicha(f.id);
   pintarLoQueDijeronNinieras(f.id); // etapa 7 (pedidos.js)
   pintarFichasFamilia(f.id); // etapa 8
-  pintarAccesoMensajesFamilia(f.id);
+  pintarAppFamilia(f.id);
 }
 /* ---- Mensajes con una familia (app de madres, 28/12/2026) ----
    Una conversación por familia, en su propio modal: se abre desde Hoy, la campanita, el push o su ficha. La admin escribe
@@ -408,13 +408,140 @@ let mensajesFamSinMigrar = null; // null: todavía no se sabe
 let canalMensajesFamHoy = null;
 let mensajesFamAbiertos = null;  // { familiaId, filas } de la conversación a la vista
 
-// En la ficha: el botón, solo si algún adulto ya entra a la app.
-async function pintarAccesoMensajesFamilia(familiaId){
-  if(mensajesFamSinMigrar) return;
-  const { data, error } = await sb.from('familia_cuentas').select('id').eq('familia_id', familiaId).eq('activa', true).not('user_id', 'is', null).limit(1);
-  const caja = document.getElementById('fam-mensajes');
-  if(!caja || caja.dataset.familia !== familiaId || error || !data.length) return;
-  caja.innerHTML = `<button class="btn ghost" style="min-height:44px;" onclick="abrirMensajesFamilia(${argJs(familiaId)})">Mensajes de la app</button>`;
+/* ---- La app de una familia en su ficha (28/12/2026) ----
+   Los adultos que entran (familia_cuentas): sumarlos, mandarles el link, corregirlos y cortarles el acceso. El link lo crea la
+   base (crear_invitacion_familia) y nunca sale solo: la admin lo copia o abre WhatsApp. Sin la tabla no se muestra nada. */
+let adultosFicha = [];
+let adultoEnEdicion = null; // { familiaId, id, nombre, celular } del formulario a la vista
+
+// Pura. c: el adulto, con su última invitación y si tiene los avisos prendidos.
+function estadoAdultoFamilia(c){
+  if(!c.activa) return { texto: 'No puede entrar', linkVigente: false };
+  if(c.user_id) return { texto: `${c.app_activada_en ? `Entra desde el ${fechaCortaApp(c.app_activada_en)}` : 'Creó su cuenta'}${c.avisos == null ? '' : c.avisos ? ', con avisos' : ', sin avisos'}`, linkVigente: false };
+  const i = c.invitacion;
+  if(!i || i.usada_en || i.reemplazada_en) return { texto: 'Sin invitar', linkVigente: false };
+  if(Date.parse(i.vence_en) <= Date.now()) return { texto: `Link vencido el ${fechaCortaApp(i.vence_en)}`, linkVigente: false };
+  return { texto: `Invitada el ${fechaCortaApp(i.creada_en)}, el link vence el ${fechaCortaApp(i.vence_en)}`, linkVigente: true };
+}
+async function pintarAppFamilia(familiaId){
+  const { data, error } = await sb.from('familia_cuentas').select('id,nombre,celular,activa,user_id,app_activada_en,familia_invitaciones(creada_en,vence_en,usada_en,reemplazada_en)')
+    .eq('familia_id', familiaId).order('creada_en');
+  const caja = () => { const c = document.getElementById('fam-app'); return c?.dataset.familia === familiaId ? c : null; };
+  if(!caja()) return;
+  const titulo = '<div class="card-section-title">App de la familia</div>';
+  if(error){
+    if(!esFaltaTabla(error)) caja().innerHTML = `${titulo}<div class="helper">No se pudo leer quién entra a la app. <button class="btn ghost" style="min-height:44px;" onclick="pintarAppFamilia(${argJs(familiaId)})">Reintentar</button></div>`;
+    return;
+  }
+  const conCuenta = data.filter(c=>c.activa && c.user_id).map(c=>c.user_id);
+  const push = conCuenta.length ? await sb.from('push_subscriptions').select('user_id').in('user_id', conCuenta) : { data: [] };
+  if(!caja()) return;
+  adultosFicha = data.map(c=>({ ...c, invitacion: (c.familia_invitaciones || []).slice().sort((a,b)=>Date.parse(b.creada_en) - Date.parse(a.creada_en))[0] || null, avisos: push.error ? null : push.data.some(p=>p.user_id === c.user_id) }));
+  caja().innerHTML = `${titulo}
+    ${adultosFicha.map(c=>{
+      const e = estadoAdultoFamilia(c);
+      const boton = (texto, al)=>`<button class="smallbtn" style="min-height:44px;" onclick="${al}">${texto}</button>`;
+      return `<div class="adulto-app" style="padding:8px 0;border-bottom:1px solid var(--line);">
+        <div style="overflow-wrap:anywhere;"><b>${escaparHtml(c.nombre)}</b>, ${escaparHtml('0'+c.celular.slice(3))}</div>
+        <div class="helper" style="margin:2px 0 6px;">${escaparHtml(e.texto)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${c.activa ? boton(c.user_id ? 'Link para cambiar la contraseña' : e.linkVigente ? 'Mandar otro link' : 'Invitar a la app', `conGuardado(this, ()=>invitarAdultoFamilia(${argJs(c.id)}))`) : ''}
+          ${boton('Corregir', `abrirAdultoFamilia(${argJs(familiaId)}, ${argJs(c.id)})`)}
+          ${c.activa && c.user_id ? boton('Cortar el acceso', `conGuardado(this, ()=>cambiarAccesoAdulto(${argJs(c.id)}, false))`) : ''}
+          ${c.activa ? '' : boton('Volver a darle acceso', `conGuardado(this, ()=>cambiarAccesoAdulto(${argJs(c.id)}, true))`)}
+          ${c.activa && c.user_id ? '' : boton('Quitar', `conGuardado(this, ()=>quitarAdultoFamilia(${argJs(c.id)}))`)}
+        </div>
+      </div>`;
+    }).join('') || '<div class="helper">Todavía no entra nadie. Sumá a la madre, al padre o a quien pida la niñera.</div>'}
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+      <button class="btn ghost" style="min-height:44px;" onclick="abrirAdultoFamilia(${argJs(familiaId)})">+ Sumar a alguien</button>
+      ${conCuenta.length && !mensajesFamSinMigrar ? `<button class="btn ghost" style="min-height:44px;" onclick="abrirMensajesFamilia(${argJs(familiaId)})">Mensajes de la app</button>` : ''}
+    </div>`;
+}
+function abrirAdultoFamilia(familiaId, id = null){
+  const c = id ? adultosFicha.find(x=>x.id===id) : null;
+  if(id && !c){ pintarAppFamilia(familiaId); return; }
+  cerrarAdultoFamilia();
+  // El primero, con el celular de la ficha si es uno solo y uruguayo.
+  const deLaFicha = normalizarCelular(familiasItems.find(f=>f.id===familiaId)?.telefono);
+  const celular = c ? c.celular : (adultosFicha.length ? null : deLaFicha);
+  adultoEnEdicion = { familiaId, id, nombre: c?.nombre || '', celular: c?.celular || '', tieneCuenta: !!c?.user_id };
+  const overlay = document.createElement('div');
+  overlay.className = 'confirmoverlay';
+  overlay.id = 'adulto-overlay';
+  overlay.innerHTML = `<div class="confirmbox" role="dialog" aria-label="Quién entra a la app">
+    <h2 style="margin:0 0 12px;">${c ? 'Corregir los datos' : 'Sumar a alguien'}</h2>
+    <div class="field"><label for="adulto-nombre">Nombre</label><input type="text" id="adulto-nombre" maxlength="80" autocomplete="off" value="${escaparHtml(c?.nombre || '')}"></div>
+    <div class="field"><label for="adulto-celular">Celular</label><input type="tel" id="adulto-celular" autocomplete="off" placeholder="099 123 456" value="${celular ? escaparHtml('0'+celular.slice(3)) : ''}">
+      <div class="helper" style="margin:4px 0 0;">Con este número entra a la app.${c?.user_id ? ' Si lo cambiás, su cuenta se borra y hay que mandarle un link nuevo.' : ''}</div></div>
+    <div id="adulto-warn" role="alert"></div>
+    <div class="confirmbtns"><button class="btn ghost" onclick="cerrarAdultoFamilia()">Cancelar</button>
+      <button class="btn primary" onclick="conGuardado(this, ()=>guardarAdultoFamilia())">Guardar</button></div>
+  </div>`;
+  document.body.appendChild(overlay);
+  requestAnimationFrame(()=>overlay.classList.add('show'));
+}
+function cerrarAdultoFamilia(){
+  adultoEnEdicion = null;
+  const o = document.getElementById('adulto-overlay');
+  if(!o) return;
+  o.classList.remove('show');
+  o.id = '';
+  setTimeout(()=>o.remove(), 180);
+}
+async function guardarAdultoFamilia(){
+  const ui = adultoEnEdicion, aviso = t=>{ if(ui === adultoEnEdicion) document.getElementById('adulto-warn').innerHTML = `<div class="warnbox">${escaparHtml(t)}</div>`; else toast(t, 'bad'); };
+  if(!ui) return;
+  const nombre = document.getElementById('adulto-nombre').value.trim().replace(/\s+/g, ' ');
+  const celular = normalizarCelular(document.getElementById('adulto-celular').value);
+  if(!nombre) return aviso('Poné el nombre.');
+  if(!celular) return aviso('Poné un celular uruguayo, por ejemplo 099 123 456.');
+  if(ui.tieneCuenta && celular !== ui.celular && !(await confirmarAccion('Si cambiás el celular, su cuenta se borra y deja de entrar hasta que le mandes un link nuevo. ¿Cambiarlo?', 'Cambiar el celular'))) return;
+  // Con lo que tenía al abrir: si otra admin lo cambió, no se pisa.
+  const { data, error } = ui.id
+    ? await sb.from('familia_cuentas').update({ nombre, celular }).eq('id', ui.id).eq('nombre', ui.nombre).eq('celular', ui.celular).select('id')
+    : await sb.from('familia_cuentas').insert({ familia_id: ui.familiaId, nombre, celular }).select('id');
+  if(error?.code === '23505'){
+    const { data: otra } = await sb.from('familia_cuentas').select('nombre,familias(nombre)').eq('celular', celular).maybeSingle();
+    return aviso(otra ? `Ese celular ya es el de ${otra.nombre}, en ${otra.familias?.nombre || 'otra familia'}. Cada celular entra a una sola familia.` : 'Ese celular ya está cargado en una familia.');
+  }
+  if(error) return aviso('No se pudo guardar: '+motivoError(error));
+  if(!data.length){ aviso('Alguien más lo cambió recién. Cerrá y volvé a abrirlo.'); pintarAppFamilia(ui.familiaId); return; }
+  if(ui === adultoEnEdicion) cerrarAdultoFamilia();
+  toast(ui.id ? 'Datos guardados.' : 'Listo. Ahora mandale el link.');
+  await pintarAppFamilia(ui.familiaId);
+}
+async function invitarAdultoFamilia(id){
+  const c = adultosFicha.find(x=>x.id===id), familiaId = document.getElementById('fam-app')?.dataset.familia;
+  if(!c) return;
+  if(estadoAdultoFamilia(c).linkVigente && !(await confirmarAccion('Ya tiene un link vigente, que deja de servir si creás otro. ¿Crear otro?', 'Crear otro link'))) return;
+  const { data, error, status } = await sb.rpc('crear_invitacion_familia', { p_cuenta_id: id });
+  const fila = Array.isArray(data) ? data[0] : data;
+  if(error || !fila?.token){ toast('No se pudo crear el link: '+motivoInvitacion(error, status), 'bad'); return; }
+  const link = `${new URL('familia/', location.href).href}?i=${encodeURIComponent(fila.token)}`, nombre = c.nombre.split(' ')[0];
+  invitacionAppMensaje = fila.es_reset
+    ? `¡Hola ${nombre}! Con este link podés crear una contraseña nueva para la app de Parents' Break: ${link} ${valeInvitacion(fila.vence_en)}`
+    : `¡Hola ${nombre}! Ahora también podés pedir niñera y escribirnos desde la app de Parents' Break. Entrá acá para crear tu contraseña: ${link} ${valeInvitacion(fila.vence_en)} Si preferís, por WhatsApp seguimos igual que siempre.`;
+  mostrarInvitacionApp(fila.es_reset, nombre, c.celular);
+  await pintarAppFamilia(familiaId);
+}
+async function cambiarAccesoAdulto(id, activa){
+  const c = adultosFicha.find(x=>x.id===id), familiaId = document.getElementById('fam-app')?.dataset.familia;
+  if(!c || (!activa && !(await confirmarAccion(`¿Cortarle el acceso a ${c.nombre}? No va a poder entrar a la app ni recibir avisos. Se lo podés volver a dar.`, 'Cortar el acceso')))) return;
+  const { data, error } = await sb.from('familia_cuentas').update({ activa }).eq('id', id).eq('activa', !activa).select('id');
+  if(error){ toast('No se pudo guardar: '+motivoError(error), 'bad'); return; }
+  toast(!data.length ? 'Alguien más ya lo había cambiado.' : activa ? 'Ya puede entrar de nuevo.' : 'Acceso cortado.', data.length ? undefined : 'bad');
+  await pintarAppFamilia(familiaId);
+}
+async function quitarAdultoFamilia(id){
+  const c = adultosFicha.find(x=>x.id===id), familiaId = document.getElementById('fam-app')?.dataset.familia;
+  if(!c || !(await confirmarAccion(c.user_id ? `¿Quitar a ${c.nombre} de la app? Su cuenta se borra para siempre. Los mensajes y pedidos que hizo quedan.` : `¿Quitar a ${c.nombre} de la app?${c.invitacion ? ' El link que le mandaste deja de servir.' : ''}`, 'Quitar'))) return;
+  // Con el estado que se vio: si justo creó su cuenta, no se borra sin avisar.
+  const borrado = sb.from('familia_cuentas').delete().eq('id', id).eq('activa', c.activa);
+  const { data, error } = await (c.user_id ? borrado : borrado.is('user_id', null)).select('id');
+  if(error){ toast('No se pudo quitar: '+motivoError(error), 'bad'); return; }
+  toast(data.length ? 'Listo, ya no está en la app.' : 'No se quitó: cambió recién. Mirá cómo quedó.', data.length ? undefined : 'bad');
+  await pintarAppFamilia(familiaId);
 }
 async function abrirMensajesFamilia(familiaId){
   asegurarEstilosChat();
@@ -735,7 +862,9 @@ async function addAsignacion(famId){
   cargarFamilias();
 }
 async function eliminarFamilia(id){
-  if(!(await confirmarAccion('¿Eliminar esta familia? No se puede deshacer.'))) return;
+  // Con cuentas en la app (28/12/2026): la base las borra con la familia.
+  const { count } = await sb.from('familia_cuentas').select('id', { count:'exact', head:true }).eq('familia_id', id);
+  if(!(await confirmarAccion(`¿Eliminar esta familia? No se puede deshacer.${count ? ' También se borran su acceso a la app, sus mensajes y lo que pidió por ahí.' : ''}`))) return;
   const { error } = await sb.from('familias').delete().eq('id', id);
   if(error){ toast('No se pudo eliminar: '+motivoError(error),'bad'); return; }
   if(famDetalleAbierta===id){ famDetalleAbierta=null; cerrarModal(); }
