@@ -159,6 +159,7 @@ paths:
 - `tests/fijos-pedidos.spec.js` (27/12/2026): "Piden un fijo" en la Agenda: ver, armar con lo que pidió la madre, marcar resuelto y sus fallas.
 - `tests/madre-mensajes.spec.js` y `tests/mensajes-familias.spec.js` (28/12/2026): la conversación entre la familia y el equipo, del lado de la
   madre y del panel: leer, contestar, reintentar sin duplicar, fallas, base sin la tabla y cuatro tamaños.
+- `tests/madre-avisos.spec.js` (28/12/2026): activar los avisos en el celular de la madre (permiso, suscripción, iPhone, cerrar sesión) y abrir la conversación desde uno.
 - `tests/invitar-familias.spec.js` (28/12/2026): la app en la ficha de la familia: sumar un adulto, mandarle el link, corregirlo, cortarle el acceso y quitarlo.
 - `tests/madre-pedir.spec.js` (27/12/2026): el inicio de la madre, pedir (una vez, todas las semanas, traslado, repetir, cambiar, borrador), enviar
   con mala conexión y cancelar, en cuatro tamaños. Las RPC, en `tests/support/rpc-familia.js`; sus datos, con `abrirAppFamilia(page, { familia })`.
