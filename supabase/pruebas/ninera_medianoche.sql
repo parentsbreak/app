@@ -57,6 +57,14 @@ select pg_temp.verificar('ni el previsto, ni el de otra niñera, ni el cancelado
 select pg_temp.verificar('sin hora de fin: hasta las 6', (select t < '06:00' from ahora) = exists (select 1 from veo where n = '07'));
 select pg_temp.verificar('terminó ayer 22:30: hasta la 01:30', (select t < '01:30' from ahora) = exists (select 1 from veo where n = '08'));
 select pg_temp.verificar('terminó recién: sigue', exists (select 1 from veo where n = '09'));
-select pg_temp.verificar('terminó hace más de 3 horas: ya no', (select t <= '03:02' from ahora) = exists (select 1 from veo where n = '10'));
+select pg_temp.verificar('terminó hace más de 3 horas: ya no', (select t < '03:00' from ahora) = exists (select 1 from veo where n = '10'));
+
+-- La otra niñera, solo el suyo; una cuenta que no es de nadie, nada; sin cuenta, ni se puede llamar.
+set local request.jwt.claims = '{"sub": "e1000000-0000-4000-8000-000000000002", "email": "59899000002@ninieras.parentsbreak.invalid"}';
+select pg_temp.verificar('la otra niñera ve solo el suyo', (select array_agg(right(id::text, 2)) from public.ninera_mis_sittings()) = array['03']);
+set local request.jwt.claims = '{"sub": "e1000000-0000-4000-8000-000000000009", "email": "nadie@prueba.invalid"}';
+select pg_temp.verificar('una cuenta sin rol no ve nada', not exists (select 1 from public.ninera_mis_sittings()));
+reset role;
+select pg_temp.verificar('sin cuenta no se puede llamar', not has_function_privilege('anon', 'public.ninera_mis_sittings()', 'execute'));
 
 rollback;
