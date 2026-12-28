@@ -19,6 +19,9 @@ paths:
   asignación no sale, el pedido queda sin niñera y "Guardar solicitud" pasa a "Cerrar" (no crea otro). Sin niñera, el precio por hora a la niñera no se guarda (no hay
   columna): al asignar se vuelve a sugerir con la tarifa. En las tarjetas de la Agenda el pago de un
   sitting se ve por hora (`textoPagoAgenda`); los traslados, por viaje.
+- Varios días de una vez (28/12/2026, Diego): en "Puntual", los 7 días desde la fecha elegida (`pintarDiasAgenda`); el botón dice cuántos
+  crea. Los pedidos se insertan juntos (todos o ninguno) y cada uno pasa por `asignarNineraAlPedido` con `varios` (`asignarVariosDias`):
+  si uno falla, los demás quedan y el aviso dice cuáles faltan. No crea un fijo ni abre el mensaje para la madre, que es de un solo día.
 - Pedido por la app (02/11/2026, etapa 5, plan en `docs/fase1/plan-implementacion.md`): "Elegir niñeras" (`abrirElegirNineras`,
   pedidos.js) reemplaza el cuerpo de "Asignar niñera" para toda solicitud; "Asignar" (la asignación directa) queda en cada fila, con
   app o sin app, y si la niñera tiene fila de la app la actualiza a `confirmada` con su `precio_hora` × horas (`redondearPago`) en

@@ -326,6 +326,7 @@ paths:
 - `tests/pdf-detalle.spec.js` (03/11/2026): el Detalle del PDF de la familia sin las notas del sistema (cada una sola y con
   texto después), notas de las chicas, motivos de cancelado y variantes intactos, el Detalle editable en la vista previa
   (lo que va a autoTable, sin tocar el registro, se conserva al volver a "Ver vista previa"), escape y 390 px.
+- `tests/varios-dias.spec.js` (28/12/2026): "+ Nueva solicitud" con varios días y un horario; choques, fallas a la mitad y doble toque.
 - `tests/panel-celular-fichas.spec.js` (28/12/2026): en el celular y la tablet, Sittings en fichas (`.asigtable.fichas`, index.html), botones chicos de
   40 px y Hoy con los números en un renglón y el gráfico al final.
 - `tests/panel-lecturas.spec.js` (28/12/2026): el panel cuando falla una lectura (Agenda, Familias, Hoy, fichas: nunca vacío ni 0), y
