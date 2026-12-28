@@ -71,6 +71,9 @@ test('cambiar la fecha, destildar o pasar a Fijo: el botón siempre dice lo que 
   await armar(page);
   await page.fill('#agenda-nueva-fecha', '2026-10-06'); // el lunes queda afuera; miércoles y viernes siguen
   await expect(boton(page)).toHaveText('Crear 3 sittings: mar 6, mié 7 y vie 9');
+  await page.fill('#agenda-nueva-fecha', '2026-10-05'); // hacia atrás: el martes era la fecha, no un día tildado
+  await expect(boton(page)).toHaveText('Crear 3 sittings: lun 5, mié 7 y vie 9');
+  await page.fill('#agenda-nueva-fecha', '2026-10-06');
   await page.selectOption('#agenda-tipo', 'traslado');
   await expect(boton(page)).toHaveText('Crear 3 traslados: mar 6, mié 7 y vie 9');
   await page.click('#agenda-modo-repetir-btn');
@@ -108,17 +111,35 @@ test('si no se pueden guardar: lo dice y no queda ninguno', async ({ page }) => 
 test('si falla la niñera de un día: los otros quedan, dice cuál falta y no se puede crear dos veces', async ({ page }) => {
   const e = await abrirApp(page, { datos: conDireccion() });
   await armar(page, { ninera: 'Ana Ficticia' });
+  await page.fill('#agenda-pago-hora', '300'); // otro precio: queda tildado "Guardar como precio de Ana"
+  await expect(page.locator('#agenda-guardar-precio')).toBeChecked();
   let n = 0;
   e.fallar = p => (p.tabla === 'solicitud_ninieras' && p.metodo === 'POST' && ++n === 2 ? { status: 500, message: 'falla simulada' } : undefined);
   await boton(page).click();
   const aviso = page.locator('#agenda-nueva-warn');
   await expect(aviso).toContainText('Con Ana Ficticia: lun 5 y vie 9. Guardados sin niñera: mié 7.');
   await expect(aviso).not.toContainText('falla simulada');
+  await expect(toast(page, 'Precio de Ana Ficticia con esta familia guardado')).toBeVisible();
   await expect(boton(page)).toHaveCount(0);
   await page.locator('#editmodal button', { hasText: 'Cerrar' }).last().click();
   expect(e.db.solicitudes.filter(s => s.hora_inicio === '09:00').map(s => [s.fecha, s.estado]).sort()).toEqual([['2026-10-05', 'confirmada'], ['2026-10-07', 'sin_asignar'], ['2026-10-09', 'confirmada']]);
   expect(e.db.sittings_traslados.filter(r => r.notas === 'Asignado desde Agenda').map(r => r.fecha).sort()).toEqual(['2026-10-05', '2026-10-09']);
   verificarLimpio(e, RUIDO);
+});
+
+test('cerrar la ventana y abrir "Elegir niñeras" de otro pedido mientras guarda: se asignan los tres igual', async ({ page }) => {
+  const e = await abrirApp(page, { datos: conDireccion() });
+  await armar(page, { ninera: 'Ana Ficticia' });
+  let soltar, llego;
+  const llegoPrimero = new Promise(r => { llego = r; }), espera = new Promise(r => { soltar = r; });
+  await page.route(/\/rest\/v1\/solicitud_ninieras/, async r => { if (r.request().method() === 'POST') { llego(); await espera; } return r.fallback(); });
+  await boton(page).click();
+  await llegoPrimero;
+  await page.evaluate(() => { cerrarModal(); abrirModal('<input id="agenda-asignar-direccion" value=""><input id="agenda-asignar-pago" value="">'); });
+  soltar();
+  await expect(toast(page, 'Ana Ficticia quedó asignada lun 5, mié 7 y vie 9')).toBeVisible();
+  await expect(page.locator('#editmodal #agenda-asignar-pago')).toBeVisible(); // la otra ventana queda
+  expect(e.db.sittings_traslados.filter(r => r.notas === 'Asignado desde Agenda').map(r => r.pago_ninera)).toEqual([520, 520, 520]);
 });
 
 test('sin la dirección de la familia: la pide una vez y vale para todos los días', async ({ page }) => {

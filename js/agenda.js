@@ -765,9 +765,9 @@ const AYUDA_MODO_AGENDA = {
 function pintarDiasAgenda(){
   const cont = document.getElementById('agenda-dias'), fecha = document.getElementById('agenda-nueva-fecha')?.value;
   if(!cont) return;
-  const antes = fechasNuevaSolicitud(); // al cambiar la fecha quedan los tildados que siguen a la vista
+  const antes = fechasNuevaSolicitud().slice(1); // al cambiar la fecha quedan los días tildados a mano que siguen a la vista
   cont.innerHTML = !fecha ? '' : Array.from({ length: 7 }, (_, i)=>sumarDiasISO(fecha, i)).map((f, i)=>{
-    const va = i===0 || (antes.length>1 && antes.includes(f));
+    const va = i===0 || antes.includes(f);
     return `<button type="button" class="diabtn${va ? ' selected' : ''}" data-fecha="${f}" aria-pressed="${va}" aria-label="${escaparHtml(fechaLargaAviso(f))}"${i===0 ? ' disabled' : ''} onclick="toggleDiaAgenda(this)">${DIAS_CORTO[diaDeFecha(f)]}<b>${Number(f.slice(8))}</b></button>`;
   }).join('');
   pintarBotonNuevaSolicitud();
@@ -973,7 +973,7 @@ async function guardarSolicitudPuntual(){
   // Solicitud en un paso (25/10/2026): si ya viene con niñera, queda confirmada, con su niñera y
   // cargada en Sittings & traslados, con los mismos avisos que al asignar desde la tarjeta.
   const nineraTxt = document.getElementById('agenda-ninera')?.value.trim() || '';
-  let ninera = null;
+  let ninera = null, direccion = null;
   const pagoDe = f => {
     if(tipo==='traslado') return redondearPago(Number(document.getElementById('agenda-pago-traslado')?.value)||0);
     const pagoHora = Number(document.getElementById('agenda-pago-hora')?.value)||0;
@@ -993,6 +993,7 @@ async function guardarSolicitudPuntual(){
     // asignar desde la tarjeta. Se pide antes de crear nada, así no queda un pedido a medias.
     if(tipo==='sitting' && fam){
       const campoDir = document.getElementById('agenda-asignar-direccion');
+      direccion = campoDir ? campoDir.value.trim() : null;
       if(campoDir && !campoDir.value.trim()){ warn.innerHTML = '<div class="warnbox">Falta la dirección de la familia. Escribila para asignar: la niñera la ve cuando queda confirmada.</div>'; return; }
       if(!campoDir){
         const { data: fd, error: eDir } = await sb.from('familias').select('direccion').eq('id', fam.id).maybeSingle();
@@ -1063,12 +1064,12 @@ async function guardarSolicitudPuntual(){
   const lbl = document.getElementById('agenda-fecha-label');
   if(lbl) lbl.textContent = agendaRangoLabel();
   if(ninera && creadas.length>1){
-    if(!(await asignarVariosDias(creadas, ninera, fam || null, pagos))) return;
+    if(!(await asignarVariosDias(creadas, ninera, fam || null, pagos, direccion))) return;
   } else if(ninera){
     // La misma asignación que "Asignar": toma el pedido, guarda la dirección, carga la niñera y el registro, y abre
     // la confirmación para la madre (que reemplaza este modal). Ya se miraron la doble reserva y la familia.
     const asignada = await asignarNineraAlPedido({ s: { ...creadas[0], ninieras: [] }, ninera, familia: fam || null, pago: pagos[fecha],
-      warnId: 'agenda-nueva-warn', yaChequeado: true });
+      direccion, warnId: 'agenda-nueva-warn', yaChequeado: true });
     if(!asignada){
       // El pedido quedó guardado sin niñera: "Guardar solicitud" no puede crear otro. Se cierra y se asigna desde la tarjeta.
       warn.insertAdjacentHTML('beforeend', '<div class="warnbox">El pedido quedó guardado sin niñera: cerrá y asignala desde la tarjeta.</div>');
@@ -1096,30 +1097,31 @@ function guardarPasaACerrar(){
   if(boton) boton.outerHTML = '<button class="btn" style="width:100%;margin-top:6px;" onclick="cerrarModal();cargarAgendaSolicitudes().then(actualizarAgendaBadge)">Cerrar</button>';
 }
 /* Los pedidos de varios días, cada uno por el mismo camino que "Asignar". De a uno: si uno falla, los demás siguen y el
-   aviso dice cuáles quedaron sin niñera. El mensaje para la madre es de un solo día: queda en cada uno, en la Agenda. */
-async function asignarVariosDias(pedidos, ninera, familia, pagos){
+   aviso dice cuáles quedaron sin niñera. El mensaje para la madre es de un solo día: queda en cada uno, en la Agenda.
+   Devuelve cuántos quedaron asignados. */
+async function asignarVariosDias(pedidos, ninera, familia, pagos, direccion){
   const token = modalToken, warn = document.getElementById('agenda-nueva-warn');
   const sinNinera = [], sinRegistro = [];
-  let motivo = '';
+  const motivos = new Set(); // cada aviso una sola vez
   for(const s of [...pedidos].sort((a, b)=>a.fecha.localeCompare(b.fecha))){
-    const quedo = await asignarNineraAlPedido({ s: { ...s, ninieras: [] }, ninera, familia, pago: pagos[s.fecha], warnId: 'agenda-nueva-warn', yaChequeado: true, varios: true });
-    if(!quedo){ sinNinera.push(s.fecha); motivo = motivo || warn?.innerHTML || ''; }
+    const quedo = await asignarNineraAlPedido({ s: { ...s, ninieras: [] }, ninera, familia, pago: pagos[s.fecha], direccion, warnId: 'agenda-nueva-warn', yaChequeado: true, varios: true });
+    if(!quedo){ sinNinera.push(s.fecha); motivos.add(warn?.innerHTML || ''); }
     else if(quedo.errorRegistro) sinRegistro.push(s.fecha);
   }
   if(sinRegistro.length) toast(`Asignados, pero no se pudieron cargar en Sittings & traslados: ${textoFechasCortas(sinRegistro)}.`, 'bad');
   const bien = pedidos.map(p=>p.fecha).filter(f=>!sinNinera.includes(f)).sort();
   if(sinNinera.length){
     const texto = `${bien.length ? `Con ${ninera.nombre}: ${textoFechasCortas(bien)}. ` : ''}Guardados sin niñera: ${textoFechasCortas(sinNinera)}. Cerrá y asignalos desde su tarjeta.`;
-    if(!modalSigueAbierto(token)){ toast(texto, 'bad'); return false; }
-    warn.innerHTML = motivo + `<div class="warnbox">${escaparHtml(texto)}</div>`;
+    if(!modalSigueAbierto(token)){ toast(texto, 'bad'); return bien.length; }
+    warn.innerHTML = [...motivos].join('') + `<div class="warnbox">${escaparHtml(texto)}</div>`;
     guardarPasaACerrar();
-    return false;
+    return bien.length;
   }
   if(modalSigueAbierto(token)) cerrarModal();
   await cargarAgendaSolicitudes();
   actualizarAgendaBadge();
   if(!sinRegistro.length) toast(`Listo: ${ninera.nombre} quedó asignada ${textoFechasCortas(bien)}.${pedidos[0].tipo==='traslado' || pedidos[0].hora_fin ? '' : ' Falta la hora de fin: el cobro se calcula cuando la cargues en Sittings & traslados.'}`);
-  return true;
+  return bien.length;
 }
 /* La niñera confirmada del pedido y, de una, el registro real en Sittings & traslados (al asignar
    desde la tarjeta y, desde el 25/10/2026, al guardar una solicitud que ya viene con niñera). Ya
@@ -1321,15 +1323,17 @@ async function guardarDireccionSiFalta(familiaId, direccion){
    s: la solicitud con sus filas (s.ninieras); snIdApp: la fila de la app de esa niñera, si la tiene.
    Los avisos a las niñeras ("¡Quedaste seleccionada!", "Ya se cubrió") los manda la base con un trigger
    cuando la fila pasa a 'confirmada': el panel no manda nada. Devuelve true si quedó asignada (con varios, el resultado). */
-async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null, warnId = 'agenda-asignar-warn', yaChequeado = false, varios = false }){
+async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null, warnId = 'agenda-asignar-warn', yaChequeado = false, varios = false, direccion = null }){
   const warn = document.getElementById(warnId);
   const aviso = html => { if(warn) warn.innerHTML = html; };
   aviso('');
-  const campoDireccion = document.getElementById('agenda-asignar-direccion');
-  const direccion = campoDireccion ? campoDireccion.value.trim() : null;
+  // yaChequeado: "+ Nueva solicitud" ya leyó y miró todo, y trae la dirección. Acá no se mira la pantalla: mientras se
+  // asignan varios días puede haber otra ventana abierta con estos mismos campos.
+  const campoDireccion = yaChequeado ? null : document.getElementById('agenda-asignar-direccion');
+  if(campoDireccion) direccion = campoDireccion.value.trim();
   if(campoDireccion && !direccion){ aviso('<div class="warnbox">Falta la dirección de la familia. Escribila para asignar: la niñera la ve cuando queda confirmada.</div>'); return false; }
   // Sin tarifa ni precio ofrecido el campo arranca vacío (28/12/2026): antes decía 0 y se guardaba un sitting sin pago sin que nadie lo viera.
-  if(document.getElementById('agenda-asignar-pago')?.value.trim() === '' && (s.tipo==='traslado' || s.hora_fin)){ aviso('<div class="warnbox">Falta el pago a la niñera. Si no se le paga, escribí 0.</div>'); return false; }
+  if(!yaChequeado && document.getElementById('agenda-asignar-pago')?.value.trim() === '' && (s.tipo==='traslado' || s.hora_fin)){ aviso('<div class="warnbox">Falta el pago a la niñera. Si no se le paga, escribí 0.</div>'); return false; }
   // La doble reserva se mira en la base, no en lo que tiene cargado la Agenda: "Asignar" también se abre desde
   // Hoy (Pedidos en curso), donde la Agenda no está cargada y el chequeo pasaba sin mirar nada (revisión de la
   // tarea 6.4, 01/11/2026). Además ve los registros y los fijos de ese día, no solo los pedidos confirmados.
@@ -1343,12 +1347,12 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   }
   // La dirección va a la ficha de la familia antes de tomar el pedido: si no se pudo guardar, no se asigna
   // (la niñera elegida la necesita para llegar).
-  if(campoDireccion){
+  if(direccion){
     const familiaId = familia?.id || s.familia_id;
     const { error: eDir, otra } = await guardarDireccionSiFalta(familiaId, direccion);
     if(eDir){ aviso(errBox(eDir) + '<div class="warnbox">No se pudo guardar la dirección. No se asignó.</div>'); return false; }
     if(otra){
-      if(campoDireccion.isConnected) campoDireccion.value = otra;
+      if(campoDireccion?.isConnected) campoDireccion.value = otra;
       aviso(`<div class="warnbox">Alguien más ya cargó la dirección de la familia: "${escaparHtml(otra)}". No se asignó todavía.${yaChequeado ? '' : ' Si está bien, tocá de nuevo; si no, corregila en la ficha de la familia.'}</div>`);
       return false;
     }
