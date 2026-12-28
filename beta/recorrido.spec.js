@@ -94,6 +94,18 @@ test('una madre entra a su app con el celular, pide y cancela, y una niñera con
   await page.getByRole('button', { name: 'Sí, cancelarlo' }).click();
   await expect(page.getByRole('button', { name: 'Pedir una niñera' })).toBeVisible();
   expect((await suyos())[0].solicitudes.estado).toBe('cancelada');
+  // Le escribe al equipo, la admin lo recibe en vivo y contesta, y la respuesta le aparece sola.
+  const panel = await abrirPanel(browser);
+  await panel.evaluate(id => abrirMensajesFamilia(id), ID.fUno);
+  await expect(panel.locator('#fammsj-hilo')).toContainText('Todavía no hay mensajes');
+  await page.getByRole('button', { name: /Mensajes con el equipo/ }).click();
+  await page.locator('#msj-texto').fill('Hola equipo');
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(panel.locator('#fammsj-hilo')).toContainText('Hola equipo', { timeout: 15000 });
+  await panel.locator('#fammsj-texto').fill('Hola familia');
+  await panel.locator('#editmodal').getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.locator('#msjs')).toContainText('Hola familia', { timeout: 20000 });
+  await expect.poll(async () => (await leer(`familia_mensajes?familia_id=eq.${ID.fUno}&select=leido_admin_en,leido_familia_en,de&order=creado_en`)).map(m => !!(m.de === 'admin' ? m.leido_familia_en : m.leido_admin_en))).toEqual([true, true]);
 });
 
 test('un error de la app queda anotado sin datos personales y avisa solo a desarrollo', async ({ browser }) => {

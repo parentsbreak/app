@@ -23,10 +23,10 @@ descartado (19/10/2026): no proponerlo de nuevo.
   `ninera/`; revisar qué ven si abren el panel).
 
 ## App de madres (27/12/2026)
-Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio y "Pedir una niñera" están hechos; falta, en este orden:
-- Las pantallas de la maqueta que faltan (mensajes, mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio, "Pedir una niñera" y los mensajes con el equipo están hechos; falta, en este orden:
+- Las pantallas de la maqueta que faltan (mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
   funciones en la base. Separar en `js/` lo que terminen compartiendo con la app de niñeras.
-- Instalar la app y avisos en `familia/` (service worker propio).
+- Instalar la app y avisos en `familia/` (service worker propio). Sin eso, la madre ve lo que contesta el equipo recién al abrir la app (el panel lo dice).
 - Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
   (ahí hay que mandar un link nuevo).
 - Antes de invitar a la primera familia: revisar en Supabase (Authentication, Email) que cambiar el mail pida confirmación. Sin eso, una cuenta con
@@ -35,6 +35,7 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
 - `descargarCSV` (js/postulantes.js): un texto que empieza con `=`, `+`, `-` o `@` Excel lo toma como fórmula, y ahora la ruta de un traslado la escribe la madre.
 - App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; mirar también `ninera/`).
+- Panel: un aviso de `toast()` con un modal abierto queda detrás del fondo oscuro (`.toaststack` z-index 200, `.confirmoverlay` 300). En un celular bajo casi no se ve.
 - Los avisos de `toast()` (panel y niñeras; en `familia/` ya está) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
 - Inicio nuevo de niñeras (27/12/2026, PR 156 y 157), para probar en el iPhone real: deslizar el botón grande (que no baje la página), los dos toques que preguntan y VoiceOver.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.

@@ -21,7 +21,7 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   lo suelta.
 - Corregir el celular o dar de baja anula el link que ya salió. Corregir el celular, además, borra la cuenta que ya existiera (pudo crearla otra
   persona): se manda un link nuevo y el panel lo tiene que avisar. Borrar el adulto o la familia también la borra.
-- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio`, `pedir` y `arranque` (último). Cliente `sbf` con su
+- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio`, `pedir`, `mensajes` y `arranque` (último). Cliente `sbf` con su
   sesión en `sb-familia-auth`; `familia_activar_app` da null si la cuenta no puede entrar. Textos de "vos". Estilos de la maqueta aprobada: `.b primary`
   y `.b bor` para los botones, `.campo` para lo que se escribe. Los formularios son `<form>` con su botón por `conGuardado`. Sin service worker: llega con los avisos.
 - Pedir (27/12/2026, migración `20261231_pedidos_familia`): `familia_inicio()` trae todo el inicio en una lectura, con nombres de pila.
@@ -29,6 +29,11 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   escribió la madre va en `notas`, interna, nunca en `notas_para_ninera`) y avisa a las admins. Un fijo solo avisa y queda en "Piden un fijo", arriba de la
   Agenda (`cargarFijosPedidos`, agenda.js), hasta que una admin lo arma o lo marca resuelto (`resuelto_en`). El id lo pone el celular, así reintentar no duplica (`ya_enviado` si cambió algo, `cancelado` si ya se canceló). `familia_cancelar_pedido` anda hasta que hay una niñera confirmada. Los
   errores van en código (`ERRORES_PEDIDO` en `familia/js/pedir.js` tiene el texto).
+- Mensajes con el equipo (28/12/2026, migración `20270101_mensajes_familia`): una conversación por familia en `familia_mensajes`. La madre va por
+  `familia_mensajes_leer(desde)`, `_sin_leer`, `_marcar_leidos(hasta)` y `familia_enviar_mensaje(id, texto)` (el id lo pone el celular: reintentar no
+  duplica). No lee la tabla, así que no hay Realtime: `familia/js/mensajes.js` pregunta cada 10 segundos con la conversación a la vista. La
+  admin escribe directo, con permiso por columna (`de` queda en 'admin'). En el panel, `abrirMensajesFamilia(id)` (familias.js): desde Hoy, la
+  campanita (`tipo` 'chat_familia'), el push (`?ir=familias&mensajes=<id>`) y la ficha. A la madre todavía no le llega un aviso al celular.
 - Las que puede preferir salen de `familia_conocidas`: activas y que ya fueron (por id, nunca por nombre), sin incidentes ahí ni "no volvería".
 - Navegación: cada pantalla es un paso del historial (`irFamilia`, `alInicioFamilia` en `base.js`), así anda el gesto de volver. El pedido a medias
   queda en `localStorage` (`pb-familia-pedido`), solo para esa cuenta, y se borra al enviar o al cerrar sesión.

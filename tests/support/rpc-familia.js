@@ -46,6 +46,25 @@ function rpcFamilia(estado, { ahora }) {
       if (estado.enviosFamilia[p_id]) estado.enviosFamilia[p_id].cancelado = true;
       return null;
     },
+    // Los mensajes (20270101_mensajes_familia.sql). estado.mensajesFamilia: como los devuelve familia_mensajes_leer.
+    familia_mensajes_leer: ({ p_desde }) => estado.familiaActiva
+      ? structuredClone(estado.mensajesFamilia.filter(m => !p_desde || Date.parse(m.creado_en) > Date.parse(p_desde) - 60000)) : null,
+    familia_mensajes_sin_leer: () => estado.familiaActiva ? estado.mensajesFamilia.filter(m => m.de === 'admin' && !m.leido).length : 0,
+    familia_mensajes_marcar_leidos: ({ p_hasta }) => {
+      estado.mensajesFamilia.forEach(m => { if (m.de === 'admin' && Date.parse(m.creado_en) <= Date.parse(p_hasta)) m.leido = true; });
+      return null;
+    },
+    familia_enviar_mensaje: ({ p_id, p_texto }) => {
+      exigirActiva();
+      const texto = p_texto.trim(), previo = estado.mensajesFamilia.find(m => m.id === p_id);
+      if (!texto) throw errorRpc('mensaje_vacio');
+      if (texto.length > 2000) throw errorRpc('mensaje_largo');
+      if (previo && previo.texto !== texto) throw errorRpc('id_repetido');
+      if (previo) return structuredClone(previo);
+      const m = { id: p_id, de: 'familia', mio: true, autor: 'Lucía', texto, creado_en: new Date(Date.parse(ahora) + estado.mensajesFamilia.length * 1000).toISOString(), leido: false };
+      estado.mensajesFamilia.push(m);
+      return structuredClone(m);
+    },
   };
 }
 

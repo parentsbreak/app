@@ -95,6 +95,10 @@ declare
     'familia_inicio()',                          -- familia: solo lo suyo (familia_actual()); null si no es de una familia
     'familia_pedir(p_id uuid, p_pedido jsonb)',  -- familia: raise 'no_autorizada' si familia_cuenta_actual() es null; solo sus chicos y conocidas
     'familia_cancelar_pedido(p_id uuid)',        -- familia: raise 'no_autorizada' si familia_actual() es null; solo un pedido suyo
+    'familia_mensajes_leer(p_desde timestamp with time zone)', -- familia: solo su conversación; null si no es de una familia
+    'familia_mensajes_sin_leer()',               -- familia: solo cuenta los suyos; 0 si no es de una familia
+    'familia_mensajes_marcar_leidos(p_hasta timestamp with time zone)', -- familia: solo los suyos; no toca nada si no es de una familia
+    'familia_enviar_mensaje(p_id uuid, p_texto text)', -- familia: raise 'no_autorizada' si familia_cuenta_actual() es null; escribe solo en la suya
     'familia_activar_app()',                     -- familia: solo su fila (familia_cuenta_actual()); null si no es de una familia
     'familia_actual()',                          -- solo lee: la familia de la sesión, o null
     'familia_cuenta_actual()',                   -- solo lee: el adulto de la sesión, o null

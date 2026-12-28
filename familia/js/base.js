@@ -72,6 +72,7 @@ const TRAZOS_FAMILIA = { // de la maqueta aprobada
   reloj: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', auto: '<path d="M4 16v-3.5l2-5A2 2 0 0 1 8 6h8a2 2 0 0 1 2 1.5l2 5V16zM4 12.5h16"/><circle cx="7.5" cy="17" r="1.8"/><circle cx="16.5" cy="17" r="1.8"/>',
   repetir: '<path d="M5 11a7 7 0 0 1 12-4l2 2M19 4.5V9h-4.5M19 13a7 7 0 0 1-12 4l-2-2M5 19.5V15h4.5"/>',
   corazon: '<path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/>',
+  msj: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/>', enviar: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   familia: '<circle cx="8.5" cy="7.5" r="3.5"/><circle cx="17" cy="11" r="2.5"/><path d="M2.5 20c.5-4 2.7-6.5 6-6.5 2 0 3.7 1 4.7 2.7M13 20c.3-2.5 1.7-4 4-4s3.7 1.5 4 4"/>',
 };
 function icoFamilia(n, clase = ''){ return `<svg class="ico ${clase}" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS_FAMILIA[n]}</svg>`; }
@@ -136,5 +137,6 @@ function pintarVistaFamilia(){
   const e = history.state || {};
   if(e.vista === 'pedir' && pedidoFamilia) pintarPasoPedir();
   else if(e.vista === 'pedido' && datosFamilia.pedidos.some(p => p.id === e.id)) pantallaPedidoFamilia(e.id);
+  else if(e.vista === 'mensajes' && hayMensajesFamilia) pantallaMensajesFamilia();
   else pantallaInicioFamilia();
 }

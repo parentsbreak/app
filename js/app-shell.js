@@ -76,6 +76,8 @@ function renderApp(){
   // El push del chat a las admins (30/10/2026) trae "?ir=ninieras&ninera=<id>": además del módulo,
   // abre la ficha de esa niñera en el chat apenas carga la lista.
   const nineraParam = irParam==='ninieras' ? params.get('ninera') : null;
+  // El de un mensaje de una familia trae "?ir=familias&mensajes=<id>": abre la conversación (28/12/2026).
+  const mensajesParam = irParam==='familias' ? params.get('mensajes') : null;
   // El push de "Pedidos de la app" trae "?ir=agenda&solicitud=<id>": abre el modal de esa solicitud.
   const solicitudParam = irParam==='agenda' ? params.get('solicitud') : null;
   // Los avisos del día y de los cierres (etapa 7) traen "?ir=hoy" (y "&sitting=<id>" los que van a "Sitting en
@@ -92,6 +94,7 @@ function renderApp(){
   const cargaModulo = renderModulo();
   cubrirHastaQueCargue(cargaModulo);
   if(nineraParam) abrirChatDeNinera(nineraParam, { cambiarModulo:false });
+  if(mensajesParam) abrirMensajesFamilia(mensajesParam);
   if(solicitudParam) Promise.resolve(cargaModulo).then(()=>abrirSolicitudDeLink(solicitudParam));
   cargarNotificaciones();
   suscribirNotifRealtime();
@@ -199,6 +202,7 @@ async function renderDashboard(cont){
     <div id="dash-en-curso"></div>
     <div id="dash-autoconf"></div>
     <div id="dash-pedidos"></div>
+    <div id="dash-chat-familias"></div>
     <div id="dash-chat"></div>
     <div id="dash-carsitting"></div>
     <div id="dash-faltan"></div>
@@ -210,6 +214,7 @@ async function renderDashboard(cont){
   // Los mensajes de niñeras y los pedidos en curso (pedidos.js) van aparte: no frenan el resto de Hoy ni la
   // pantalla de entrada, y si su lectura falla, Hoy sigue.
   cargarMensajesNinerasHoy();
+  cargarMensajesFamiliasHoy();
   cargarPedidosEnCurso();
   cargarSittingsEnCurso();
   cargarCarsittingParaRevisar(); // etapa 10 (ninieras.js)
@@ -1138,6 +1143,7 @@ const TIPOS_NOTIF = [
   ...(AVISO_EXTRACTO_ACTIVO ? [{tipo:'extracto', label:'Falta subir extracto Itaú', sub:'Hace más de 15 días que no se sube uno nuevo', icono:'finanzas', defaultPush:true}] : []),
   {tipo:'temporada', label:'Pedir la temporada de Punta', sub:'Cada 1 de octubre, con el mensaje listo para mandar', icono:'ninieras', defaultPush:true},
   {tipo:'chat', label:'Mensajes de niñeras', sub:'Cuando una niñera escribe por el chat de la app', icono:'ninieras', defaultPush:true},
+  {tipo:'chat_familia', label:'Mensajes de familias', sub:'Cuando una familia escribe desde su app', icono:'familias', defaultPush:true},
   {tipo:'pedidos', label:'Pedidos de la app', sub:'Cuando una niñera dice que puede o entra un pedido de WhatsApp', icono:'agenda', defaultPush:true},
   // Etapa 7 (02/11/2026): lo que marca la niñera el día del sitting y su cierre.
   {tipo:'el_dia', label:'El día del sitting', sub:'Una niñera llega tarde, no le abren, no encuentra la casa o no marcó que llegó', icono:'agenda', defaultPush:true},
@@ -1271,9 +1277,14 @@ async function itemsAvisosAdmin({ data, error }){
     const { data: ms, error: e2 } = await sb.from('chat_mensajes').select('id,leido_admin_en').in('id', idsMensajes);
     if(!e2) (ms||[]).forEach(m=>{ if(m.leido_admin_en) leidos.add(m.id); });
   }
-  return data.filter(a=>!(a.tipo==='chat' && leidos.has(a.datos?.mensaje_id))).map(a=>{
-    const { destino, ninera, solicitud, sitting } = destinoDeUrlAviso(a.url);
-    return { id: 'aviso:'+a.id, tipo: a.tipo, titulo: a.titulo || 'Aviso', mensaje: a.cuerpo || '', destino, abrirChat: ninera, abrirSolicitud: solicitud, abrirSitting: sitting };
+  const idsFamilias = data.filter(a=>a.tipo==='chat_familia' && a.datos?.mensaje_id).map(a=>a.datos.mensaje_id);
+  if(idsFamilias.length){
+    const { data: ms } = await sb.from('familia_mensajes').select('id').in('id', idsFamilias).not('leido_admin_en', 'is', null);
+    (ms||[]).forEach(m=>leidos.add(m.id));
+  }
+  return data.filter(a=>!(['chat', 'chat_familia'].includes(a.tipo) && leidos.has(a.datos?.mensaje_id))).map(a=>{
+    const { destino, ninera, solicitud, sitting, mensajes } = destinoDeUrlAviso(a.url);
+    return { id: 'aviso:'+a.id, tipo: a.tipo, titulo: a.titulo || 'Aviso', mensaje: a.cuerpo || '', destino, abrirChat: ninera, abrirMensajes: mensajes, abrirSolicitud: solicitud, abrirSitting: sitting };
   });
 }
 // "?ir=<módulo>&ninera=<id>" (lo mismo que abre el push): a qué módulo va y qué ficha abre en el chat.
@@ -1286,7 +1297,7 @@ function destinoDeUrlAviso(url){
   const valido = !!ir && (ir==='pend-hoy' || MODULOS.some(m=>m.key===ir));
   // "?ir=hoy" (etapa 7) va a Hoy (destino null) y, con "&sitting=<id>", marca esa fila de "Sitting en curso".
   return { destino: valido ? ir : null, ninera: valido && ir==='ninieras' ? p.get('ninera') : null, solicitud: valido && ir==='agenda' ? p.get('solicitud') : null,
-    sitting: ir==='hoy' ? p.get('sitting') : null };
+    sitting: ir==='hoy' ? p.get('sitting') : null, mensajes: ir==='familias' ? p.get('mensajes') : null };
 }
 
 async function cargarNotifLeidas(){
@@ -1358,6 +1369,7 @@ async function irANotificacion(id){
     verNinera(item.abrirId);
   }
   if(item.abrirChat && item.destino==='ninieras') await abrirChatDeNinera(item.abrirChat, { cambiarModulo:false });
+  if(item.abrirMensajes) await abrirMensajesFamilia(item.abrirMensajes);
   if(item.abrirSolicitud && item.destino==='agenda') await abrirSolicitudDeLink(item.abrirSolicitud);
   if(item.accion==='temporada' && typeof abrirRecordatorioTemporada==='function'){
     abrirRecordatorioTemporada();
@@ -1414,6 +1426,7 @@ function suscribirAvisosRealtime(){
     notifAvisosTimer = setTimeout(()=>{
       cargarNotificaciones();
       if(document.getElementById('dash-chat')) cargarMensajesNinerasHoy();
+      cargarMensajesFamiliasHoy();
     }, 600);
   };
   notifAvisosChannel = sb.channel('rt-notif-avisos-'+Date.now())

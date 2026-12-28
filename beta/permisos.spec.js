@@ -12,7 +12,7 @@ const PROPIAS = { avisos: 'para_ninera_id', chat_mensajes: 'ninera_id', guia_fir
 // Lo más delicado: tiene que tener filas, para que "no ve nada" quiera decir algo.
 const CON_DATOS = ['familias', 'hijos_familia', 'ninieras', 'sittings_traslados', 'solicitudes', 'asignaciones', 'candidatas', 'gastos_generales',
   'gastos_extra', 'ajustes_saldo', 'precios_ninera_familia', 'app_secrets', 'usuarias_autorizadas', 'chat_mensajes', 'guia_firmas', 'familia_cuentas',
-  'familia_invitaciones', 'pedidos_familia'];
+  'familia_invitaciones', 'pedidos_familia', 'familia_mensajes'];
 let tablas;
 test.beforeAll(async () => {
   tablas = Object.keys((await exigir(beta, '/rest/v1/')).definitions);
@@ -107,6 +107,28 @@ test('una familia pide y cancela solo lo suyo, y su inicio no trae nada de otra 
     expect((await llamar(quien, 'familia_pedir', { p_id: crypto.randomUUID(), p_pedido })).message).toBe('no_autorizada');
   }
   for (const nombre of ['familia_conocidas', 'nombre_de_pila']) expect((await (await como(CUENTAS.madreUno))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo: nombre === 'nombre_de_pila' ? { p_nombre: 'X' } : { p_familia_id: ID.fDos } })).status).toBe(403);
+});
+
+test('cada familia tiene su conversación con el equipo, y la admin contesta sin tocar lo que escribió la madre', async () => {
+  const llamar = async (cuenta, nombre, cuerpo = {}) => (await (await como(cuenta))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo })).json;
+  const p_id = crypto.randomUUID();
+  expect(await llamar(CUENTAS.madreUno, 'familia_enviar_mensaje', { p_id, p_texto: 'Hola' })).toMatchObject({ id: p_id, mio: true, autor: 'Madre', texto: 'Hola' });
+  const textos = async cuenta => (await llamar(cuenta, 'familia_mensajes_leer')).map(m => m.texto);
+  expect(await textos(CUENTAS.madreUno)).toEqual(['Hola']);
+  expect(await textos(CUENTAS.madreDos)).toEqual(['Solo para la Dos']);
+  expect((await llamar(CUENTAS.madreDos, 'familia_enviar_mensaje', { p_id, p_texto: 'Hola' })).message).toBe('id_repetido');
+  const admin = await como(CUENTAS.admin), ruta = '/rest/v1/familia_mensajes', cabeceras = { Prefer: 'return=minimal' };
+  const nuevo = { familia_id: ID.fUno, autor: 'Admin', texto: 'Buenas' };
+  expect((await admin(ruta, { metodo: 'POST', cuerpo: { ...nuevo, de: 'familia' }, cabeceras })).status).toBe(403);
+  expect((await admin(`${ruta}?id=eq.${p_id}`, { metodo: 'PATCH', cuerpo: { texto: 'X' }, cabeceras })).status).toBe(403);
+  expect((await admin(ruta, { metodo: 'POST', cuerpo: nuevo, cabeceras })).status).toBe(201);
+  expect(await textos(CUENTAS.madreUno)).toEqual(['Hola', 'Buenas']);
+  for (const quien of [CUENTAS.admin, CUENTAS.carla, CUENTAS.sinAcceso]) {
+    expect(await llamar(quien, 'familia_mensajes_leer')).toBeNull();
+    expect((await llamar(quien, 'familia_enviar_mensaje', { p_id: crypto.randomUUID(), p_texto: 'x' })).message).toBe('no_autorizada');
+  }
+  expect((await (await como(null))('/rest/v1/rpc/familia_mensajes_leer', { metodo: 'POST', cuerpo: {} })).status).toBe(401);
+  await exigir(beta, `${ruta}?familia_id=eq.${ID.fUno}`, { metodo: 'DELETE' });
 });
 
 test('dar de baja a un adulto o corregir su celular le corta el acceso con la sesión abierta, y borrarlo borra su cuenta', async () => {

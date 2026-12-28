@@ -206,6 +206,7 @@ function irAlIngresoFamilia(){
   verTodoFamilia = false;
   sesionFamilia = null;
   datosFamilia = null;
+  olvidarMensajesFamilia();
   history.replaceState(null, '', location.pathname);
   pantallaEntrarFamilia();
 }

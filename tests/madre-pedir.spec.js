@@ -35,22 +35,22 @@ test.describe('app de madres: el inicio', () => {
     const e = await abrirAppFamilia(page, { familia: { pedidos: [{ ...PEDIDO, estado: 'buscando' }, { ...PEDIDO, id: 'x2', tipo: 'fijo', dias: ['S', 'L'], fecha: '2026-10-20' }],
       proximos: [sitting(1), sitting(2, { fecha: '2026-10-05', ninera: 'Martina' }), sitting(3, { fecha: '2026-10-12', ninera: null }), sitting(4, { fecha: '2026-10-13', tipo: 'traslado', hora_fin: null })] } });
     await expect(page.locator('.casa')).toContainText('Hoy a las 18:00 va Ana.');
-    await expect(page.locator('.fila')).toHaveText([/Va Ana\s*18:00 a 22:00/, /Mañana\s*18:00 a 22:00\. Va Martina/, /Sábado 10 de octubre\s*Estamos buscando/,
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toHaveText([/Va Ana\s*18:00 a 22:00/, /Mañana\s*18:00 a 22:00\. Va Martina/, /Sábado 10 de octubre\s*Estamos buscando/,
       /Lunes 12 de octubre\s*18:00 a 22:00\. Falta definir quién va/, /Martes 13 de octubre\s*A las 18:00\. Traslado con Ana/, /Todos los lunes y sábados\s*Recibimos/]);
     verificarLimpio(e);
   });
 
   test('uno de hoy que ya terminó dice "Fue"; el de anoche que sigue dice "Va"', async ({ page }) => {
     const e = await abrirAppFamilia(page, { familia: { proximos: [sitting(1, { fecha: '2026-10-03', hora_inicio: '22:00', hora_fin: '13:00' }), sitting(2, { hora_inicio: '08:00', hora_fin: '11:30', ninera: 'Martina' })] } });
-    await expect(page.locator('.fila')).toHaveText([/Va Ana/, /Fue Martina/]);
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toHaveText([/Va Ana/, /Fue Martina/]);
     verificarLimpio(e);
   });
 
   test('con muchos muestra seis y "Ver todo"', async ({ page }) => {
     const e = await abrirAppFamilia(page, { familia: { proximos: Array.from({ length: 9 }, (_, n) => sitting(n, { fecha: `2026-10-${10 + n}` })) } });
-    await expect(page.locator('.fila')).toHaveCount(6);
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toHaveCount(6);
     await boton(page, 'Ver todo (9)').click();
-    await expect(page.locator('.fila')).toHaveCount(9);
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toHaveCount(9);
     verificarLimpio(e);
   });
 
@@ -87,7 +87,7 @@ test.describe('app de madres: el inicio', () => {
     const volver = () => page.evaluate(() => { datosFamiliaEn = 0; document.dispatchEvent(new Event('visibilitychange')); });
     e.familia.proximos = [sitting(1)];
     await volver();
-    await expect(page.locator('.fila')).toContainText('Va Ana');
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toContainText('Va Ana');
     await boton(page, 'Pedir una niñera').click();
     const antes = e.escrituras.length;
     await volver();
@@ -133,7 +133,7 @@ test.describe('app de madres: pedir', () => {
     await page.goBack();
     await inicio(page);
     await expect(page.locator('.rep')).toHaveCount(0); // sin borrador
-    await expect(page.locator('.fila')).toContainText('Recibimos tu pedido');
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toContainText('Recibimos tu pedido');
     verificarLimpio(e);
   });
 
@@ -297,7 +297,7 @@ test.describe('app de madres: lo que encontró la revisión', () => {
     await expect(page.locator('#pedido-error')).toContainText('No pudimos enviar');
     await boton(page, 'Cerrar').click();
     await page.reload();
-    await expect(page.locator('.fila')).toContainText('Recibimos tu pedido');
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toContainText('Recibimos tu pedido');
     await expect(page.locator('.rep')).toHaveCount(0);
     verificarLimpio(e, RED);
   });
@@ -463,7 +463,7 @@ test.describe('app de madres: lo que encontró la revisión', () => {
 
   test('cancelar con la cuenta dada de baja o un pedido que ya no está: no echa la culpa a la conexión', async ({ page }) => {
     const e = await abrirAppFamilia(page, { familia: { pedidos: [PEDIDO] } });
-    await page.locator('.fila').click();
+    await page.locator('.fila:not(.fila-mensajes *)').click();
     e.familia.pedidos = [];
     await boton(page, 'Cancelar el pedido').click();
     await boton(page, 'Sí, cancelarlo').click();
@@ -473,10 +473,10 @@ test.describe('app de madres: lo que encontró la revisión', () => {
 
   test('una hora que pasó con la app abierta cambia "Va" por "Fue"', async ({ page }) => {
     const e = await abrirAppFamilia(page, { familia: { proximos: [sitting(1, { hora_inicio: '13:00', hora_fin: '15:00' })] } });
-    await expect(page.locator('.fila')).toContainText('Va Ana');
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toContainText('Va Ana');
     await page.clock.setFixedTime(new Date('2026-10-04T16:00:00-03:00'));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(page.locator('.fila')).toContainText('Fue Ana');
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toContainText('Fue Ana');
     verificarLimpio(e);
   });
 });
@@ -544,7 +544,7 @@ test.describe('app de madres: enviar y cancelar', () => {
 
   test('cancelar: pregunta, se puede arrepentir y sale del inicio', async ({ page }) => {
     const e = await abrirAppFamilia(page, { familia: { pedidos: [PEDIDO] } });
-    await page.locator('.fila').click();
+    await page.locator('.fila:not(.fila-mensajes *)').click();
     await boton(page, 'Cancelar el pedido').click();
     await boton(page, 'Dejarlo como está').click();
     expect(de(e, CANCELAR)).toEqual([]);
@@ -552,7 +552,7 @@ test.describe('app de madres: enviar y cancelar', () => {
     await boton(page, 'Sí, cancelarlo').click();
     await expect(page.locator('.toast')).toHaveText('Pedido cancelado.');
     await inicio(page);
-    await expect(page.locator('.fila')).toHaveCount(0);
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toHaveCount(0);
     expect(de(e, CANCELAR)).toEqual([{ p_id: PEDIDO.id }]);
     verificarLimpio(e);
   });
@@ -560,7 +560,7 @@ test.describe('app de madres: enviar y cancelar', () => {
   test('cancelar uno que se confirmó en el medio, o sin conexión: nunca un éxito falso', async ({ page }) => {
     let falla = 'red';
     const e = await abrirAppFamilia(page, { familia: { pedidos: [PEDIDO] }, fallar: p => p.tabla === CANCELAR ? falla : undefined });
-    await page.locator('.fila').click();
+    await page.locator('.fila:not(.fila-mensajes *)').click();
     await boton(page, 'Cancelar el pedido').click();
     await boton(page, 'Sí, cancelarlo').click();
     await expect(page.locator('.toast.bad').last()).toContainText('No pudimos cancelarlo.');
@@ -568,13 +568,13 @@ test.describe('app de madres: enviar y cancelar', () => {
     Object.assign(e.familia, { pedidos: [], proximos: [sitting(1, { fecha: '2026-10-10' })] });
     await boton(page, 'Sí, cancelarlo').click();
     await expect(page.locator('.nota')).toContainText('ya está confirmado');
-    await expect(page.locator('.fila')).toContainText('Va Ana');
+    await expect(page.locator('.fila:not(.fila-mensajes *)')).toContainText('Va Ana');
     verificarLimpio(e, RED);
   });
 
   test('uno que canceló el equipo lo dice y no deja cancelarlo', async ({ page }) => {
     const e = await abrirAppFamilia(page, { familia: { pedidos: [{ ...PEDIDO, estado: 'cancelado' }] } });
-    await page.locator('.fila').click();
+    await page.locator('.fila:not(.fila-mensajes *)').click();
     await expect(page.locator('main')).toContainText('Este pedido se canceló.');
     await expect(boton(page, 'Cancelar el pedido')).toHaveCount(0);
     verificarLimpio(e);
