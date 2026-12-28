@@ -12,7 +12,7 @@ const PROPIAS = { avisos: 'para_ninera_id', chat_mensajes: 'ninera_id', guia_fir
 // Lo más delicado: tiene que tener filas, para que "no ve nada" quiera decir algo.
 const CON_DATOS = ['familias', 'hijos_familia', 'ninieras', 'sittings_traslados', 'solicitudes', 'asignaciones', 'candidatas', 'gastos_generales',
   'gastos_extra', 'ajustes_saldo', 'precios_ninera_familia', 'app_secrets', 'usuarias_autorizadas', 'chat_mensajes', 'guia_firmas', 'familia_cuentas',
-  'familia_invitaciones', 'pedidos_familia', 'familia_mensajes'];
+  'familia_invitaciones', 'pedidos_familia', 'familia_mensajes', 'familia_fichas'];
 let tablas;
 test.beforeAll(async () => {
   tablas = Object.keys((await exigir(beta, '/rest/v1/')).definitions);
@@ -107,6 +107,34 @@ test('una familia pide y cancela solo lo suyo, y su inicio no trae nada de otra 
     expect((await llamar(quien, 'familia_pedir', { p_id: crypto.randomUUID(), p_pedido })).message).toBe('no_autorizada');
   }
   for (const nombre of ['familia_conocidas', 'nombre_de_pila']) expect((await (await como(CUENTAS.madreUno))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo: nombre === 'nombre_de_pila' ? { p_nombre: 'X' } : { p_familia_id: ID.fDos } })).status).toBe(403);
+});
+
+test('una madre guarda y ve solo los avisos de su celular, y lo que escribe el equipo le encola uno', async () => {
+  const uno = await como(CUENTAS.madreUno), cabeceras = { Prefer: 'return=minimal' }, ruta = '/rest/v1/push_subscriptions';
+  const cuerpo = { usuario: 'x', endpoint: 'https://push.invalid/madre', p256dh: 'x', auth_key: 'x', user_id: CUENTAS.madreUno.id };
+  expect((await uno(ruta, { metodo: 'POST', cuerpo, cabeceras })).status).toBe(201);
+  // Ni como si fuera de una admin (sin cuenta de niñera ni de familia) ni a nombre de otra familia.
+  for (const user_id of [null, CUENTAS.madreDos.id]) expect((await uno(ruta, { metodo: 'POST', cuerpo: { ...cuerpo, endpoint: 'https://push.invalid/otro', user_id }, cabeceras })).status).toBe(403);
+  expect((await uno(`${ruta}?select=endpoint`)).json).toEqual([{ endpoint: cuerpo.endpoint }]);
+  expect((await (await como(CUENTAS.madreDos))(`${ruta}?select=endpoint`)).json).toEqual([]);
+  expect((await uno(`${ruta}?endpoint=eq.${encodeURIComponent(cuerpo.endpoint)}`, { metodo: 'DELETE', cabeceras })).status).toBe(204);
+  await exigir(await como(CUENTAS.admin), '/rest/v1/familia_mensajes', { metodo: 'POST', cuerpo: { familia_id: ID.fDos, autor: 'Admin', texto: 'Para la Dos' }, cabeceras });
+  expect(await exigir(beta, `/rest/v1/avisos?para_familia_id=eq.${ID.fDos}&select=tipo,cuerpo,url`)).toEqual([{ tipo: 'chat', cuerpo: 'Admin: Para la Dos', url: '?ir=mensajes' }]);
+  for (const quien of [CUENTAS.madreDos, CUENTAS.admin, CUENTAS.carla]) expect((await (await como(quien))('/rest/v1/avisos?para_familia_id=not.is.null&select=id')).json).toEqual([]);
+});
+
+test('cada familia carga y ve solo su ficha, y la admin la lee sin cambiarla', async () => {
+  const guardar = (cuenta, salud, antes = '') => llamar(cuenta, 'familia_guardar_ficha', { p_cambios: { salud }, p_antes: { salud: antes } });
+  const previa = (await llamar(CUENTAS.madreUno, 'familia_ficha')).datos.salud || '';
+  expect(await guardar(CUENTAS.madreUno, 'Dato inventado', previa)).toMatchObject({ salud: 'Dato inventado' });
+  expect((await llamar(CUENTAS.madreDos, 'familia_ficha')).datos.salud).not.toBe('Dato inventado');
+  const admin = await como(CUENTAS.admin), ruta = `/rest/v1/familia_fichas?familia_id=eq.${ID.fUno}`;
+  expect((await admin(ruta)).json[0].datos.salud).toBe('Dato inventado');
+  expect((await admin(ruta, { metodo: 'PATCH', cuerpo: { datos: {} } })).status).toBe(403);
+  for (const quien of [CUENTAS.admin, CUENTAS.carla, CUENTAS.sinAcceso]) {
+    expect(await llamar(quien, 'familia_ficha')).toBeNull();
+    expect((await guardar(quien, 'x')).message).toBe('no_autorizada');
+  }
 });
 
 test('cada familia tiene su conversación con el equipo, y la admin contesta sin tocar lo que escribió la madre', async () => {

@@ -91,9 +91,10 @@ create table public.avisos (
   intentos integer default 0 not null,
   leido_en timestamp with time zone,
   creado_en timestamp with time zone default now() not null,
+  para_familia_id uuid, -- 28/12/2026: a todos los adultos de una familia
   constraint avisos_pkey PRIMARY KEY (id),
   constraint avisos_clave_key UNIQUE (clave),
-  constraint avisos_un_destinatario CHECK (((para_ninera_id IS NULL) <> (para_admin IS NULL)))
+  constraint avisos_un_destinatario CHECK (num_nonnulls(para_ninera_id, para_admin, para_familia_id) = 1)
 );
 
 -- Borradores de lo que se está escribiendo (21/10/2026): una fila por usuaria y por formulario
@@ -962,6 +963,7 @@ alter table public.asignaciones add constraint asignaciones_familia_id_fkey FORE
 alter table public.asignaciones add constraint asignaciones_ninera_id_fkey FOREIGN KEY (ninera_id) REFERENCES ninieras(id) ON DELETE SET NULL;
 alter table public.carsitting_datos add constraint carsitting_datos_ninera_id_fkey FOREIGN KEY (ninera_id) REFERENCES ninieras(id) ON DELETE SET NULL;
 alter table public.avisos add constraint avisos_para_ninera_id_fkey FOREIGN KEY (para_ninera_id) REFERENCES ninieras(id) ON DELETE CASCADE;
+alter table public.avisos add constraint avisos_para_familia_id_fkey FOREIGN KEY (para_familia_id) REFERENCES familias(id) ON DELETE CASCADE;
 alter table public.chat_mensajes add constraint chat_mensajes_ninera_id_fkey FOREIGN KEY (ninera_id) REFERENCES ninieras(id) ON DELETE CASCADE;
 alter table public.entrevistas add constraint entrevistas_candidata_id_fkey FOREIGN KEY (candidata_id) REFERENCES candidatas(id) ON DELETE CASCADE;
 alter table public.hijos_familia add constraint hijos_familia_familia_id_fkey FOREIGN KEY (familia_id) REFERENCES familias(id) ON DELETE CASCADE;
@@ -1012,6 +1014,7 @@ CREATE INDEX idx_carsitting_ninera_id ON public.carsitting_datos USING btree (ni
 CREATE INDEX idx_avisos_pendientes ON public.avisos USING btree (enviado_en, enviar_desde);
 CREATE INDEX idx_avisos_ninera ON public.avisos USING btree (para_ninera_id, creado_en DESC);
 -- Los avisos de las admins, los más nuevos primero: los lee la campanita todo el tiempo (30/10/2026).
+CREATE INDEX idx_avisos_familia ON public.avisos USING btree (para_familia_id) WHERE (para_familia_id IS NOT NULL);
 CREATE INDEX idx_avisos_admins ON public.avisos USING btree (creado_en DESC) WHERE (para_admin IS NOT NULL);
 CREATE INDEX idx_chat_mensajes_ninera ON public.chat_mensajes USING btree (ninera_id, creado_en);
 -- Los mensajes de niñeras sin leer por las admins: los leen Hoy y la campanita todo el tiempo (30/10/2026).
@@ -3731,6 +3734,51 @@ $function$;
 revoke execute on function public.ninera_guardar_ficha_familia(uuid, jsonb) from public, anon;
 grant execute on function public.ninera_guardar_ficha_familia(uuid, jsonb) to authenticated;
 
+-- ---- Lo que cargó la familia (28/12/2026, 20270103_mi_familia) ----
+-- Lo que tiene que saber la niñera, escrito por los padres en su app: una por familia. La niñera la ve sumada a la última que
+-- completó otra niñera (ficha_familia_vigente); las admins, en la ficha de la familia. La madre nunca ve lo que escribieron las
+-- niñeras. Se guarda solo por familia_guardar_ficha.
+create table public.familia_fichas (
+  familia_id uuid not null,
+  -- Lo vacío queda como '' para saber que lo borró.
+  datos jsonb default '{}'::jsonb not null,
+  actualizada_en timestamp with time zone default now() not null,
+  constraint familia_fichas_pkey PRIMARY KEY (familia_id),
+  constraint familia_fichas_familia_id_fkey FOREIGN KEY (familia_id) REFERENCES public.familias(id) ON DELETE CASCADE,
+  constraint familia_fichas_datos_check CHECK (jsonb_typeof(datos) = 'object')
+);
+alter table public.familia_fichas enable row level security;
+create policy familia_fichas_admins_leer on public.familia_fichas for select to authenticated
+  using ((select public.es_usuaria_autorizada()));
+revoke all on public.familia_fichas from anon, authenticated;
+grant select on public.familia_fichas to authenticated;
+
+-- La ficha que ve la niñera de un sitting: la suya de ese sitting o, si no, la última de la familia, sumada a lo que cargó la
+-- madre. En cada dato gana el más nuevo de los dos. Lo que la madre dejó vacío no tapa lo que se sabía: con una alergia, mejor
+-- que lo pregunte de más. Interna.
+create or replace function public.ficha_familia_vigente(p_familia_id uuid, p_sitting_id uuid)
+returns table (datos jsonb, actualizada_en timestamp with time zone, es_de_este_sitting boolean)
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select case when m.familia_id is null then n.datos
+              when n.id is null then m.datos
+              when m.actualizada_en > n.actualizada_en then n.datos || m.datos
+              else m.datos || n.datos end,
+         case when n.sitting_id = p_sitting_id then n.actualizada_en else greatest(n.actualizada_en, m.actualizada_en) end,
+         coalesce(n.sitting_id = p_sitting_id, false)
+    from (select 1) uno
+    left join lateral (select f.* from public.fichas_familia f where f.familia_id = p_familia_id
+                        order by (f.sitting_id is not distinct from p_sitting_id) desc, f.actualizada_en desc limit 1) n on true
+    left join lateral (select x.familia_id, x.actualizada_en,
+                              (select coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) from jsonb_each(x.datos) d where d.value <> '""'::jsonb) as datos
+                         from public.familia_fichas x where x.familia_id = p_familia_id) m on true
+   where n.id is not null or m.familia_id is not null
+$function$;
+revoke execute on function public.ficha_familia_vigente(uuid, uuid) from public, anon, authenticated;
+
 -- La última ficha de la familia de su sitting (de cualquier niñera, sin decir cuál: datos de otras niñeras no) y
 -- si es la suya de ese sitting. Solo mientras el sitting es suyo (previsto o confirmado, no cancelado) y no
 -- terminó: desde que queda confirmada hasta el fin de su sitting (sin hora de fin, hasta el fin de ese día).
@@ -3755,14 +3803,10 @@ begin
   v_fin := case when v_s.hora_fin is not null
                 then ((v_s.fecha + case when v_s.termina_dia_siguiente then 1 else 0 end) + v_s.hora_fin) at time zone 'America/Montevideo'
                 else (v_s.fecha + 1)::timestamp at time zone 'America/Montevideo' end;
-  -- Hasta el fin de su sitting: la última de la familia (la suya de este sitting primero).
+  -- Hasta el fin de su sitting: la vigente de la familia, con lo que cargó la madre.
   if now() < v_fin then
     return query
-      select f.datos, f.actualizada_en, f.sitting_id is not distinct from v_s.id
-        from public.fichas_familia f
-       where f.familia_id = v_s.familia_id
-       order by (f.sitting_id is not distinct from v_s.id) desc, f.actualizada_en desc
-       limit 1;
+      select v.datos, v.actualizada_en, v.es_de_este_sitting from public.ficha_familia_vigente(v_s.familia_id, v_s.id) v;
     return;
   end if;
   -- Ya terminó: solo la suya de este sitting, hasta el día siguiente (para corregirla), y nunca la de otra niñera.
@@ -3831,11 +3875,8 @@ as $function$
                         where x.solicitud_id = s.solicitud_id and x.ninera_id = s.ninera_id and x.estado = 'confirmada'
                         order by x.created_at desc limit 1) sn on true
     -- "salud" de la ficha que vería la niñera, en minúsculas y sin tildes (las palabras clave van así).
-    left join lateral (select translate(lower(ff.datos ->> 'salud'), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuaeiouu') as salud
-                         from public.fichas_familia ff
-                        where ff.familia_id = s.familia_id
-                        order by (ff.sitting_id is not distinct from s.id) desc, ff.actualizada_en desc
-                        limit 1) fic on true
+    left join lateral (select translate(lower(v.datos ->> 'salud'), 'áéíóúüÁÉÍÓÚÜ', 'aeiouuaeiouu') as salud
+                         from public.ficha_familia_vigente(s.familia_id, s.id) v) fic on true
    where s.ninera_id = (select public.ninera_actual())
      and not s.cancelado
      and s.estado in ('previsto', 'confirmado')
@@ -6034,6 +6075,122 @@ end
 $function$;
 revoke execute on function public.familia_enviar_mensaje(uuid, text) from public, anon;
 grant execute on function public.familia_enviar_mensaje(uuid, text) to authenticated;
+
+-- "Mi familia" (28/12/2026, 20270103_mi_familia): lo que cargó ella, su dirección y quiénes entran a la app. null si la
+-- sesión no es de una familia.
+create or replace function public.familia_ficha()
+returns jsonb
+language sql
+stable
+security definer
+set search_path to 'public'
+as $function$
+  select jsonb_build_object('direccion', nullif(btrim(f.direccion), ''), 'datos', coalesce(x.datos, '{}'::jsonb),
+           'adultos', (select jsonb_agg(jsonb_build_object('nombre', public.nombre_de_pila(c.nombre), 'yo', c.id = public.familia_cuenta_actual(), 'entro', c.user_id is not null)
+                                order by c.id = public.familia_cuenta_actual() desc, c.creada_en, c.id)
+                         from public.familia_cuentas c where c.familia_id = f.id and c.activa))
+    from public.familias f left join public.familia_fichas x on x.familia_id = f.id
+   where f.id = (select public.familia_actual())
+$function$;
+revoke execute on function public.familia_ficha() from public, anon;
+grant execute on function public.familia_ficha() to authenticated;
+
+-- Guarda solo los datos que cambió. p_antes: lo que ella veía; si el otro adulto cambió alguno mientras tanto, 'cambio' y no se
+-- guarda nada (reintentar lo mismo sí anda). La dirección y los chicos los corrige el equipo: la niñera va a esa dirección y con
+-- las edades se arma el pedido. Errores: no_autorizada, invalido, largo, cambio. Devuelve los datos como quedaron.
+create or replace function public.familia_guardar_ficha(p_cambios jsonb, p_antes jsonb)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_familia uuid := public.familia_actual();
+  v_datos jsonb;
+  v_c record;
+begin
+  if v_familia is null then raise exception 'no_autorizada'; end if;
+  if jsonb_typeof(p_cambios) is distinct from 'object' or jsonb_typeof(p_antes) is distinct from 'object' then raise exception 'invalido'; end if;
+  insert into public.familia_fichas (familia_id) values (v_familia) on conflict do nothing;
+  select x.datos into v_datos from public.familia_fichas x where x.familia_id = v_familia for update;
+  for v_c in select c.key, btrim(c.value #>> '{}', E' \t\r\n') as ahora, jsonb_typeof(c.value) as tipo,
+                    coalesce(v_datos ->> c.key, '') as guardado, coalesce(p_antes ->> c.key, '') as antes from jsonb_each(p_cambios) c loop
+    if v_c.tipo <> 'string' or v_c.key in ('direccion', 'chicos')
+       or not exists (select 1 from public.ficha_familia_campos() f where f.clave = v_c.key and not f.es_casilla) then raise exception 'invalido'; end if;
+    if char_length(v_c.ahora) > 1000 then raise exception 'largo'; end if;
+    if v_c.guardado <> v_c.antes and v_c.guardado <> v_c.ahora then raise exception 'cambio'; end if;
+    v_datos := v_datos || jsonb_build_object(v_c.key, v_c.ahora);
+  end loop;
+  update public.familia_fichas x set datos = v_datos, actualizada_en = now() where x.familia_id = v_familia and x.datos <> v_datos;
+  return v_datos;
+end
+$function$;
+revoke execute on function public.familia_guardar_ficha(jsonb, jsonb) from public, anon;
+grant execute on function public.familia_guardar_ficha(jsonb, jsonb) to authenticated;
+
+-- ---- Avisos al celular de una familia (28/12/2026, 20270102_avisos_familia) ----
+-- Le llegan a cada adulto activo que los tenga prendidos (enviar-avisos busca sus dispositivos). La madre no lee la tabla.
+create or replace function public.encolar_aviso_familia(p_clave text, p_familia_id uuid, p_tipo text, p_titulo text, p_cuerpo text, p_url text)
+returns void
+language sql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+  insert into public.avisos (clave, para_familia_id, tipo, titulo, cuerpo, url) values (p_clave, p_familia_id, p_tipo, p_titulo, p_cuerpo, p_url)
+  on conflict (clave) do nothing
+$function$;
+revoke execute on function public.encolar_aviso_familia(text, uuid, text, text, text, text) from public, anon, authenticated;
+
+-- El equipo le escribió. tipo 'chat': si el celular está apagado, el aviso vence al día siguiente.
+create or replace function public.familia_mensajes_avisar()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+begin
+  perform public.encolar_aviso_familia('familia:mensaje:' || new.id, new.familia_id, 'chat', 'Te escribió el equipo',
+    new.autor || ': ' || left(new.texto, 120), '?ir=mensajes');
+  return null;
+exception when others then
+  raise warning 'familia_mensajes_avisar: no se encoló el aviso (%)', sqlerrm; -- un aviso nunca frena un guardado
+  return null;
+end
+$function$;
+revoke execute on function public.familia_mensajes_avisar() from public, anon, authenticated;
+create trigger familia_mensajes_avisar after insert on public.familia_mensajes
+  for each row when (new.de = 'admin') execute function public.familia_mensajes_avisar();
+
+-- Ya hay quien vaya a algo que pidió por la app, una sola vez. Se mira el registro y no el estado del pedido: "Asignar" lo
+-- confirma primero, y si después falla algo lo vuelve atrás. Lo que se arregló por WhatsApp no avisa, y una cancelación
+-- tampoco: eso lo cuenta el equipo. Sin el nombre de la niñera: puede cambiar después.
+create or replace function public.pedido_familia_avisar_confirmado()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_id uuid;
+begin
+  if new.fecha < public.hoy_mvd() then return null; end if;
+  select p.id into v_id from public.pedidos_familia p where p.solicitud_id = new.solicitud_id and p.familia_id = new.familia_id and p.cancelado_en is null;
+  if not found then return null; end if;
+  perform public.encolar_aviso_familia('familia:pedido:' || v_id || ':confirmado', new.familia_id, 'pedido',
+    case when new.tipo = 'traslado' then 'Tu traslado está confirmado' else 'Tu pedido está confirmado' end,
+    public.dia_corto_texto(new.fecha) || coalesce(' a las ' || to_char(new.hora_inicio, 'HH24:MI'), '') || '. Entrá para ver quién va.', './');
+  return null;
+exception when others then
+  raise warning 'pedido_familia_avisar_confirmado: no se encoló el aviso (%)', sqlerrm; -- un aviso nunca frena un guardado
+  return null;
+end
+$function$;
+revoke execute on function public.pedido_familia_avisar_confirmado() from public, anon, authenticated;
+create trigger pedido_familia_avisar_confirmado after insert on public.sittings_traslados
+  for each row when (new.solicitud_id is not null and new.ninera_nombre is not null and not new.cancelado)
+  execute function public.pedido_familia_avisar_confirmado();
 
 -- ---- Registro de errores de las apps (27/12/2026, 20261227_registro_errores) ----
 create table public.errores_app (

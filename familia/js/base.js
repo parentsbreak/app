@@ -73,6 +73,8 @@ const TRAZOS_FAMILIA = { // de la maqueta aprobada
   repetir: '<path d="M5 11a7 7 0 0 1 12-4l2 2M19 4.5V9h-4.5M19 13a7 7 0 0 1-12 4l-2-2M5 19.5V15h4.5"/>',
   corazon: '<path d="M12 20S4 15 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3C20 15 12 20 12 20z"/>',
   msj: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/>', enviar: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  campana: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4"/>',
+  casa: '<path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/>', tel: '<path d="M6 4h3.5l1.5 4-2 1.5a10 10 0 0 0 5 5l1.5-2 4 1.5V17.5a2 2 0 0 1-2 2A14.5 14.5 0 0 1 4 6a2 2 0 0 1 2-2z"/>',
   familia: '<circle cx="8.5" cy="7.5" r="3.5"/><circle cx="17" cy="11" r="2.5"/><path d="M2.5 20c.5-4 2.7-6.5 6-6.5 2 0 3.7 1 4.7 2.7M13 20c.3-2.5 1.7-4 4-4s3.7 1.5 4 4"/>',
 };
 function icoFamilia(n, clase = ''){ return `<svg class="ico ${clase}" viewBox="0 0 24 24" aria-hidden="true">${TRAZOS_FAMILIA[n]}</svg>`; }
@@ -138,5 +140,8 @@ function pintarVistaFamilia(){
   if(e.vista === 'pedir' && pedidoFamilia) pintarPasoPedir();
   else if(e.vista === 'pedido' && datosFamilia.pedidos.some(p => p.id === e.id)) pantallaPedidoFamilia(e.id);
   else if(e.vista === 'mensajes' && hayMensajesFamilia) pantallaMensajesFamilia();
+  else if(e.vista === 'avisos') pantallaAvisosFamilia();
+  else if(e.vista === 'mifamilia') pantallaMiFamilia();
+  else if(e.vista === 'ficha') pantallaFicha();
   else pantallaInicioFamilia();
 }

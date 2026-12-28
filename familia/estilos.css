@@ -76,6 +76,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .pasos li::before{content:"";position:absolute;inset:0 0 auto;height:6px;border-radius:3px;background:var(--line)}
 .pasos .l{color:var(--ink)}
 .pasos .l::before{background:var(--main)}
+.avisos{padding-bottom:32px}
+.avisos .b{margin-top:20px}
+.pasos-lista{margin:18px 0;padding-left:26px}
+.pasos-lista li{margin:10px 0;padding-left:4px}
 .nota{margin-top:20px;padding:16px 18px;border-radius:16px;background:var(--tint)}
 #pedido-cancelar{margin-top:26px;padding-bottom:calc(24px + var(--sa-bottom))}
 #pedido-cancelar h2:focus{outline:0}
@@ -87,6 +91,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .pasopedir{display:flow-root;min-height:calc(100dvh - 64px - var(--sa-top))}
 .pasopedir.entra>*{animation:entra .3s var(--salida)}
 @keyframes entra{from{opacity:0;transform:translateX(18px)}}
+.ahora-dice{margin:8px 0 0}
 .pasopedir label{display:block;font-weight:600;margin:20px 0 8px}
 textarea.campo{display:block;padding:14px 18px;resize:vertical}
 .ayuda{margin:-6px 0 18px}

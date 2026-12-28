@@ -554,7 +554,7 @@ async function abrirMensajesFamilia(familiaId){
       <textarea id="fammsj-texto" rows="2" maxlength="2000" oninput="guardarBorradorMensajeFam(${argJs(familiaId)}, this)" placeholder="Escribile a la familia" aria-label="Escribile a la familia"></textarea>
       <button class="btn primary" onclick="conGuardado(this, ()=>enviarMensajeFam(${argJs(familiaId)}))">Enviar</button>
     </div>
-    <div class="helper" style="margin-top:8px;">Lo ve cuando abre la app: todavía no le llega un aviso al celular. Si es urgente, WhatsApp.</div>`);
+    <div class="helper" id="fammsj-avisos" style="margin-top:8px;">Lo ve cuando abre la app. Si es urgente, WhatsApp.</div>`);
   const conversacion = mensajesFamAbiertos = { familiaId, filas: [] };
   document.getElementById('fammsj-texto').value = leerBorrador('mensajefam:'+familiaId)?.texto || '';
   // El canal antes que la lectura: lo que llegue mientras carga no se pierde (se suma por id).
@@ -566,7 +566,15 @@ async function abrirMensajesFamilia(familiaId){
     if(mensajesFamAbiertos === conversacion) mensajesFamAbiertos = null;
     sb.removeChannel(canal).catch(e=>console.error('[mensajes] al quitar el canal', e));
   });
-  await cargarMensajesFam(conversacion);
+  await Promise.all([cargarMensajesFam(conversacion), decirSiLeLleganAvisosFam(conversacion)]);
+}
+// Si algún adulto tiene los avisos prendidos en su celular. Si no se puede saber, queda el texto de siempre.
+async function decirSiLeLleganAvisosFam(conversacion){
+  const cuentas = await sb.from('familia_cuentas').select('user_id').eq('familia_id', conversacion.familiaId).eq('activa', true).not('user_id', 'is', null);
+  if(cuentas.error || !cuentas.data.length) return;
+  const { data, error } = await sb.from('push_subscriptions').select('id').in('user_id', cuentas.data.map(c=>c.user_id)).limit(1);
+  if(error || mensajesFamAbiertos !== conversacion) return;
+  document.getElementById('fammsj-avisos').textContent = data.length ? 'Le llega un aviso al celular. Si es urgente, WhatsApp.' : 'No tiene los avisos activados: lo ve cuando abre la app. Si es urgente, WhatsApp.';
 }
 async function cargarMensajesFam(conversacion){
   const [mensajes, familia] = await Promise.all([
@@ -672,8 +680,11 @@ async function cargarMensajesFamiliasHoy(){
    casillas (son de lo que revisó la niñera de ese día). Sin la tabla (base sin migrar), sin la sección. */
 let fichasFamiliaCargadas = new Map(); // id de la ficha -> datos, para copiarla
 async function pintarFichasFamilia(familiaId){
-  const { data: fichas, error } = await sb.from('fichas_familia').select('id,datos,actualizada_en,ninera_id')
-    .eq('familia_id', familiaId).order('actualizada_en', { ascending: false }).limit(3);
+  const [{ data: fichas, error }, deLaFamilia] = await Promise.all([
+    sb.from('fichas_familia').select('id,datos,actualizada_en,ninera_id').eq('familia_id', familiaId).order('actualizada_en', { ascending: false }).limit(3),
+    // Lo que cargaron los padres en su app (28/12/2026). Sin la tabla (base sin migrar), no se dice nada.
+    sb.from('familia_fichas').select('datos,actualizada_en').eq('familia_id', familiaId).maybeSingle(),
+  ]);
   if(error && esFaltaTabla(error)) return;
   let nombres = new Map();
   const ids = [...new Set((fichas || []).map(x => x.ninera_id).filter(Boolean))];
@@ -686,15 +697,20 @@ async function pintarFichasFamilia(familiaId){
   const titulo = '<div class="card-section-title" style="margin:0 0 4px;">Fichas de la familia</div>';
   if(error){ cont.innerHTML = `${titulo}<div class="warnbox">No se pudieron leer las fichas de la familia.</div>`; return; }
   const conDatos = (fichas || []).filter(x => lineasFichaFamilia(x.datos).length);
-  if(!conDatos.length){ cont.innerHTML = ''; return; }
-  conDatos.forEach(x => fichasFamiliaCargadas.set(x.id, x.datos));
+  const fallo = deLaFamilia.error && !esFaltaTabla(deLaFamilia.error);
+  const padres = deLaFamilia.data && lineasFichaFamilia(deLaFamilia.data.datos).length ? { ...deLaFamilia.data, id: 'padres' } : null;
+  if(!conDatos.length && !padres && !fallo){ cont.innerHTML = ''; return; }
+  [...conDatos, ...(padres ? [padres] : [])].forEach(x => fichasFamiliaCargadas.set(x.id, x.datos));
   const fecha = iso => new Intl.DateTimeFormat('es-UY', { timeZone: ZONA_NEGOCIO, day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso));
-  const una = x => `<div class="helper" style="margin:2px 0 6px;">${escaparHtml(`La completó ${nombres.get(x.ninera_id) || 'una niñera'} el ${fecha(x.actualizada_en)}.`)}</div>
+  const una = x => `<div class="helper" style="margin:2px 0 6px;">${escaparHtml(x === padres ? `La cargó la familia en su app. Último cambio, el ${fecha(x.actualizada_en)}.` : `La completó ${nombres.get(x.ninera_id) || 'una niñera'} el ${fecha(x.actualizada_en)}.`)}</div>
     ${lineasFichaFamilia(x.datos).map(l => `<div class="ficha-familia-linea" style="margin:0 0 4px;white-space:pre-wrap;overflow-wrap:anywhere;"><b>${escaparHtml(l.etiqueta)}:</b> ${escaparHtml(l.valor)}</div>`).join('')}`;
   const [ultima, ...anteriores] = conDatos;
+  const conCopiar = x => `<div class="ficha-familia">${una(x)}</div>
+    <button class="smallbtn" style="margin:6px 0;" onclick="copiarFichaFamilia(${argJs(x.id)})">Copiar para la próxima niñera</button>`;
   cont.innerHTML = `${titulo}
-    <div class="ficha-familia">${una(ultima)}</div>
-    <button class="smallbtn" style="margin:6px 0;" onclick="copiarFichaFamilia(${argJs(ultima.id)})">Copiar para la próxima niñera</button>
+    ${fallo ? '<div class="warnbox">No se pudo leer lo que cargó la familia en su app.</div>' : ''}
+    ${padres ? conCopiar(padres) : ''}
+    ${ultima ? conCopiar(ultima) : ''}
     ${anteriores.map(x => `<details class="ficha-familia-anterior" style="margin-top:6px;"><summary>${escaparHtml(`Anterior, del ${fecha(x.actualizada_en)}`)}</summary>${una(x)}</details>`).join('')}`;
 }
 function copiarFichaFamilia(fichaId){

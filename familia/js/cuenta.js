@@ -184,6 +184,7 @@ function pantallaFamiliaInactiva(){
 // igual saca la sesión de acá: se avisa solo si de verdad quedó guardada.
 async function cerrarSesionFamilia(){
   cerrandoFamilia = true;
+  await quitarAvisosFamilia();
   try{ await sbf.auth.signOut({ scope: 'local' }); }catch(e){ console.warn('[cerrar sesión]', e); }
   cerrandoFamilia = false;
   if(haySesionFamiliaGuardada()){ toast(`No pudimos cerrar la sesión. ${TEXTO_SIN_CONEXION_FAMILIA}`, 'bad'); return; }
@@ -193,6 +194,7 @@ let cerrandoFamilia = false;
 // Lo de esta familia no queda para quien entre después en el mismo celular.
 function salirFamilia(){
   guardarBorradorPedido(null);
+  guardarBorradorFicha({});
   irAlIngresoFamilia();
 }
 // No la cerró ella: el pedido a medias queda guardado y vuelve cuando entre con la misma cuenta.
@@ -207,6 +209,7 @@ function irAlIngresoFamilia(){
   sesionFamilia = null;
   datosFamilia = null;
   olvidarMensajesFamilia();
+  olvidarFichaFamilia();
   history.replaceState(null, '', location.pathname);
   pantallaEntrarFamilia();
 }

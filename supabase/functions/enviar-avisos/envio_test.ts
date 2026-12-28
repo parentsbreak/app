@@ -3,7 +3,7 @@
 // confunde a Deno), por ejemplo: npx deno@2 test --allow-env <carpeta>/enviar-avisos/
 import { assert, assertEquals } from "jsr:@std/assert@1.0.13";
 import {
-  type Aviso, type Deps, INTENTOS_MAX, MAX_RECLAMO, PLAZO_TOTAL_MS, procesarAvisos, TTL_CHAT_S, TTL_OTROS_S, type Suscripcion, type SuscripcionNinera,
+  type Aviso, type Deps, INTENTOS_MAX, MAX_RECLAMO, PLAZO_TOTAL_MS, procesarAvisos, TTL_CHAT_S, TTL_OTROS_S, type Suscripcion, type SuscripcionFamilia, type SuscripcionNinera,
 } from "./envio.ts";
 
 const AHORA = new Date("2026-10-29T15:00:00Z");
@@ -36,6 +36,7 @@ type Respuesta = "ok" | number | "red";
 function simulado(op: {
   avisos?: Aviso[];
   ninieras?: SuscripcionNinera[];
+  familias?: SuscripcionFamilia[];
   admins?: Suscripcion[];
   activas?: string[];
   prefs?: { usuario: string; tipo: string; activado: boolean }[];
@@ -46,7 +47,7 @@ function simulado(op: {
 } = {}) {
   let reloj = AHORA.getTime();
   const llamadas = {
-    reclamar: [] as number[], ninieras: [] as string[][], admins: 0, activas: 0, prefs: [] as string[][],
+    reclamar: [] as number[], ninieras: [] as string[][], familias: [] as string[][], admins: 0, activas: 0, prefs: [] as string[][],
     mandar: [] as { sub: string; payload: string; ttl: number }[], borrar: [] as string[], enviados: [] as string[],
     errores: [] as { id: string; error: string; reintentar: Date | null }[],
     devueltos: [] as { id: string; intentos: number }[][],
@@ -60,6 +61,10 @@ function simulado(op: {
     suscripcionesNineraPorId: async (ids) => {
       llamadas.ninieras.push([...ids]); falla("suscripcionesNineraPorId");
       return (op.ninieras ?? []).filter((s) => ids.includes(s.ninera_id));
+    },
+    suscripcionesFamiliaPorId: async (ids) => {
+      llamadas.familias.push([...ids]); falla("suscripcionesFamiliaPorId");
+      return (op.familias ?? []).filter((s) => ids.includes(s.familia_id));
     },
     suscripcionesAdmins: async () => { llamadas.admins++; falla("suscripcionesAdmins"); return op.admins ?? []; },
     mailsAdminsActivas: async () => { llamadas.activas++; falla("mailsAdminsActivas"); return op.activas ?? []; },
@@ -415,4 +420,31 @@ Deno.test("plazo total: si devolver a la cola falla, la tanda termina igual (sin
   const r = await procesarAvisos(deps, AHORA);
   assertEquals(r, { reclamados: 2, enviados: 1, fallidos: 0, borradas: 0 });
   assertEquals(llamadas.devueltos.length, 1);
+});
+
+// ------------------------------------------------------------ familias (28/12/2026)
+const UNO = "40000000-0000-4000-8000-000000000001", DOS = "40000000-0000-4000-8000-000000000002";
+const subFamilia = (id: string, familia: string): SuscripcionFamilia => ({ ...sub(id, "598900001@familias.parentsbreak.invalid"), familia_id: familia });
+const avisoFamilia = (familia: string, cambios: Partial<Aviso> = {}) =>
+  aviso({ para_ninera_id: null, para_familia_id: familia, titulo: "Te escribió el equipo", url: "?ir=mensajes", ...cambios });
+
+Deno.test("familia: le llega a todos sus adultos y a nadie más, con una sola búsqueda", async () => {
+  const { deps, llamadas } = simulado({
+    avisos: [avisoFamilia(UNO), avisoFamilia(UNO), avisoFamilia(DOS)],
+    familias: [subFamilia("madre", UNO), subFamilia("padre", UNO)],
+    ninieras: [subNinera("ana", ANA)], admins: [sub("admin", "a@prueba.invalid")], activas: ["a@prueba.invalid"],
+  });
+  const r = await procesarAvisos(deps, AHORA);
+  assertEquals(llamadas.familias, [[UNO, DOS]]);
+  assertEquals(subsMandadas(llamadas), ["madre", "madre", "padre", "padre"]);
+  assertEquals([r.enviados, r.fallidos, llamadas.admins, llamadas.ninieras.length], [2, 0, 0, 0]);
+});
+
+Deno.test("familia: si falla buscar sus dispositivos, vuelve a la cola y el de la niñera sale", async () => {
+  const a = avisoFamilia(UNO);
+  const { deps, llamadas } = simulado({ avisos: [a, aviso()], ninieras: [subNinera("ana", ANA)], falla: ["suscripcionesFamiliaPorId"] });
+  const r = await procesarAvisos(deps, AHORA);
+  assertEquals(subsMandadas(llamadas), ["ana"]);
+  assertEquals(llamadas.errores.map((e) => [e.id, e.reintentar]), [[a.id, EN_2_MIN]]);
+  assertEquals([r.enviados, r.fallidos], [1, 1]);
 });

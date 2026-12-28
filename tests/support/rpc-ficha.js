@@ -8,7 +8,7 @@
 //   navegador): lo prueba supabase/pruebas/fase1_ficha_cambios.sql.
 // Datos en db.fichas_familia y db.cambios_horario. "Ahora" es el reloj fijo del test (sin reloj, la hora real).
 const { randomUUID } = require('crypto');
-const { errorRpc, encolarAviso, madreNombreInicial, pedidoPuedeAvisar } = require('./rpc-ninera');
+const { errorRpc, encolarAviso, madreNombreInicial, pedidoPuedeAvisar, fichaVigente } = require('./rpc-ninera');
 
 const RPC_ETAPA_8 = ['ninera_guardar_ficha_familia', 'ninera_ficha_familia', 'ninera_mis_cambios', 'ninera_responder_cambio'];
 const TABLAS_ETAPA_8 = ['fichas_familia', 'cambios_horario'];
@@ -78,11 +78,7 @@ function rpcFichaNinera(db, nineraId, ahora = null) {
       if (!s || !s.familia_id) return [];
       const fin = s.hora_fin ? momento(s.termina_dia_siguiente ? sumarDias(s.fecha, 1) : s.fecha, s.hora_fin) : momento(sumarDias(s.fecha, 1), '00:00');
       const fichas = (db.fichas_familia || []);
-      if (ms < fin) {
-        const de = fichas.filter(f => f.familia_id === s.familia_id)
-          .sort((a, b) => Number(b.sitting_id === s.id) - Number(a.sitting_id === s.id) || b.actualizada_en.localeCompare(a.actualizada_en));
-        return de.slice(0, 1).map(f => ({ datos: f.datos, actualizada_en: f.actualizada_en, es_de_este_sitting: f.sitting_id === s.id }));
-      }
+      if (ms < fin) return [fichaVigente(db, s)].filter(Boolean);
       if (s.fecha < sumarDias(hoy, -1)) return [];
       return fichas.filter(f => f.sitting_id === s.id && f.ninera_id === nineraId)
         .map(f => ({ datos: f.datos, actualizada_en: f.actualizada_en, es_de_este_sitting: true }));
