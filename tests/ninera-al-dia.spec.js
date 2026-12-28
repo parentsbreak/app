@@ -121,16 +121,26 @@ test.describe('el sitting que pasa la medianoche', () => {
     Object.assign(d.sittings_traslados.find(s => s.id === SID), { hora_inicio: '22:00:00', hora_fin: '02:00:00', termina_dia_siguiente: true });
     return d;
   };
-  test('a las 00:30 sigue siendo el sitting de ahora, con los teléfonos de emergencia', async ({ page }) => {
+  test('a las 00:30 sigue siendo el sitting de ahora: cómo llegar, los teléfonos y lo de cada edad', async ({ page }) => {
     const e = await abrir(page, { ahora: '2026-10-05T00:30', datos: nocturno() });
     await expect(tarjeta(page).locator('h2')).toHaveText('22:00 a 02:00');
-    await expect(tarjeta(page).locator('.dia-donde')).toContainText('Empezó ayer.');
+    await expect(tarjeta(page).locator('.dia-donde')).toContainText('Empezó ayer. Sitting en Pocitos, con ');
+    await expect(tarjeta(page).getByRole('button', { name: 'Cómo llegar' })).toBeVisible();
+    // Ya tiene su tarjeta: no se repite en la lista de abajo.
+    await expect(page.locator('#proximos-sittings-lista .sittings-dia[data-fecha="2026-10-04"]')).toHaveCount(0);
     await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
     await expect(tarjeta(page).locator('.desliza-texto')).toHaveText('Desliza al terminar');
     await tarjeta(page).getByRole('button', { name: 'Para este sitting' }).click();
     await expect(page.locator('a[href="tel:911"]')).toBeVisible();
-    await expect(page.locator('.pantalla-para-sitting')).not.toContainText('Cargando');
+    await expect(page.locator('.para-sitting-bloque').first()).toBeVisible();
+    verificarLimpio(e);
+  });
+  test('base sin la migración: a las 00:30 igual están los teléfonos de emergencia', async ({ page }) => {
+    const e = await abrir(page, { ahora: '2026-10-05T00:30', datos: nocturno(), baseSinMigrar: 'medianoche' });
+    await tarjeta(page).getByRole('button', { name: 'Para este sitting' }).click();
     await expect(page.locator('h1')).toHaveText('Para este sitting');
+    await expect(page.locator('a[href="tel:911"]')).toBeVisible();
+    await expect(page.locator('.pantalla-para-sitting')).not.toContainText('Cargando');
     verificarLimpio(e);
   });
   test('a la mañana siguiente ya es de ayer y se cierra', async ({ page }) => {
