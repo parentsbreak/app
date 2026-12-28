@@ -90,11 +90,20 @@ function mesesCalendario(fecha, nacimiento) {
   const [ya, ma] = fecha.split('-').map(Number), [yn, mn] = nacimiento.split('-').map(Number);
   return (ya * 12 + ma) - (yn * 12 + mn);
 }
+// ficha_familia_vigente (20270103_mi_familia): la de la niñera sumada a lo que cargó la madre (db.familia_fichas).
+function fichaVigente(db, s) {
+  const n = (db.fichas_familia || []).filter(f => s.familia_id && f.familia_id === s.familia_id)
+    .sort((a, b) => Number(b.sitting_id === s.id) - Number(a.sitting_id === s.id) || String(b.actualizada_en).localeCompare(String(a.actualizada_en)))[0];
+  const m = (db.familia_fichas || []).find(f => s.familia_id && f.familia_id === s.familia_id);
+  if (!n && !m) return null;
+  const deMadre = Object.fromEntries(Object.entries(m?.datos || {}).filter(([, v]) => v !== '')), propia = !!n && n.sitting_id === s.id;
+  const madreNueva = !n || (!!m && Date.parse(m.actualizada_en) > Date.parse(n.actualizada_en));
+  return { datos: madreNueva ? { ...n?.datos, ...deMadre } : { ...deMadre, ...n.datos }, actualizada_en: madreNueva && !propia ? m.actualizada_en : n.actualizada_en, es_de_este_sitting: propia };
+}
 function columnasParaSitting(db, s) {
   if (s.tipo !== 'sitting') return { edades_meses: [], edades_anios: [], necesidades: [] };
   const hijos = hijosOrdenados(db, s.familia_id);
-  const ficha = (db.fichas_familia || []).filter(f => s.familia_id && f.familia_id === s.familia_id)
-    .sort((a, b) => Number(b.sitting_id === s.id) - Number(a.sitting_id === s.id) || String(b.actualizada_en).localeCompare(String(a.actualizada_en)))[0];
+  const ficha = fichaVigente(db, s);
   const salud = typeof ficha?.datos?.salud === 'string'
     ? ficha.datos.salud.toLowerCase().replace(/[áéíóúü]/g, c => ({ á: 'a', é: 'e', í: 'i', ó: 'o', ú: 'u', ü: 'u' })[c]) : '';
   return {
@@ -736,4 +745,4 @@ function rpcNinera(db, nineraId, ahora = new Date().toISOString(), { sinEtapa6 =
   };
 }
 
-module.exports = { rpcNinera, columnasParaSitting, errorRpc, fechaMontevideo, sumarDias, encolarAviso, madreNombreInicial, rpcNoExiste, RPC_ETAPA_2, COLUMNAS_NINIERAS_ETAPA_2, RPC_ETAPA_3, TABLAS_ETAPA_3, RPC_ETAPA_9, COLUMNAS_NINIERAS_ETAPA_9, RPC_ETAPA_5, RPC_ETAPA_5_ADMIN, TABLAS_ETAPA_5, COLUMNAS_ETAPA_5, RPC_ETAPA_6, COLUMNAS_ETAPA_6, COLUMNAS_ETAPA_11, alConfirmarFila, alCancelarSolicitud, pedidoPuedeAvisar, rpcPedidosAdmin, avisoPedidoNuevo, inicioTemporadaMvd, recortarBlancos, largo, insertarMensajeChat };
+module.exports = { rpcNinera, fichaVigente, columnasParaSitting, errorRpc, fechaMontevideo, sumarDias, encolarAviso, madreNombreInicial, rpcNoExiste, RPC_ETAPA_2, COLUMNAS_NINIERAS_ETAPA_2, RPC_ETAPA_3, TABLAS_ETAPA_3, RPC_ETAPA_9, COLUMNAS_NINIERAS_ETAPA_9, RPC_ETAPA_5, RPC_ETAPA_5_ADMIN, TABLAS_ETAPA_5, COLUMNAS_ETAPA_5, RPC_ETAPA_6, COLUMNAS_ETAPA_6, COLUMNAS_ETAPA_11, alConfirmarFila, alCancelarSolicitud, pedidoPuedeAvisar, rpcPedidosAdmin, avisoPedidoNuevo, inicioTemporadaMvd, recortarBlancos, largo, insertarMensajeChat };

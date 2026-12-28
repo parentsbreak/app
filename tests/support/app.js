@@ -388,10 +388,11 @@ async function abrirAppNinera(page, opciones = {}) {
  * con el equipo; baseSinMigrar: sin los pedidos ni los mensajes ('mensajes': solo sin los mensajes).
  */
 async function abrirAppFamilia(page, { sesion = true, activa = true, consulta = '', funciones = {}, fallar = null, usuario = USUARIO_FAMILIA, notch = false,
-  familia = {}, mensajes = [], baseSinMigrar = false } = {}) {
+  familia = {}, mensajes = [], ficha = {}, baseSinMigrar = false } = {}) {
   const ahora = '2026-10-04T12:00:00-03:00';
   const estado = crearEstado({});
-  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia), enviosFamilia: {}, mensajesFamilia: mensajes });
+  Object.assign(estado, { familiaActiva: activa, familia: inicioFamilia(familia), enviosFamilia: {}, mensajesFamilia: mensajes,
+    fichaFamilia: { direccion: 'Calle Inventada 1234', datos: {}, adultos: [{ nombre: 'Lucía', yo: true, entro: true }, { nombre: 'Martín', yo: false, entro: true }], ...ficha } });
   Object.assign(estado.rpc, rpcFamilia(estado, { ahora }));
   const deMensajes = ['familia_mensajes_leer', 'familia_mensajes_sin_leer', 'familia_mensajes_marcar_leidos', 'familia_enviar_mensaje'];
   const faltan = baseSinMigrar === 'mensajes' ? deMensajes : baseSinMigrar ? ['familia_inicio', 'familia_pedir', 'familia_cancelar_pedido', ...deMensajes] : [];

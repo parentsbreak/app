@@ -194,6 +194,7 @@ let cerrandoFamilia = false;
 // Lo de esta familia no queda para quien entre después en el mismo celular.
 function salirFamilia(){
   guardarBorradorPedido(null);
+  guardarBorradorFicha({});
   irAlIngresoFamilia();
 }
 // No la cerró ella: el pedido a medias queda guardado y vuelve cuando entre con la misma cuenta.
@@ -208,6 +209,7 @@ function irAlIngresoFamilia(){
   sesionFamilia = null;
   datosFamilia = null;
   olvidarMensajesFamilia();
+  olvidarFichaFamilia();
   history.replaceState(null, '', location.pathname);
   pantallaEntrarFamilia();
 }

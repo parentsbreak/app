@@ -61,6 +61,7 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
 - `supabase/pruebas/mensajes_familia.sql` (28/12/2026): cada familia lee y escribe solo en su conversación, reintentos, lo leído, y la admin no
   puede hacerse pasar por la madre ni cambiar un texto.
 - `supabase/pruebas/avisos_familia.sql` (28/12/2026): cuándo se le avisa a una familia (mensaje del equipo, pedido de la app confirmado) y quién no ve esos avisos.
+- `supabase/pruebas/mi_familia.sql` (28/12/2026): cada familia carga y ve solo su ficha, dos adultos a la vez, y qué le llega a la niñera sumado a lo que anotaron las niñeras.
 - `supabase/pruebas/pedidos_familia.sql` (27/12/2026): qué trae el inicio de la madre, cada pedido que se rechaza, los tres tipos, reintentos, avisos,
   cancelar y el tope por día, con otra familia, una niñera y una admin.
 - `supabase/pruebas/familia_cuenta.sql` (27/12/2026): lo que usa la Edge Function `familia-cuenta`: qué cuenta se borra para liberar un celular, cuándo

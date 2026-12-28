@@ -91,6 +91,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .pasopedir{display:flow-root;min-height:calc(100dvh - 64px - var(--sa-top))}
 .pasopedir.entra>*{animation:entra .3s var(--salida)}
 @keyframes entra{from{opacity:0;transform:translateX(18px)}}
+.ahora-dice{margin:8px 0 0}
 .pasopedir label{display:block;font-weight:600;margin:20px 0 8px}
 textarea.campo{display:block;padding:14px 18px;resize:vertical}
 .ayuda{margin:-6px 0 18px}

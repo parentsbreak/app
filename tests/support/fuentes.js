@@ -21,7 +21,7 @@ const ORDEN_SCRIPTS_NINERA = [
   'ninera/js/juegos.js', 'ninera/js/para-sitting.js', 'ninera/js/arranque.js',
 ];
 // La app de madres (familia/, 27/12/2026).
-const ORDEN_SCRIPTS_FAMILIA = ['js/comun.js', 'familia/js/base.js', 'familia/js/cuenta.js', 'familia/js/inicio.js', 'familia/js/pedir.js', 'familia/js/mensajes.js', 'familia/js/avisos.js', 'familia/js/arranque.js'];
+const ORDEN_SCRIPTS_FAMILIA = ['js/comun.js', 'familia/js/base.js', 'familia/js/cuenta.js', 'familia/js/inicio.js', 'familia/js/pedir.js', 'familia/js/mensajes.js', 'familia/js/avisos.js', 'familia/js/mifamilia.js', 'familia/js/arranque.js'];
 // Todos los archivos de las tres puertas, sin repetir (comun.js una sola vez).
 const TODOS_LOS_SCRIPTS = [...new Set([...ORDEN_SCRIPTS, ...ORDEN_SCRIPTS_NINERA, ...ORDEN_SCRIPTS_FAMILIA])];
 

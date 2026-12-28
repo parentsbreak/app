@@ -46,6 +46,21 @@ function rpcFamilia(estado, { ahora }) {
       if (estado.enviosFamilia[p_id]) estado.enviosFamilia[p_id].cancelado = true;
       return null;
     },
+    // "Mi familia" (20270103_mi_familia.sql). estado.fichaFamilia: { direccion, datos, adultos }.
+    familia_ficha: () => estado.familiaActiva ? structuredClone(estado.fichaFamilia) : null,
+    familia_guardar_ficha: ({ p_cambios, p_antes }) => {
+      exigirActiva();
+      const datos = { ...estado.fichaFamilia.datos };
+      for (const [k, v] of Object.entries(p_cambios)) {
+        const ahora = String(v).trim(), guardado = datos[k] || '';
+        if (typeof v !== 'string' || ['direccion', 'chicos'].includes(k) || k.startsWith('c_')) throw errorRpc('invalido');
+        if (ahora.length > 1000) throw errorRpc('largo');
+        if (guardado !== (p_antes[k] || '') && guardado !== ahora) throw errorRpc('cambio');
+        datos[k] = ahora;
+      }
+      estado.fichaFamilia.datos = datos;
+      return structuredClone(datos);
+    },
     // Los mensajes (20270101_mensajes_familia.sql). estado.mensajesFamilia: como los devuelve familia_mensajes_leer.
     familia_mensajes_leer: ({ p_desde }) => estado.familiaActiva
       ? structuredClone(estado.mensajesFamilia.filter(m => !p_desde || Date.parse(m.creado_en) > Date.parse(p_desde) - 60000)) : null,

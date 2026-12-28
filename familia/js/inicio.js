@@ -1,5 +1,5 @@
 // App de madres (27/12/2026): el inicio (lo de hoy, lo que viene, pedir) y un pedido que todavía no está confirmado. El
-// CV y "Mi familia" llegan en las próximas entregas (docs/pendientes.md, "App de madres").
+// CV llega en las próximas entregas (docs/pendientes.md, "App de madres").
 
 let datosFamilia = null; // lo último que dio familia_inicio()
 let datosFamiliaEn = 0;
@@ -82,6 +82,8 @@ function htmlInicioFamilia(){
       <h2>Lo que viene</h2>
       <div class="lo-que-viene">${visibles.map(x => x.html).join('') || '<p class="sub">Todavía no hay nada. Lo que pidas aparece acá.</p>'}</div>
       ${luego.length > visibles.length ? `<button type="button" class="link" onclick="verTodoLoQueViene()">Ver todo (${luego.length})</button>` : ''}
+      <h2>Tu casa</h2>
+      ${filaFamilia(icoFamilia('familia'), 'Mi familia', 'Lo que tiene que saber la niñera', "irFamilia('mifamilia')")}
       <div class="final">${CERRAR_SESION_FAMILIA}</div>
     </div>
   </main>`;
@@ -107,7 +109,7 @@ async function actualizarDatosFamilia(){
 }
 // Al volver a la app se actualiza sola, pero solo en las pantallas donde no se escribe nada.
 document.addEventListener('visibilitychange', async () => {
-  const seLee = () => sesionFamilia && datosFamilia && !['pedir', 'mensajes', 'avisos'].includes(history.state?.vista) && !document.querySelector('#app [data-ocupada]');
+  const seLee = () => sesionFamilia && datosFamilia && !['pedir', 'mensajes', 'avisos', 'mifamilia', 'ficha'].includes(history.state?.vista) && !document.querySelector('#app [data-ocupada]');
   if(document.hidden || !seLee() || Date.now() - datosFamiliaEn < 60000) return;
   if(!await actualizarDatosFamilia() || !seLee()) return;
   // Aunque los datos sean los mismos, "Va Ana" puede ser ya "Fue Ana". Si no cambió nada, no se mueve.

@@ -21,7 +21,7 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   lo suelta.
 - Corregir el celular o dar de baja anula el link que ya salió. Corregir el celular, además, borra la cuenta que ya existiera (pudo crearla otra
   persona): se manda un link nuevo y el panel lo tiene que avisar. Borrar el adulto o la familia también la borra.
-- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio`, `pedir`, `mensajes`, `avisos` y `arranque` (último). Cliente `sbf` con su
+- La puerta (27/12/2026): `familia/index.html` carga `../js/comun.js`, `js/base.js`, `cuenta`, `inicio`, `pedir`, `mensajes`, `avisos`, `mifamilia` y `arranque` (último). Cliente `sbf` con su
   sesión en `sb-familia-auth`; `familia_activar_app` da null si la cuenta no puede entrar. Textos de "vos". Estilos de la maqueta aprobada: `.b primary`
   y `.b bor` para los botones, `.campo` para lo que se escribe. Los formularios son `<form>` con su botón por `conGuardado`.
 - Pedir (27/12/2026, migración `20261231_pedidos_familia`): `familia_inicio()` trae todo el inicio en una lectura, con nombres de pila.
@@ -45,3 +45,7 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   las niñeras escriben de su casa, quién dijo que no, y nada de otra familia.
 - Quién entra se maneja en la ficha de la familia del panel (`pintarAppFamilia`, `js/familias.js`). El link nunca sale solo: se copia o se abre WhatsApp. Un celular entra a una
   sola familia; corregirlo borra la cuenta que tenía (lo hace la base) y pide un link nuevo.
+- "Mi familia" (28/12/2026, migración `20270103_mi_familia`): los contactos, la salud y la rutina los carga ella (`familia_fichas`, una por familia, `familia_ficha()` y
+  `familia_guardar_ficha(cambios, antes)`, que da `cambio` si el otro adulto tocó lo mismo). La dirección, los chicos y quién entra los corrige el equipo. La niñera lo
+  recibe sumado a la última ficha de las niñeras: `ficha_familia_vigente()`, en cada dato gana el más nuevo, y lo que la madre borra no tapa lo que anotó una niñera.
+  Lo que no guardó queda en `sessionStorage`, no en `localStorage`: habla de la salud de los chicos.
