@@ -326,6 +326,21 @@ test.describe('después de firmar', () => {
     verificarLimpio(e);
   });
 
+  test('en la vista del panel, leer en cualquier orden también lleva al repaso; el de un módulo optativo no lleva a la firma', async ({ page }) => {
+    const e = await abrirAppNinera(page, { datos: datosBase(), sesion: false, consulta: '?vista=guia' });
+    await expect(page.locator('h1')).toHaveText('Guía');
+    await page.evaluate(ids => ids.forEach(id => vistaPreviaGuia.leidas.add(id)), OBLIGATORIAS.filter(l => l !== 'pr8'));
+    await page.evaluate(() => pantallaLeccionGuia('protocolos', 'pr8'));
+    await page.getByRole('button', { name: 'Ya lo leí' }).click();
+    await expect(page.locator('h1')).toHaveText('Repaso');
+    await page.evaluate(() => pantallaRepasoGuia('preteens'));
+    await expect(page.locator('.guia-paso')).toHaveText('Preadolescentes, 1 de 1');
+    await page.locator('#repaso-seguir').click();
+    await page.getByRole('button', { name: 'Listo' }).click();
+    await expect(page.locator('h1')).toHaveText('Preadolescentes');
+    verificarLimpio(e);
+  });
+
   test('la guía no opina sobre las familias (Paulina, 28/12/2026)', () => {
     const texto = JSON.stringify(CONTENIDO);
     expect(texto).not.toMatch(/alcoholizado|aunque la familia|no a la familia|si la familia te pide algo distinto/i);

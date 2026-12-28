@@ -347,9 +347,10 @@ async function pantallaLeccionGuia(moduloId, leccionId, { sittingId } = {}){
 async function marcarLeidaGuia(moduloId, leccionId, sittingId){
   const vigente = tomarTurnoNinera();
   const aviso = document.getElementById('guia-error');
-  let guia;
+  let guia, e = guiaEstadoNinera;
   try{
     guia = await cargarContenidoGuia();
+    if(vistaPreviaGuia) e = estadoVistaPreviaGuia(guia); // antes de sumar esta
     await guardarEnGuia('ninera_marcar_leida', { p_leccion_id: leccionId, p_version: guia.version });
   }catch(err){
     console.error('[guía] al marcar leída', err);
@@ -362,7 +363,7 @@ async function marcarLeidaGuia(moduloId, leccionId, sittingId){
   const m = guia.modulos.find(x => x.id === moduloId);
   const i = m.lecciones.findIndex(x => x.id === leccionId);
   const ultima = i === m.lecciones.length - 1;
-  const e = vistaPreviaGuia ? estadoVistaPreviaGuia(guia) : guiaEstadoNinera || await cargarEstadoGuia().catch(() => null);
+  if(!e) e = await cargarEstadoGuia().catch(() => null);
   if(!vigente()) return;
   // Al leer la que faltaba (en cualquier orden: Protocolos se elige con botones) o la última, el repaso; de ahí, a firmar.
   if(e){
@@ -426,13 +427,13 @@ function seguirRepasoGuia(moduloId, n){
   avisarCambioBajoElDedo(); // la próxima trae "Ver qué hacer" en el mismo lugar
   return pantallaRepasoGuia(moduloId, n + 1);
 }
-// Con todo lo obligatorio leído y sin firmar, a la firma; si no, de vuelta al módulo.
+// Del repaso de un módulo obligatorio, con todo leído y sin firmar, a la firma; si no, de vuelta al módulo.
 async function terminarRepasoGuia(moduloId){
   const vigente = tomarTurnoNinera();
   avisarCambioBajoElDedo();
-  const e = await cargarEstadoGuia().catch(() => null);
+  const [guia, e] = await Promise.all([cargarContenidoGuia(), cargarEstadoGuia()]).catch(() => []);
   if(!vigente()) return;
-  return e && e.completa && !e.firma_vigente ? pantallaFirmaGuia() : pantallaModuloGuia(moduloId);
+  return e && e.completa && !e.firma_vigente && guia.modulos.find(x => x.id === moduloId)?.obligatorio ? pantallaFirmaGuia() : pantallaModuloGuia(moduloId);
 }
 
 /* ---- Firma anual (decisiones 4.7): la declaración, el nombre tipeado y la firma dibujada con el dedo ---- */

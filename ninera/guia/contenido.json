@@ -183,11 +183,11 @@
         },
         {
           "situacion": "Un chico convulsiona con fiebre.",
-          "hacer": "Lo ponés de costado, le protegés la cabeza y mirás el reloj para saber cuánto dura. Nunca nada en la boca."
+          "hacer": "Lo ponés de costado, le protegés la cabeza y mirás el reloj. Nunca nada en la boca. Si dura más de 5 minutos, es la primera vez o le cuesta respirar, 911. Avisá siempre a la familia."
         },
         {
           "situacion": "Un bebé de 8 meses se atraganta: no llora ni tose.",
-          "hacer": "5 golpes en la espalda y 5 compresiones en el pecho. En menores de 1 año, nunca en la panza."
+          "hacer": "Pedís que alguien llame al 911. 5 golpes en la espalda y 5 compresiones en el pecho, y repetís hasta que salga o llegue la ayuda. Nunca en la panza. Si deja de responder, empezás RCP."
         },
         {
           "situacion": "Un chico se tragó un producto de limpieza y está consciente.",
