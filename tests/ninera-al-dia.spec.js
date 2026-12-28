@@ -195,7 +195,8 @@ test.describe('los pedidos', () => {
     await puedo.first().click();
     await expect(puedo).toHaveCount(1);
     // El segundo toque, en el mismo punto, cae en el del pedido que sigue.
-    await puedo.evaluate(b => b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: ultimoToqueNinera.x, clientY: ultimoToqueNinera.y })));
+    // Se busca y se toca en el mismo momento: la lectura que sigue vuelve a pintar la lista.
+    await page.evaluate(() => document.querySelector('#pedidos-por-responder .btn.primary').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: ultimoToqueNinera.x, clientY: ultimoToqueNinera.y })));
     await page.waitForTimeout(100);
     expect(rpcs(e, 'responder_pedido')).toHaveLength(1);
     await page.evaluate(() => { cambioBajoElDedo = 0; });
