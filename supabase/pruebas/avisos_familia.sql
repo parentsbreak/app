@@ -59,8 +59,8 @@ create function pg_temp.registrar() returns void language sql as $$
     select 'sitting', fecha, hora_inicio, hora_fin, familia_id, familia_nombre, 'Ana Ficticia', id from solicitudes where familia_id = 'f2000000-0000-4000-8000-000000000001'
 $$;
 select pg_temp.registrar();
-select pg_temp.verificar('con el registro: solo el de la app que sigue en pie, sin el apellido', (select count(*) = 1 and bool_and(clave = 'familia:pedido:f6000000-0000-4000-8000-000000000001:confirmado'
-  and titulo = 'Tu pedido está confirmado' and cuerpo = dia_corto_texto(hoy_mvd() + 3) || ' a las 20:00, con Ana.') from avisos where para_familia_id is not null));
+select pg_temp.verificar('con el registro: solo el de la app que sigue en pie', (select count(*) = 1 and bool_and(clave = 'familia:pedido:f6000000-0000-4000-8000-000000000001:confirmado'
+  and titulo = 'Tu pedido está confirmado' and cuerpo = dia_corto_texto(hoy_mvd() + 3) || ' a las 20:00. Entrá para ver quién va.') from avisos where para_familia_id is not null));
 select pg_temp.registrar();
 update solicitudes set estado = 'cancelada' where id = 'f5000000-0000-4000-8000-000000000001';
 select pg_temp.verificar('volver a asignarlo o cancelarlo no manda otro', (select count(*) = 1 from avisos where para_familia_id is not null));
@@ -69,5 +69,11 @@ select pg_temp.verificar('un aviso tiene un solo destinatario', pg_temp.error_de
   and pg_temp.error_de($$insert into avisos (clave, tipo, titulo) values ('x', 'x', 'x')$$) like '%avisos_un_destinatario%');
 delete from familias where id = 'f2000000-0000-4000-8000-000000000001';
 select pg_temp.verificar('al borrar la familia se van sus avisos', (select count(*) = 0 from avisos where para_familia_id is not null));
+
+-- Un aviso nunca frena un guardado
+insert into familias (id, nombre) values ('f2000000-0000-4000-8000-000000000002', 'Familia Prueba Dos');
+alter table avisos rename to avisos_rota;
+insert into familia_mensajes (familia_id, autor, texto) values ('f2000000-0000-4000-8000-000000000002', 'Admin Inventada', 'Hola');
+select pg_temp.verificar('si la cola falla, el mensaje se guarda igual', (select count(*) = 1 from familia_mensajes where familia_id = 'f2000000-0000-4000-8000-000000000002'));
 
 rollback;

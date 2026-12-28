@@ -41,6 +41,9 @@ begin
   perform public.encolar_aviso_familia('familia:mensaje:' || new.id, new.familia_id, 'chat', 'Te escribió el equipo',
     new.autor || ': ' || left(new.texto, 120), '?ir=mensajes');
   return null;
+exception when others then
+  raise warning 'familia_mensajes_avisar: no se encoló el aviso (%)', sqlerrm; -- un aviso nunca frena un guardado
+  return null;
 end
 $function$;
 revoke execute on function public.familia_mensajes_avisar() from public, anon, authenticated;
@@ -49,7 +52,7 @@ create trigger familia_mensajes_avisar after insert on public.familia_mensajes
 
 -- Ya hay quien vaya a algo que pidió por la app, una sola vez. Se mira el registro y no el estado del pedido: "Asignar" lo
 -- confirma primero, y si después falla algo lo vuelve atrás. Lo que se arregló por WhatsApp no avisa, y una cancelación
--- tampoco: eso lo cuenta el equipo.
+-- tampoco: eso lo cuenta el equipo. Sin el nombre de la niñera: puede cambiar después.
 create or replace function public.pedido_familia_avisar_confirmado()
 returns trigger
 language plpgsql
@@ -64,7 +67,10 @@ begin
   if not found then return null; end if;
   perform public.encolar_aviso_familia('familia:pedido:' || v_id || ':confirmado', new.familia_id, 'pedido',
     case when new.tipo = 'traslado' then 'Tu traslado está confirmado' else 'Tu pedido está confirmado' end,
-    public.dia_corto_texto(new.fecha) || coalesce(' a las ' || to_char(new.hora_inicio, 'HH24:MI'), '') || ', con ' || public.nombre_de_pila(new.ninera_nombre) || '.', './');
+    public.dia_corto_texto(new.fecha) || coalesce(' a las ' || to_char(new.hora_inicio, 'HH24:MI'), '') || '. Entrá para ver quién va.', './');
+  return null;
+exception when others then
+  raise warning 'pedido_familia_avisar_confirmado: no se encoló el aviso (%)', sqlerrm; -- un aviso nunca frena un guardado
   return null;
 end
 $function$;
