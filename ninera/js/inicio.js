@@ -27,6 +27,10 @@ async function renderInicio(){
       </div>
       ${htmlCampanitaNinera()}
     </header>
+    <div id="inicio-sin-conexion" class="aviso-apagado" role="alert" hidden>
+      <p>No pudimos cargar tu inicio. Revisa tu conexión a internet y vuelve a intentar.</p>
+      <button type="button" class="btn primary ancho" onclick="renderInicio()">Reintentar</button>
+    </div>
     <div id="inicio-avisos"></div>
     <div id="inicio-cambios"></div>
     <div id="inicio-dia"></div>
@@ -34,14 +38,15 @@ async function renderInicio(){
     </section>
     <div id="inicio-guia"></div>
     <div id="inicio-carsitting"></div>
-    <div id="inicio-temporada"></div>
     ${htmlInicioPedidos()}
+    <div id="inicio-temporada"></div>
     ${perfilNineraSinMigrar ? '' : `<section id="proximos-sittings" class="proximos" aria-live="polite">
       <h2>Próximos sittings</h2>
       <div id="semana-ninera"></div>
       <div id="proximos-sittings-lista"><p class="vacio">Cargando…</p></div>
     </section>`}
   </main>`);
+  juntarFallasInicio();
   // Los pedidos (pedido.js) llegan solos a su lugar, arriba de los sittings.
   cargarPedidosNinera();
   // Sin esperar: los sittings llegan solos a su sección y lo de arriba ya está en pantalla. Con la
@@ -75,6 +80,18 @@ async function renderInicio(){
       <button class="btn primary ancho" onclick="conGuardado(this, ()=>activarAvisosNinera('#inicio'))">Activar avisos</button>
     </div>`;
   }
+}
+
+// Sin internet fallan todas las secciones a la vez (28/12/2026: eran cuatro carteles iguales con su "Reintentar"). Con dos o
+// más, un solo aviso arriba; con una, la suya. Mira lo que hay en pantalla: una sección que después carga lo corrige sola.
+function juntarFallasInicio(){
+  const inicio = document.querySelector('main.pantalla-inicio');
+  const mirar = () => {
+    const varias = inicio.querySelectorAll('.falla-inicio').length > 1;
+    inicio.classList.toggle('sin-conexion', varias);
+    document.getElementById('inicio-sin-conexion').hidden = !varias;
+  };
+  new MutationObserver(() => { if(inicio.isConnected) mirar(); }).observe(inicio, { childList: true, subtree: true });
 }
 
 /* ---- Al día sin tocar nada (28/12/2026) ----
@@ -153,8 +170,8 @@ async function cargarProximosSittings({ silencioso = false } = {}){
     console.error('[ninera_mis_sittings]', e);
     if(silencioso) return;
     const actual = document.getElementById('proximos-sittings-lista');
-    if(actual) actual.innerHTML = `<p class="vacio">${escaparHtml(FALLA_CARGAR_SITTINGS)}</p>
-      <button type="button" class="btn ghost ancho reintentar" onclick="cargarProximosSittings()">Reintentar</button>`;
+    if(actual) actual.innerHTML = `<div class="falla-inicio"><p class="vacio">${escaparHtml(FALLA_CARGAR_SITTINGS)}</p>
+      <button type="button" class="btn ghost ancho reintentar" onclick="cargarProximosSittings()">Reintentar</button></div>`;
     return;
   }
   sittingsNineraCargados = filas;
@@ -212,6 +229,13 @@ function textoFamiliaNinera(madre){
   return /^(la )?(familia\b|flia\b|fam\.)/i.test(madre) ? madre.charAt(0).toUpperCase() + madre.slice(1) : `Familia de ${madre}`;
 }
 
+// La base manda "2 chicos (3 y 5 años)" o lo que escribió la familia ("Juana y Pedro"): "Chicos:" solo hace falta en lo segundo.
+function textoChicosNinera(chicos){ return /^\d+ chicos?\b/.test(chicos) ? chicos : `Chicos: ${chicos}`; }
+function htmlChicosNinera(chicos){
+  if(!chicos) return '';
+  return /^\d+ chicos?\b/.test(chicos) ? `<p>${escaparHtml(chicos)}</p>` : `<p><span class="detalle-etiqueta">Chicos:</span> ${escaparHtml(chicos)}</p>`;
+}
+
 function horaCortaNinera(h){ return String(h).slice(0, 5); }
 
 // "18:00 a 22:00"; sin hora de fin (un traslado de ida, un pedido sin hora de vuelta), "desde las
@@ -237,9 +261,10 @@ function htmlSittingsNinera(filas, hoyISO = todayISO()){
   return dias.map(d => `<h3 class="sittings-dia" data-fecha="${escaparHtml(d.fecha)}">${escaparHtml(textoDiaNinera(d.fecha, hoyISO))}</h3>
     ${d.filas.map(s => `<button type="button" class="sitting-tarjeta" onclick="abrirDetalleSittingNinera(${argJs(s.id)})">
       <span class="sitting-horas">${escaparHtml(horasSittingNinera(s))}</span>
-      <span class="sitting-tipo">${escaparHtml(tipoSittingNinera(s))}${s.zona ? ` · ${escaparHtml(s.tipo === 'traslado' && s.destino_zona ? `${s.zona} a ${s.destino_zona}` : s.zona)}` : ''}</span>
+      <span class="sitting-tipo">${escaparHtml(tipoSittingNinera(s))}${s.zona ? escaparHtml(s.tipo !== 'traslado' ? ` en ${s.zona}` : s.destino_zona ? ` de ${s.zona} a ${s.destino_zona}` : ` desde ${s.zona}`) : ''}</span>
       ${s.madre ? `<span>${escaparHtml(textoFamiliaNinera(s.madre))}</span>` : ''}
-      ${s.chicos ? `<span>Chicos: ${escaparHtml(s.chicos)}</span>` : ''}
+      ${s.chicos ? `<span>${escaparHtml(textoChicosNinera(s.chicos))}</span>` : ''}
+      ${iconoNinera('<path d="M9 6l6 6-6 6"/>', 'icono chevron')}
     </button>`).join('')}`).join('');
 }
 
@@ -312,7 +337,7 @@ function abrirDetalleSittingNinera(id, { titulo } = {}){
       <p class="detalle-cuando">${escaparHtml(textoDiaNinera(s.fecha, todayISO()))}, ${escaparHtml(horasSittingNinera(s))}${s.horario_aproximado ? ` ${MARCA_APROXIMADA_NINERA}` : ''}</p>
       ${traslado && s.destino_zona ? linea('Zonas', `de ${s.zona || '?'} a ${s.destino_zona}`) : linea('Zona', s.zona)}
       ${s.madre ? `<p>${escaparHtml(textoFamiliaNinera(s.madre))}</p>` : ''}
-      ${linea('Chicos', s.chicos)}
+      ${htmlChicosNinera(s.chicos)}
       ${donde}
       ${linea('Indicaciones', s.notas_para_ninera)}
       ${linea(traslado ? 'Precio' : 'Precio por hora', precio)}
@@ -320,7 +345,7 @@ function abrirDetalleSittingNinera(id, { titulo } = {}){
     ${comoLlegar}
     ${traslado ? '' : `<button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); pantallaParaSitting(${argJs(s.id)})">Para este sitting</button>`}
     <button type="button" class="btn ghost ancho" onclick="descargarIcsSitting(${argJs(s)})">Agregar al calendario</button>
-    ${s.tipo !== 'traslado' && !etapa8NineraSinMigrar ? `<section class="detalle-sitting detalle-ficha" id="detalle-ficha" data-sitting="${escaparHtml(s.id)}"><p class="helper">Cargando la ficha de la familia…</p></section>` : ''}`);
+    ${s.tipo !== 'traslado' && !etapa8NineraSinMigrar ? `<section class="detalle-sitting detalle-ficha" id="detalle-ficha" data-sitting="${escaparHtml(s.id)}"><p class="helper">Cargando la ficha de la familia…</p></section>` : ''}`, { hoja: true });
   // La ficha de la familia (ficha.js, etapa 8): llega sola, sin frenar el detalle.
   if(s.tipo !== 'traslado' && !etapa8NineraSinMigrar) pintarFichaEnDetalle(s.id);
 }

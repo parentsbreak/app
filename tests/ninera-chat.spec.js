@@ -325,6 +325,8 @@ test.describe('chat con el equipo', () => {
     await expect(page.locator('#chat-texto')).toHaveValue('No me llega la dirección');
 
     e.fallar = null;
+    // La barra de abajo ya volvió: si vuelve entre que se mide el botón y se toca, el toque cae afuera.
+    await expect(page.locator('#barra-ninera')).toBeVisible();
     await page.getByRole('button', { name: 'Enviar' }).click();
     await expect(mensajes(page)).toHaveCount(4);
     await expect(page.locator('#chat-error')).toHaveText('');

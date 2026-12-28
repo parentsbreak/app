@@ -165,11 +165,8 @@ async function cargarTarjetaGuia(){
 
 /* ---- Pantallas (todas en #guia) ---- */
 
-function cabeceraGuia(titulo){
-  return `<header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>${escaparHtml(titulo)}</h1>
-    </header>${vistaPreviaGuia ? `<div class="guia-vista-previa" role="note">
+function cabeceraGuia(titulo, volver, nombre){
+  return `${htmlArribaNinera(titulo, volver, nombre)}${vistaPreviaGuia ? `<div class="guia-vista-previa" role="note">
       <p><b>Así la ve una niñera.</b> Es una prueba: no se guarda nada.</p>
       <a href="../">Volver al panel</a>
     </div>` : ''}`;
@@ -281,7 +278,7 @@ async function pantallaModuloGuia(moduloId){
   const aprobado = repasoAprobadoGuia(m, e);
   marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(m.nombre)}
+    ${cabeceraGuia(m.nombre, 'pantallaGuiaNinera()', 'Volver a la guía')}
     <p class="helper">${escaparHtml(m.edad)}</p>
     ${m.intro ? `<p>${escaparHtml(m.intro)}</p>` : ''}
     <div class="guia-lecciones">
@@ -291,8 +288,14 @@ async function pantallaModuloGuia(moduloId){
       </button>`).join('')}
     </div>
     ${m.repaso.length ? `<button type="button" class="btn ${aprobado ? 'ghost' : 'primary'} ancho" onclick="pantallaRepasoGuia(${argJs(m.id)})">${aprobado ? '✓ Repaso aprobado (hacerlo de nuevo)' : 'Hacer el repaso'}</button>` : ''}
-    <button type="button" class="link-boton" onclick="pantallaGuiaNinera()">Volver a la guía</button>
   </main>`);
+}
+
+// "Lección 2 de 6" y la barra del repaso: cuánto falta del módulo, a la vista en cada lección.
+function htmlAvanceLeccionGuia(m, l){
+  const i = m.lecciones.indexOf(l);
+  return `<p class="helper guia-repaso-paso">Lección ${i + 1} de ${m.lecciones.length}</p>
+    <div class="guia-progreso" aria-hidden="true">${m.lecciones.map((_, k) => `<i${k <= i ? ' class="ok"' : ''}></i>`).join('')}</div>`;
 }
 
 // El HTML de la lección es contenido del repo (la guía), no datos de nadie: va con innerHTML (decisiones 8). Las de
@@ -313,16 +316,15 @@ async function pantallaLeccionGuia(moduloId, leccionId, { sittingId } = {}){
   marcarRuta(sittingId ? `#sitting/${sittingId}/guia` : '#guia');
   const desde = sittingId ? `, ${argJs(sittingId)}` : '';
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(l.titulo)}
+    ${sittingId ? cabeceraGuia(l.titulo, `pantallaParaSitting(${argJs(sittingId)})`, 'Volver a Para este sitting')
+      : cabeceraGuia(l.titulo, `pantallaModuloGuia(${argJs(m.id)})`, `Volver a ${m.nombre}`)}
+    ${sittingId ? '' : htmlAvanceLeccionGuia(m, l)}
     ${sittingId ? `<p class="helper guia-desde-sitting">${escaparHtml(m.nombre)}, ${escaparHtml(m.edad)}</p>` : ''}
     ${l.subtitulo ? `<p class="helper">${escaparHtml(l.subtitulo)}</p>` : ''}
     <article class="guia-leccion" id="guia-leccion"></article>
     <div id="guia-kit"></div>
     <p class="error-form" id="guia-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>marcarLeidaGuia(${argJs(m.id)}, ${argJs(l.id)}${desde}))">Ya lo leí</button>
-    ${sittingId
-      ? `<button type="button" class="link-boton" onclick="pantallaParaSitting(${argJs(sittingId)})">Volver a Para este sitting</button>`
-      : `<button type="button" class="link-boton" onclick="pantallaModuloGuia(${argJs(m.id)})">Volver a ${escaparHtml(m.nombre)}</button>`}
   </main>`);
   document.getElementById('guia-leccion').innerHTML = l.html;
   montarKitJuegos(document.getElementById('guia-kit'), l.juegos);
@@ -381,7 +383,7 @@ function pintarPreguntaGuia(){
     ? `<button type="button" class="btn primary ancho" id="guia-seguir-repaso" disabled onclick="conGuardado(this, ()=>aprobarRepasoGuia())">Terminar el repaso</button>`
     : '<button type="button" class="btn primary ancho" id="guia-seguir-repaso" disabled onclick="siguientePreguntaGuia()">Siguiente pregunta</button>';
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(`Repaso: ${m.nombre}`)}
+    ${cabeceraGuia(`Repaso: ${m.nombre}`, `pantallaModuloGuia(${argJs(m.id)})`, `Volver a ${m.nombre}`)}
     <p class="helper guia-repaso-paso">Pregunta ${i + 1} de ${total}</p>
     <div class="guia-progreso" aria-hidden="true">${m.repaso.map((_, k) => `<i${k <= i ? ' class="ok"' : ''}></i>`).join('')}</div>
     <section class="guia-pregunta" data-pregunta="${i}" aria-labelledby="guia-pregunta-titulo">
@@ -391,7 +393,6 @@ function pintarPreguntaGuia(){
     </section>
     <p class="error-form" id="guia-error" role="alert"></p>
     ${seguir}
-    <button type="button" class="link-boton" onclick="pantallaModuloGuia(${argJs(m.id)})">Volver a ${escaparHtml(m.nombre)}</button>
   </main>`);
 }
 
@@ -452,7 +453,7 @@ async function pantallaFirmaGuia(){
   // La firma va sola, sin la barra de abajo (rediseño, 23/11/2026): el lienzo necesita todo el alto.
   ocultarBarraNinera();
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia('Firma de la guía')}
+    ${cabeceraGuia('Firma de la guía', 'pantallaGuiaNinera()', 'Volver a la guía')}
     <p class="helper">Una vez por año confirmas que leíste Protocolos y RCP.</p>
     <label class="chk guia-declaracion"><input type="checkbox" id="firma-declaracion"> ${escaparHtml(DECLARACION_FIRMA)}</label>
     <div class="field">
@@ -466,7 +467,6 @@ async function pantallaFirmaGuia(){
     </div>
     <p class="error-form" id="guia-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>firmarGuia())">Firmar</button>
-    <button type="button" class="link-boton" onclick="pantallaGuiaNinera()">Volver a la guía</button>
   </main>`);
   prepararLienzoFirma();
 }

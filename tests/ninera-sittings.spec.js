@@ -52,7 +52,7 @@ test.describe('próximos sittings en el inicio', () => {
     await expect(hoy).not.toContainText('Familia: ');
     // "Familia:", no "Madre:" (Paulina y Delfina, 06/11/2026: en algunas familias el nombre cargado es el del padre).
     await expect(hoy).not.toContainText('Madre');
-    await expect(hoy).toContainText('Chicos: 2 chicos (3 y 5 años)');
+    await expect(hoy).toContainText('2 chicos (3 y 5 años)');
 
     const manana = tarjetas(page).nth(1);
     await expect(manana).toContainText('22:00 a 02:00, termina al día siguiente');
@@ -108,7 +108,7 @@ test.describe('próximos sittings en el inicio', () => {
     await expect(modal(page)).toContainText('Calle Falsa 123');
     await expect(modal(page)).toContainText('Familia U.');
     await expect(modal(page)).not.toContainText('Madre');
-    await expect(modal(page)).toContainText('Chicos: 2 chicos (3 y 5 años)');
+    await expect(modal(page)).toContainText('2 chicos (3 y 5 años)');
     // Etapa 6: "Cómo llegar" es un botón que deja elegir Google Maps, Waze o Mapas (ninera-seleccionada.spec.js).
     await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
     const llegar = modal(page).getByRole('link', { name: 'Google Maps', exact: true });

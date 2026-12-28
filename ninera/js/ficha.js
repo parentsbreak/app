@@ -85,10 +85,7 @@ async function pantallaFichaFamilia(id){
     return `<div class="field"><label for="${idCampo}">${escaparHtml(c.etiqueta)}</label>${control}</div>`;
   };
   pintar(`<main class="pantalla pantalla-ficha">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>Ficha de la familia</h1>
-    </header>
+    ${htmlArribaNinera('Ficha de la familia', 'renderInicio()')}
     <p class="helper">Repásala con los padres antes de que se vayan.${s.madre ? ` ${escaparHtml(textoFamiliaNinera(s.madre).replace(/\.$/, ''))}.` : ''}</p>
     ${ficha && !propia ? '<p class="aviso-info">Ya viene con lo que sabemos de la familia. Revisa con los padres que siga igual.</p>' : ''}
     ${propia ? `<p class="aviso-info">Ya la guardaste a las ${escaparHtml(horaMvdNinera(Date.parse(ficha.actualizada_en)))}. Puedes corregirla hasta mañana.</p>` : ''}
@@ -102,7 +99,6 @@ async function pantallaFichaFamilia(id){
     </fieldset>
     <p class="error-form" id="ficha-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>guardarFichaFamilia(${argJs(id)}))">Guardar la ficha</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
   cuidarLoEscritoNinera(`ficha:${id}`);
 }
@@ -208,7 +204,7 @@ async function leerTarjetaCambios(silencioso){
     console.error('[cambios] al leer', err);
     if(silencioso) return;
     const actual = document.getElementById('inicio-cambios');
-    if(actual) actual.innerHTML = `<section class="tarjeta-dia">
+    if(actual) actual.innerHTML = `<section class="tarjeta-dia falla-inicio">
       <p class="vacio">${escaparHtml(FALLA_CARGAR_CAMBIOS)}</p>
       <button type="button" class="btn ghost ancho" onclick="cargarTarjetaCambios()">Reintentar</button>
     </section>`;

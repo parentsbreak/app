@@ -93,7 +93,7 @@ async function cargarTarjetaDia({ silencioso = false } = {}){
     if(silencioso) return refrescarTarjetasDia(); // sin conexión, igual cambia con la hora
     const actual = document.getElementById('inicio-dia');
     htmlTarjetasDia = null;
-    if(actual) actual.innerHTML = `<section class="tarjeta-dia">
+    if(actual) actual.innerHTML = `<section class="tarjeta-dia falla-inicio">
       <p class="vacio">${escaparHtml(FALLA_CARGAR_DIA)}</p>
       <button type="button" class="btn ghost ancho" onclick="cargarTarjetaDia()">Reintentar</button>
     </section>`;
@@ -431,10 +431,7 @@ async function pantallaCierreSitting(id){
   const radios = (nombre, opciones, onchange = '') => opciones.map(([valor, texto]) =>
     `<label class="radio"><input type="radio" name="${nombre}" value="${escaparHtml(valor)}"${onchange ? ` onchange="${onchange}"` : ''}> ${escaparHtml(texto)}</label>`).join('');
   pintar(`<main class="pantalla pantalla-cierre">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>¿Hasta qué hora estuviste?</h1>
-    </header>
+    ${htmlArribaNinera('¿Hasta qué hora estuviste?', 'renderInicio()')}
     <p class="helper">${escaparHtml(s.fecha < todayISO() ? 'Sitting de ayer' : 'Sitting de hoy')}${s.hora_inicio ? `, desde las ${escaparHtml(horaCortaNinera(s.hora_inicio))}` : ''}${s.zona ? `, en ${escaparHtml(s.zona)}` : ''}.</p>
     <div class="field">
       <label for="cierre-hora">Hora en que te fuiste</label>
@@ -472,7 +469,6 @@ async function pantallaCierreSitting(id){
     </div>
     <p class="error-form" id="cierre-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCierreSitting(${argJs(id)}))">Enviar</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
   cuidarLoEscritoNinera(`cierre:${id}`, mostrarGastoCierre);
   pintarDiferenciaCierre(id);
@@ -506,10 +502,7 @@ function pantallaCierreTraslado(s){
   const id = argJs(s.id);
   const ruta = s.zona && s.destino_zona ? `, de ${s.zona} a ${s.destino_zona}` : s.zona ? `, desde ${s.zona}` : '';
   pintar(`<main class="pantalla pantalla-cierre">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>Cierre del traslado</h1>
-    </header>
+    ${htmlArribaNinera('Cierre del traslado', 'renderInicio()')}
     <p class="helper">${escaparHtml(`${s.fecha < todayISO() ? 'Traslado de ayer' : 'Traslado de hoy'}${s.hora_inicio ? `, a las ${horaCortaNinera(s.hora_inicio)}` : ''}${ruta}.`)}</p>
     ${htmlGastoCierre('¿Pagaste peajes, estacionamiento u otro gasto?', 'Peaje, estacionamiento')}
     <div class="field">
@@ -519,7 +512,6 @@ function pantallaCierreTraslado(s){
     </div>
     <p class="error-form" id="cierre-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCierreTraslado(${id}))">Enviar</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
   cuidarLoEscritoNinera(`cierre:${s.id}`, mostrarGastoCierre);
 }
@@ -601,13 +593,13 @@ function montoEscritoNinera(texto){
 let gastoCierreMandado = ''; // el último que salió con un cierre
 async function gastoCierreSubido(id, aviso, falta = 'Responde si hubo algún gasto extra.'){
   const gasto = document.querySelector('input[name="cierre-gasto"]:checked');
-  if(!gasto){ aviso.textContent = falta; return null; }
+  if(!gasto){ aviso.textContent = falta; marcarFaltaNinera(document.querySelector('input[name="cierre-gasto"]'), falta); return null; }
   if(gasto.value !== 'si') return { monto: null, concepto: null };
   const monto = montoEscritoNinera(document.getElementById('cierre-gasto-monto').value);
   const concepto = (document.getElementById('cierre-gasto-concepto').value || '').replace(/\s+/g, ' ').trim();
-  if(!(monto > 0)){ aviso.textContent = 'Pon el monto del gasto.'; return null; }
-  if(!concepto){ aviso.textContent = 'Escribe en qué fue el gasto.'; return null; }
-  if(!comprobanteCierreElegido){ aviso.textContent = 'Saca una foto del comprobante.'; return null; }
+  if(!(monto > 0)){ aviso.textContent = 'Pon el monto del gasto.'; marcarFaltaNinera(document.getElementById('cierre-gasto-monto'), aviso.textContent); return null; }
+  if(!concepto){ aviso.textContent = 'Escribe en qué fue el gasto.'; marcarFaltaNinera(document.getElementById('cierre-gasto-concepto'), aviso.textContent); return null; }
+  if(!comprobanteCierreElegido){ aviso.textContent = 'Saca una foto del comprobante.'; marcarFaltaNinera(document.getElementById('cierre-gasto-foto'), aviso.textContent); return null; }
   const archivo = await achicarFoto(comprobanteCierreElegido, 1600, 0.8);
   if(!/^image\/(jpeg|png|webp)$/.test(archivo.type || '')){ aviso.textContent = FOTO_TIPO_INVALIDO; return null; }
   try{
@@ -635,7 +627,7 @@ async function enviarCierreSitting(id){
   const s = diaNinera.find(x => x.id === id);
   if(!aviso || !s) return;
   const elegida = horaElegidaCierre(s);
-  if(!elegida){ aviso.textContent = 'Pon la hora en que te fuiste.'; return; }
+  if(!elegida){ aviso.textContent = 'Pon la hora en que te fuiste.'; marcarFaltaNinera(document.getElementById('cierre-hora'), aviso.textContent); return; }
   const vigente = tomarTurnoNinera();
   const gasto = await gastoCierreSubido(id, aviso);
   if(!gasto){ if(!vigente()) toast(aviso.textContent, 'bad'); return; }
@@ -693,10 +685,7 @@ async function enviarCierreTraslado(id){
 function pantallaGraciasCierre(){
   const nombre = primerNombreNinera();
   pintar(`<main class="pantalla pantalla-cierre">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>${nombre ? `¡Gracias, ${escaparHtml(nombre)}!` : '¡Gracias!'}</h1>
-    </header>
+    ${htmlArribaNinera(nombre ? `¡Gracias, ${nombre}!` : '¡Gracias!')}
     <p class="mensaje" role="status">Ya quedó registrado.</p>
     <button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>
   </main>`);

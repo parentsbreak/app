@@ -134,10 +134,9 @@ async function pantallaParaSitting(id){
   const vigente = tomarTurnoNinera();
   // Los teléfonos de emergencia, antes de leer nada: con internet colgada quedaba solo "Cargando…" (28/12/2026).
   pintar(`<main class="pantalla pantalla-guia pantalla-para-sitting">
-    ${cabeceraGuia('Para este sitting')}
+    ${cabeceraGuia('Para este sitting', 'renderInicio()')}
     ${htmlEmergenciasParaSitting(id)}
     <p class="vacio" role="status">Cargando…</p>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
   let s, guia;
   try{
@@ -147,11 +146,10 @@ async function pantallaParaSitting(id){
     if(!vigente()) return;
     // Los teléfonos quedan igual: son lo único que no puede faltar.
     pintar(`<main class="pantalla pantalla-guia pantalla-para-sitting">
-      ${cabeceraGuia('Para este sitting')}
+      ${cabeceraGuia('Para este sitting', 'renderInicio()')}
       ${htmlEmergenciasParaSitting(id)}
       <p class="error-form" role="alert">${escaparHtml(FALLA_PARA_SITTING)}</p>
       <button type="button" class="btn primary ancho" onclick="pantallaParaSitting(${argJs(id)})">Reintentar</button>
-      <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
     </main>`);
     return;
   }
@@ -193,13 +191,12 @@ async function pantallaParaSitting(id){
     }),
   ].filter(Boolean);
   pintar(`<main class="pantalla pantalla-guia pantalla-para-sitting">
-    ${cabeceraGuia('Para este sitting')}
-    <p class="helper">${escaparHtml(`${textoDiaNinera(s.fecha, todayISO())}, ${horasSittingNinera(s)}`)}${s.chicos ? `<br>Chicos: ${escaparHtml(s.chicos)}` : ''}</p>
+    ${cabeceraGuia('Para este sitting', 'renderInicio()')}
+    <p class="helper">${escaparHtml(`${textoDiaNinera(s.fecha, todayISO())}, ${horasSittingNinera(s)}`)}${s.chicos ? `<br>${escaparHtml(textoChicosNinera(s.chicos))}` : ''}</p>
     ${htmlEmergenciasParaSitting(id)}
     ${porEdad.length ? '' : `<p class="helper para-sitting-sin-edades">${escaparHtml(SIN_EDADES_PARA_SITTING)}</p>`}
     ${bloques.join('')}
     <button type="button" class="btn ghost ancho" onclick="pantallaGuiaNinera()">Ver toda la guía</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
   window.scrollTo(0, 0);
 }

@@ -75,7 +75,7 @@ test.describe('¡Quedaste seleccionada!', () => {
     await expect(modal(page)).toContainText('Zona: Pocitos');
     await expect(modal(page)).toContainText('Familia U.');
     await expect(modal(page)).not.toContainText('Familia: ');
-    await expect(modal(page)).toContainText('Chicos: 2 chicos (3 y 5 años)');
+    await expect(modal(page)).toContainText('2 chicos (3 y 5 años)');
     await expect(modal(page)).toContainText('Dirección: Calle Falsa 123');
     await expect(modal(page)).toContainText('Indicaciones: Hay un perro. Tocar el timbre 5.');
     await expect(modal(page)).toContainText('Precio por hora: $200');
@@ -262,6 +262,8 @@ test.describe('"Ya se cubrió" y "Se canceló"', () => {
   test('si marcar falla, el aviso se ve igual y vuelve la próxima vez', async ({ page }) => {
     const e = await abrir(page, { datos: datosAvisos('cubierto') });
     await expect.poll(() => rpcs(e, 'ninera_marcar_pedido_visto').length).toBe(1);
+    // Hasta que quedó escrito: si no, el "sin ver" de abajo lo pisaba la respuesta de la primera vez.
+    await expect.poll(() => e.db.solicitud_ninieras.find(x => x.id === SN_CUBIERTO).visto_en).not.toBeNull();
     // Se vuelve a dejar sin ver y la base falla al marcar.
     e.db.solicitud_ninieras.find(x => x.id === SN_CUBIERTO).visto_en = null;
     e.fallar = FALLA_MARCAR;

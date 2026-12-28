@@ -128,7 +128,7 @@ test.describe('traslados en "Próximos sittings" y los cambios', () => {
       ninera_nombre: 'Niñera (práctica)', hora_inicio: '07:30:00', hora_fin: null, estado: 'previsto', origen: ORIGEN, destino: DESTINO, km: 12, asignacion_id: '99000000-0000-4000-8000-000000000001' }));
     const e = await abrir(page, { datos: d });
     const fila = page.locator('#proximos-sittings .sitting-tarjeta', { hasText: 'Traslado' });
-    await expect(fila).toContainText('Traslado · Pocitos');
+    await expect(fila).toContainText('Traslado desde Pocitos');
     await fila.click();
     await expect(modal(page)).toContainText('Las direcciones aparecen el día del traslado.');
     await expect(modal(page).getByRole('button', { name: /Cómo llegar/ })).toHaveCount(0);

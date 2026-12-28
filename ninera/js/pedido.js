@@ -103,6 +103,10 @@ function precioPedidoNinera(p){
   return h ? `Precio por hora: ${h}` : '';
 }
 function diaPedidoNinera(p){ return p.tipo === 'traslado' ? `Traslado ${diaLargoNinera(p.fecha)}` : diaLargoNinera(p.fecha); }
+// El día, grande: con varios pedidos se distinguen de un vistazo. Lo mismo dice el título: el lector de pantalla lo saltea.
+function htmlFechaPedido(fechaISO){
+  return `<span class="pedido-fecha" aria-hidden="true">${DIAS_CORTOS_NINERA[new Date(fechaISO + 'T12:00:00').getDay()]}<b>${Number(fechaISO.slice(8, 10))}</b></span>`;
+}
 function tarjetaPedidoNinera(p, ahora){
   const esperandoConfirmar = p.estado === 'acepto';
   const limite = esperandoConfirmar ? '' : limitePedidoNinera(p, ahora);
@@ -110,7 +114,7 @@ function tarjetaPedidoNinera(p, ahora){
   const precio = precioPedidoNinera(p);
   return `<article class="pedido-tarjeta${p.id === pedidoDestacadoNinera ? ' pedido-destacado' : ''}${traslado ? ' pedido-traslado' : ''}" id="pedido-${escaparHtml(p.id)}">
     ${limite ? `<p class="pedido-limite">${escaparHtml(limite)}</p>` : ''}
-    <h3 class="pedido-dia">${escaparHtml(diaPedidoNinera(p))}</h3>
+    ${htmlFechaPedido(p.fecha)}<h3 class="pedido-dia">${escaparHtml(diaPedidoNinera(p))}</h3>
     <div class="pedido-datos">
       <p>${htmlCuandoDondePedido(p)}</p>
       ${p.chicos ? `<p>${escaparHtml(p.chicos)}</p>` : ''}
@@ -130,7 +134,7 @@ const TITULO_SELECCIONADA_NINERA = '¡Quedaste seleccionada!';
 // La tarjeta de la elegida: solo el día, el horario y a dónde tocar; los datos van en el detalle.
 function tarjetaSeleccionadaNinera(p){
   return `<article class="pedido-tarjeta pedido-seleccionada" id="pedido-${escaparHtml(p.id)}">
-    <h3 class="pedido-dia">${escaparHtml(diaPedidoNinera(p))}</h3>
+    ${htmlFechaPedido(p.fecha)}<h3 class="pedido-dia">${escaparHtml(diaPedidoNinera(p))}</h3>
     <div class="pedido-datos">
       <p>${htmlCuandoDondePedido(p)}</p>
       <p>Ya tienes todos los datos.</p>
@@ -228,8 +232,8 @@ async function leerPedidosNinera(silencioso){
     falloPedidosNinera = true;
     if(silencioso) return;
     const lista = document.getElementById('pedidos-lista');
-    if(lista) lista.innerHTML = `<p class="vacio">${escaparHtml(FALLA_CARGAR_PEDIDOS)}</p>
-      <button type="button" class="btn ghost ancho reintentar" onclick="cargarPedidosNinera()">Reintentar</button>`;
+    if(lista) lista.innerHTML = `<div class="falla-inicio"><p class="vacio">${escaparHtml(FALLA_CARGAR_PEDIDOS)}</p>
+      <button type="button" class="btn ghost ancho reintentar" onclick="cargarPedidosNinera()">Reintentar</button></div>`;
     return;
   }
   // Otra lectura más nueva salió mientras esta volaba: manda esa.
@@ -323,10 +327,10 @@ function abrirDatosDelPedidoNinera(p){
     <div class="detalle-sitting">
       <p class="detalle-cuando">${escaparHtml(`${diaLargoNinera(p.fecha)}, ${horarioPedidoNinera(p)}`)}</p>
       ${p.tipo === 'traslado' ? linea('Zonas', p.zona && p.destino_zona ? `de ${p.zona} a ${p.destino_zona}` : p.zona) : linea('Zona', p.zona)}
-      ${linea('Chicos', p.chicos)}
+      ${htmlChicosNinera(p.chicos)}
       ${p.tipo === 'traslado' ? linea('Precio', pesosTextoNinera(p.precio_viaje) ? `${pesosTextoNinera(p.precio_viaje)} por viaje` : '') : linea('Precio por hora', pesosTextoNinera(p.precio_hora))}
       <p class="helper">${DATOS_INCOMPLETOS_NINERA}</p>
-    </div>`);
+    </div>`, { hoja: true });
 }
 
 /* ---- "Puedo" ---- */
@@ -383,10 +387,7 @@ function pantallaNoPuedoNinera(snId){
   if(!pedidosNineraCargados.some(p => p.id === snId)){ renderInicio(); return; }
   marcarRuta('#no-puedo');
   pintar(`<main class="pantalla pantalla-pedido">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>¿Cuál es el motivo?</h1>
-    </header>
+    ${htmlArribaNinera('¿Cuál es el motivo?', 'renderInicio()')}
     <p class="helper">Lo ve solo el equipo.</p>
     <fieldset class="grupo">
       ${MOTIVOS_NO_PUEDO_NINERA.map(([clave, texto]) => `<label class="radio"><input type="radio" name="motivo" value="${clave}" onchange="alElegirMotivoNinera()">${escaparHtml(texto)}</label>`).join('')}
@@ -396,7 +397,6 @@ function pantallaNoPuedoNinera(snId){
     </div>
     <p class="error-form" id="motivo-error" role="alert"></p>
     <button type="button" class="btn primary ancho" id="motivo-enviar" disabled onclick="conGuardado(this, ()=>enviarNoPuedoNinera(${argJs(snId)}))">Enviar</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
   </main>`);
 }
 
@@ -471,10 +471,7 @@ async function pantallaDiasNinera(){
   diasNineraElegidos = new Set(diasNineraOriginales);
   marcarRuta('#no-puedo');
   pintar(`<main class="pantalla pantalla-pedido">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>¿Quieres marcar otros días en los que no puedes?</h1>
-    </header>
+    ${htmlArribaNinera('¿Quieres marcar otros días en los que no puedes?')}
     ${leidos ? `<div class="dias-grilla">${fechas.map(f => `<button type="button" class="dia-op" data-fecha="${f}" aria-pressed="${diasNineraElegidos.has(f)}" onclick="alternarDiaNinera(${argJs(f)})">${escaparHtml(etiquetaDiaCortoNinera(f))}</button>`).join('')}</div>` : ''}
     <p class="error-form" id="dias-error" role="alert">${leidos ? '' : escaparHtml(FALLA_CARGAR_DIAS)}</p>
     ${leidos ? '<button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>guardarDiasNinera())">Guardar</button>' : ''}

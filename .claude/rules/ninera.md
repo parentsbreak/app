@@ -166,3 +166,7 @@ paths:
 - El inicio al día (28/12/2026): al volver a la app, o con un push y la app abierta (`sw.js` manda 'aviso-nuevo'), `refrescarInicioNinera`
   (inicio.js) relee sin tocar lo que está a la vista si falla; si cambió el día, pinta todo. Una lectura nueva del inicio acepta `{ silencioso }`.
 - Lo de anoche que sigue (`sigueDeAyerNinera`, dia.js) se trata como de hoy hasta 3 horas después del fin previsto (sin hora de fin, hasta las 6).
+- Lo que se repite arriba (28/12/2026, base.js): una pantalla que se abre desde otra empieza con `htmlArribaNinera(titulo, volver, nombre)`
+  (la flecha queda fija; nada de "Volver" al final) y una que va sola, con `htmlPuertaNinera()`. Una contraseña, `htmlClaveNinera`. Lo que
+  falta en un formulario largo, `marcarFaltaNinera(campo, texto)` además del aviso. Una sección del inicio que falla se envuelve en
+  `.falla-inicio`: con dos o más, el inicio muestra un solo aviso (`juntarFallasInicio`).

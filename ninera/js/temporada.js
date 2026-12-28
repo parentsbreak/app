@@ -79,7 +79,7 @@ async function pintarTarjetaTemporada(){
     cont.innerHTML = `<section class="tarjeta-temporada">
       <h2>${escaparHtml(TITULO_TEMPORADA_NINERA)}</h2>
       <p class="helper">Marca dónde vas a estar cada quincena. Te lleva un minuto.</p>
-      <button type="button" class="btn primary ancho" onclick="pantallaTemporadaNinera()">Marcar</button>
+      <button type="button" class="btn suave ancho" onclick="pantallaTemporadaNinera()">Marcar</button>
     </section>`;
     return;
   }
@@ -156,20 +156,25 @@ async function pantallaTemporadaNinera(){
   if(quedo){ temporadaMarcada = quedo.marcada; temporadaOtros = quedo.otros; }
   marcarRuta('#temporada');
   pintar(`<main class="pantalla pantalla-temporada">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>${escaparHtml(TITULO_TEMPORADA_NINERA)}</h1>
-    </header>
+    ${htmlArribaNinera(TITULO_TEMPORADA_NINERA, 'renderInicio()')}
     ${quedo ? AVISO_BORRADOR_NINERA : ''}
     <p class="helper">Marca dónde vas a estar cada quincena.</p>
-    <button type="button" class="btn ghost ancho" onclick="todoElVeranoEnPunta()">Todo el verano en Punta</button>
+    <button type="button" class="btn suave ancho" onclick="todoElVeranoEnPunta()">Todo el verano en Punta</button>
     <div class="temp-filas">${QUINCENAS_VERANO_NINERA.map(htmlFilaTemporada).join('')}</div>
     <button type="button" class="link-boton" id="temp-resto-boton" aria-expanded="false" aria-controls="temp-resto" onclick="alternarRestoTemporada()">Ver el resto del año</button>
     <div class="temp-filas" id="temp-resto" hidden>${QUINCENAS_RESTO_NINERA.map(htmlFilaTemporada).join('')}</div>
-    <p class="error-form" id="temporada-error" role="alert"></p>
-    <button class="btn primary ancho" onclick="conGuardado(this, ()=>guardarTemporadaNinera())">Guardar</button>
-    <button type="button" class="link-boton" onclick="renderInicio()">Volver</button>
+    <div class="pie-fijo">
+      <p class="error-form" id="temporada-error" role="alert"></p>
+      <p class="pie-cuenta" id="temporada-cuenta">${textoCuentaTemporada()}</p>
+      <button class="btn primary ancho" onclick="conGuardado(this, ()=>guardarTemporadaNinera())">Guardar</button>
+    </div>
   </main>`);
+}
+
+// Cuántas de las 8 del verano van marcadas: a la vista mientras baja, junto a "Guardar".
+function textoCuentaTemporada(){
+  const faltan = QUINCENAS_VERANO_NINERA.filter(q => !temporadaMarcada[q]).length;
+  return faltan ? `${QUINCENAS_VERANO_NINERA.length - faltan} de ${QUINCENAS_VERANO_NINERA.length} quincenas marcadas` : '✓ Marcaste todo el verano';
 }
 
 function alternarRestoTemporada(){
@@ -190,6 +195,8 @@ function pintarFilaTemporada(q){
   const otro = f.querySelector('.temp-otro');
   if(otro) otro.hidden = marcada !== 'otro';
   f.classList.remove('falta');
+  const cuenta = document.getElementById('temporada-cuenta');
+  if(cuenta) cuenta.textContent = textoCuentaTemporada();
 }
 
 function marcarLugarTemporada(q, lugar){

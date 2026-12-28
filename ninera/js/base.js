@@ -87,7 +87,7 @@ function cuidarLoEscritoNinera(que, alPoner){
     // Si ya es lo mismo que hay en la base (se guardó y la respuesta no llegó), no queda nada sin enviar.
     const ahora = leerCamposNinera(raiz);
     if(Object.keys(ahora).every(k => ahora[k] === alAbrir[k])) borrarBorradorNinera(que);
-    else raiz.querySelector('.cabecera')?.insertAdjacentHTML('afterend', AVISO_BORRADOR_NINERA);
+    else raiz.querySelector('.arriba')?.insertAdjacentHTML('afterend', AVISO_BORRADOR_NINERA);
   }
   const guardar = () => {
     const ahora = leerCamposNinera(raiz);
@@ -152,10 +152,58 @@ function mostrarErrorNinera(titulo, detalle){
   </div>`);
 }
 
+/* ---- Lo que se repite arriba de cada pantalla (28/12/2026) ----
+   htmlArribaNinera: el título y, si se llegó desde otra, la flecha para volver. Queda fija: en las pantallas largas
+   (temporada, carsitting, la ficha) "Volver" estaba recién al final. volver es código (los datos, con argJs).
+   htmlPuertaNinera: el bloque de color de las pantallas que van solas (invitación, login, instalar, avisos, un mensaje). */
+function htmlArribaNinera(titulo, volver = '', nombre = 'Volver'){
+  return `<header class="arriba${volver ? '' : ' arriba-sola'}">
+      ${volver ? `<button type="button" class="arriba-volver" aria-label="${escaparHtml(nombre)}" onclick="${volver}">${iconoNinera('<path d="M15 5l-7 7 7 7"/>')}</button>` : ''}
+      <h1>${escaparHtml(titulo)}</h1>
+    </header>`;
+}
+function htmlPuertaNinera(){
+  return `<div class="puerta">
+      <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+      <svg class="puerta-dibujo" viewBox="0 0 260 74" aria-hidden="true" focusable="false">
+        <circle cx="42" cy="20" r="11" fill="#F6C9A9"/><path d="M-4000 74V62C60 52 90 58 130 60s90-8 130-2h4000v16Z" fill="#F3CBCD"/>
+        ${personaDia(112, 66, .82, '#565DA6')}${personaDia(142, 67, .52, '#DF8386')}${personaDia(165, 66, .4, '#D9964A')}
+      </svg>
+    </div>`;
+}
+// Una contraseña con "Ver": se escribe a ciegas en el celular y un error de tipeo la deja afuera.
+function htmlClaveNinera(id, etiqueta, autocompletar, ayuda = ''){
+  return `<div class="field">
+      <label for="${id}">${escaparHtml(etiqueta)}</label>
+      <div class="clave"><input type="password" id="${id}" autocomplete="${autocompletar}" autocapitalize="none" spellcheck="false">
+        <button type="button" class="clave-ver" aria-pressed="false" aria-controls="${id}" onclick="alternarClaveNinera(this)">Ver<span class="solo-lector"> lo escrito</span></button></div>
+      ${ayuda ? `<div class="helper">${escaparHtml(ayuda)}</div>` : ''}
+    </div>`;
+}
+function alternarClaveNinera(boton){
+  const input = document.getElementById(boton.getAttribute('aria-controls'));
+  const ver = input.type === 'password';
+  input.type = ver ? 'text' : 'password';
+  boton.setAttribute('aria-pressed', String(ver));
+  boton.firstChild.textContent = ver ? 'Ocultar' : 'Ver';
+}
+// Lo que falta en un formulario largo: el aviso queda abajo, al lado de "Enviar"; la pregunta se marca y se lleva a la
+// vista. La marca se va cuando la toca.
+function marcarFaltaNinera(campo, texto){
+  document.querySelectorAll('[data-falta]').forEach(x => x.removeAttribute('data-falta'));
+  const caja = campo && campo.closest('.field, .cuenta-perfil, .grupo');
+  if(!caja) return;
+  caja.dataset.falta = texto;
+  const quitar = () => { caja.removeAttribute('data-falta'); caja.removeEventListener('input', quitar); caja.removeEventListener('click', quitar); };
+  caja.addEventListener('input', quitar);
+  caja.addEventListener('click', quitar);
+  caja.scrollIntoView({ block: 'center' });
+}
+
 // Pantalla con un solo mensaje (link vencido, cuenta no activa) y los botones que correspondan.
 function pintarMensajeNinera(texto, acciones = ''){
-  pintar(`<main class="pantalla pantalla-mensaje">
-    <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+  pintar(`<main class="pantalla pantalla-puerta pantalla-mensaje">
+    ${htmlPuertaNinera()}
     <p class="mensaje" role="alert">${escaparHtml(texto)}</p>
     ${acciones}
   </main>`);
