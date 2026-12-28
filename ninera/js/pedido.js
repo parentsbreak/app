@@ -42,6 +42,7 @@ let lecturaPedidosNinera = 0;
 let avisosCierreNinera = new Map();
 let marcandoVistoNinera = new Set();
 let cargaPedidosNinera = Promise.resolve();
+let falloPedidosNinera = false; // la última lectura no llegó
 
 /* ---- Textos de una tarjeta ---- */
 
@@ -224,6 +225,7 @@ async function leerPedidosNinera(silencioso){
       return;
     }
     console.error('[pedidos]', e);
+    falloPedidosNinera = true;
     if(silencioso) return;
     const lista = document.getElementById('pedidos-lista');
     if(lista) lista.innerHTML = `<p class="vacio">${escaparHtml(FALLA_CARGAR_PEDIDOS)}</p>
@@ -232,6 +234,7 @@ async function leerPedidosNinera(silencioso){
   }
   // Otra lectura más nueva salió mientras esta volaba: manda esa.
   if(lectura !== lecturaPedidosNinera) return;
+  falloPedidosNinera = false;
   pedidosNineraCargados = filas;
   registrarCierresNinera(filas);
   pintarPedidosNinera();
@@ -261,12 +264,6 @@ async function marcarVistoPedidoNinera(snId){
   }
 }
 
-// Al volver a la app con el inicio a la vista: en el iPhone lo que se mandó con la pantalla apagada no
-// llegó por ningún lado. (Con otra pantalla abierta no hace nada: el inicio se vuelve a leer al volver.)
-document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible' && document.getElementById('pedidos-lista')) cargarPedidosNinera({ silencioso: true });
-});
-
 // #pedido/<id>, de un push (o de un aviso): el inicio con ese pedido marcado y a la vista. Si ya no está
 // (se cubrió, lo cancelaron, ya lo respondió, o la eligieron y ya vio sus datos), un aviso neutro: la base no
 // distingue esos casos y decir "ya no está abierto" a la que fue elegida asusta.
@@ -280,7 +277,8 @@ async function abrirPedidoNinera(id){
   }
   const buscado = pedidosNineraCargados.find(p => p.id === id);
   if(!buscado){
-    if(!pedidosNineraSinMigrar && document.getElementById('pedidos-lista')) avisarPedidosNinera(PEDIDO_NO_ENCONTRADO);
+    // Si no se pudieron leer, ya lo dice su aviso con "Reintentar".
+    if(!pedidosNineraSinMigrar && !falloPedidosNinera && document.getElementById('pedidos-lista')) avisarPedidosNinera(PEDIDO_NO_ENCONTRADO);
     return;
   }
   // Ya la eligieron: sus datos. Lo que se cerró ya está a la vista como aviso.
@@ -300,14 +298,18 @@ async function abrirPedidoNinera(id){
 async function verDatosSeleccionadaNinera(snId){
   const p = pedidosNineraCargados.find(x => x.id === snId);
   if(!p) return;
+  let fallo = false;
   try{
     const { data, error } = await sbn.rpc('ninera_mis_sittings');
     if(error) throw error;
     if(Array.isArray(data)) sittingsNineraCargados = data;
   }catch(e){
     console.error('[ninera_mis_sittings]', e);
+    fallo = true;
   }
   const s = p.solicitud_id ? sittingsNineraCargados.find(x => x.solicitud_id === p.solicitud_id) : null;
+  // Sin conexión no sabemos si los datos están: la tarjeta queda para volver a tocar (28/12/2026).
+  if(!s && fallo){ toast(FALLA_CARGAR_SITTINGS, 'bad'); return; }
   if(s) abrirDetalleSittingNinera(s.id, { titulo: TITULO_SELECCIONADA_NINERA });
   else abrirDatosDelPedidoNinera(p);
   await marcarVistoPedidoNinera(snId);
@@ -357,9 +359,12 @@ async function responderPedidoNinera(snId, respuesta){
     console.error('[responder_pedido]', e);
     const t = document.getElementById(`pedido-${snId}`);
     const aviso = t && t.querySelector('.pedido-error');
-    if(aviso) aviso.textContent = textoErrorRespuestaNinera(e);
+    // Si ya se fue a otra pantalla, igual tiene que saber que no se envió.
+    if(aviso) aviso.textContent = textoErrorRespuestaNinera(e); else toast(textoErrorRespuestaNinera(e), 'bad');
     return;
   }
+  // Donde estaba este "Puedo" puede quedar el del pedido que sigue: un doble toque aceptaba los dos (28/12/2026).
+  avisarCambioBajoElDedo();
   if(resultado === 'cerrado'){ sacarPedidoCerradoNinera(snId); return; }
   if(resultado === 'ok'){
     // Se ve ya; lo que diga la base llega con la lectura de abajo.
@@ -369,6 +374,7 @@ async function responderPedidoNinera(snId, respuesta){
   }
   // 'ya_respondido' (desde otro celular o con un doble toque): queda como está en la base.
   await cargarPedidosNinera({ silencioso: true });
+  avisarCambioBajoElDedo();
 }
 
 /* ---- "No puedo": el motivo y los días ---- */
@@ -415,6 +421,8 @@ async function enviarNoPuedoNinera(snId){
   const texto = motivo === 'otro' && campo ? campo.value.trim() : '';
   const aviso = document.getElementById('motivo-error');
   if(aviso) aviso.textContent = '';
+  // Con internet lenta puede tocar "Volver" y ponerse a escribir en el chat: no se le saca la pantalla (28/12/2026).
+  const vigente = tomarTurnoNinera();
   let resultado;
   try{
     resultado = await enviarRespuestaPedidoNinera(snId, 'no_puedo', motivo, texto || null);
@@ -422,9 +430,13 @@ async function enviarNoPuedoNinera(snId){
     if(/no_existe/.test((e && e.message) || '')) resultado = 'cerrado';
     else{
       console.error('[responder_pedido]', e);
-      if(aviso) aviso.textContent = textoErrorRespuestaNinera(e);
+      avisarFallaGuardadoNinera(vigente, aviso, textoErrorRespuestaNinera(e));
       return;
     }
+  }
+  if(!vigente()){
+    toast(resultado === 'cerrado' ? PEDIDO_CERRADO : 'Listo, le avisamos al equipo que no puedes.');
+    return cargarPedidosNinera({ silencioso: true });
   }
   if(resultado === 'cerrado'){ avisoPedidosNinera = PEDIDO_CERRADO; await renderInicio(); return; }
   if(resultado === 'ya_respondido'){ await renderInicio(); return; }
@@ -443,6 +455,7 @@ function etiquetaDiaCortoNinera(fechaISO){
 }
 
 async function pantallaDiasNinera(){
+  const vigente = tomarTurnoNinera();
   const hoy = todayISO();
   const fechas = Array.from({ length: DIAS_MARCABLES_NINERA }, (_, i) => sumarDiasISO(hoy, i));
   let leidos = null;
@@ -453,6 +466,7 @@ async function pantallaDiasNinera(){
   }catch(e){
     console.error('[no_disponible]', e);
   }
+  if(!vigente()) return;
   diasNineraOriginales = leidos || new Set();
   diasNineraElegidos = new Set(diasNineraOriginales);
   marcarRuta('#no-puedo');
@@ -481,6 +495,7 @@ async function guardarDiasNinera(){
   if(aviso) aviso.textContent = '';
   const nuevos = [...diasNineraElegidos].filter(f => !diasNineraOriginales.has(f)).sort();
   const quitados = [...diasNineraOriginales].filter(f => !diasNineraElegidos.has(f)).sort();
+  const vigente = tomarTurnoNinera();
   try{
     if(nuevos.length){
       const { error } = await sbn.rpc('ninera_marcar_no_disponible', { p_fechas: nuevos, p_quitar: false });
@@ -494,8 +509,9 @@ async function guardarDiasNinera(){
     }
   }catch(e){
     console.error('[marcar_no_disponible]', e);
-    if(aviso) aviso.textContent = FALLA_GUARDAR_DIAS;
+    avisarFallaGuardadoNinera(vigente, aviso, FALLA_GUARDAR_DIAS);
     return;
   }
+  if(!vigente()) return toast('Listo, guardamos tus días.');
   await renderInicio();
 }

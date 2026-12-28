@@ -32,9 +32,9 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
   (https, servicios de avisos conocidos, tope por cuenta).
 - Antes de invitar a la primera familia: revisar en Supabase (Authentication, Email) que cambiar el mail pida confirmación. Sin eso, una cuenta con
   sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
-- `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
+- `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta` (la app ya lo avisa antes de mandarla, 28/12/2026).
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
-- App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; mirar también `ninera/`).
+- App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; en `ninera/` ya está, `almacenNinera` en base.js).
 - Inicio nuevo de niñeras (27/12/2026, PR 156 y 157), para probar en el iPhone real: deslizar el botón grande (que no baje la página), los dos toques que preguntan y VoiceOver.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
@@ -69,8 +69,6 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   'temporada_reglas'`: la regla 4.5 vive en `nineraPresenteEnZona`. La regla del CV quedó en la etapa 6 ("Perfiles para la madre").
 - CV automático (01/11/2026): probar en un iPhone real "Compartir" a WhatsApp (uno solo y varios desde "Perfiles para la madre")
   y cómo llega el PNG. Los CV de Canva siguen fuera del sistema hasta que se generen desde la app.
-- Etapa 5 (02/11/2026): con la app de niñeras abierta, un pedido nuevo aparece solo al tocar el push o volver a la app (el
-  `sw.js` no avisa a la ventana por `postMessage`); sumarlo si hace falta.
 - Etapa 5 (02/11/2026): "Sin avisos" (niñera sin push) no se marca en "Elegir niñeras" todavía.
 - Etapa 4 (02/11/2026): "Ver firma" / "Ver certificado" abren el link después de
   pedirlo (`window.open` tras un `await`, como los tickets): probar en el iPhone que Safari no lo bloquee. La fila "Guía" de la ficha no

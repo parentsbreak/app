@@ -22,7 +22,11 @@ self.addEventListener('push', (event) => {
     tag: data.id || (titulo + Date.now()),
     data: { url: data.url || './' },
   };
-  event.waitUntil(self.registration.showNotification(titulo, opciones));
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(titulo, opciones),
+    // Con la app abierta en el inicio, lo nuevo aparece solo (inicio.js, 28/12/2026).
+    self.clients.matchAll({ type: 'window' }).then(cs => cs.forEach(c => c.postMessage('aviso-nuevo'))).catch(() => {}),
+  ]));
 });
 
 self.addEventListener('notificationclick', (event) => {

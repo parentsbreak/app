@@ -14,6 +14,14 @@
 // que toca ahora; los problemas (tarde, no me abren, no encuentro la casa, no están los chicos) y lo que se olvidó de
 // marcar van en "Algo pasó", una hoja que sube desde abajo. Qué se ofrece lo decide pasosDiaNinera (pura).
 
+// Las que siguen siendo "de hoy" aunque empezaron ayer: el sitting que pasó la medianoche, hasta 3 horas después de la
+// hora prevista de fin (los padres se pueden atrasar). Sin hora de fin, hasta las 6 de la mañana. (28/12/2026: a las 00:00
+// se iban los teléfonos de emergencia, los chicos y "Cómo llegar".)
+function sigueDeAyerNinera(s, ahora = Date.now()){
+  if(s.fecha !== sumarDiasISO(todayISO(), -1)) return false;
+  return ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(todayISO(), '03:00')) + 3 * 3600000;
+}
+
 // Las filas de la última lectura de ninera_mi_dia (la tarjeta y el cierre las buscan por id).
 let diaNinera = [];
 // Base sin la migración de la etapa 7 (la RPC da 404 PGRST202): ni tarjeta ni cierre.
@@ -46,8 +54,12 @@ function duracionDiaNinera(min){
 }
 
 // La lectura de la base. null con la base sin migrar (o sin ficha); un error de red tira.
+// Al volver a la app se lee sola: si mientras tanto marcó algo, una respuesta vieja no pisa la nueva.
+let lecturaDiaNinera = 0;
 async function cargarDiaNinera(){
+  const lectura = ++lecturaDiaNinera;
   const { data, error } = await sbn.rpc('ninera_mi_dia');
+  if(lectura !== lecturaDiaNinera && !error) return diaNinera;
   if(error){
     if(error.code === 'PGRST202'){ diaNineraSinMigrar = true; diaNinera = []; return null; }
     throw error;
@@ -68,7 +80,8 @@ function sittingsVisiblesDiaNinera(filas, ahora = Date.now()){
 
 // Se pide sin esperar al resto del inicio. Sin migrar no aparece nada; si la lectura falla, lo dice con
 // "Reintentar" (puede haber un sitting en curso).
-async function cargarTarjetaDia(){
+// silencioso: al volver a la app, sin tocar lo que ya está a la vista si falla o si no cambió nada.
+async function cargarTarjetaDia({ silencioso = false } = {}){
   const cont = document.getElementById('inicio-dia');
   if(!cont || diaNineraSinMigrar) return;
   // Un inicio recién pintado está vacío: no se refresca hasta que llegue la lectura.
@@ -77,6 +90,7 @@ async function cargarTarjetaDia(){
     await cargarDiaNinera();
   }catch(err){
     console.error('[el día] al leer', err);
+    if(silencioso) return refrescarTarjetasDia(); // sin conexión, igual cambia con la hora
     const actual = document.getElementById('inicio-dia');
     htmlTarjetasDia = null;
     if(actual) actual.innerHTML = `<section class="tarjeta-dia">
@@ -88,6 +102,7 @@ async function cargarTarjetaDia(){
     // Marca de que la carga terminó (con tarjeta o sin ella): los tests esperan esto.
     document.getElementById('inicio-dia')?.setAttribute('data-cargada', '1');
   }
+  if(silencioso && htmlTarjetasDia !== null){ refrescarTarjetasDia(); return pintarProximoNinera(); }
   pintarTarjetasDia();
 }
 
@@ -121,7 +136,6 @@ function refrescarTarjetasDia(){
   errores.forEach(([id, texto]) => { const el = document.getElementById(id); if(el) el.textContent = texto; });
 }
 setInterval(refrescarTarjetasDia, 30000);
-document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') refrescarTarjetasDia(); });
 
 // Los botones que puede ofrecer el día: [tipo de evento o acción, texto].
 const ACCIONES_DIA = {
@@ -200,7 +214,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const { principal, problemas, olvidos, pasos } = pasosDiaNinera(s, ahora);
   const cuando = !s.hora_inicio ? 'Sin horario' : traslado ? `A las ${horaCortaNinera(s.hora_inicio)}`
     : s.hora_fin ? `${horaCortaNinera(s.hora_inicio)} a ${horaCortaNinera(s.hora_fin)}` : `Desde las ${horaCortaNinera(s.hora_inicio)}`;
-  const ayer = s.fecha < todayISO();
+  const ayer = s.fecha < todayISO() && !sigueDeAyerNinera(s, ahora);
   // Lo que ya avisó, mientras no haya llegado.
   const llego = ['entre', 'busque', 'deje'].some(t => eventoDiaNinera(s, t));
   const tarde = eventoDiaNinera(s, 'tarde');
@@ -219,7 +233,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const titulo = ayer ? '' : tituloDiaNinera(s);
   return `<section class="dia-hoy" data-sitting="${escaparHtml(s.id)}">
     <h2 class="dia-cuando">${escaparHtml(titulo || horario)}</h2>
-    <p class="dia-donde">${titulo ? `<span class="dia-horario">${escaparHtml(horario)}.</span> ` : ''}${s.hora_fin && s.termina_dia_siguiente && !traslado ? 'Termina al día siguiente. ' : ''}${htmlDondeDia(s)}</p>
+    <p class="dia-donde">${titulo ? `<span class="dia-horario">${escaparHtml(horario)}.</span> ` : ''}${s.hora_fin && s.termina_dia_siguiente && !traslado && s.fecha === todayISO() ? 'Termina al día siguiente. ' : ''}${s.fecha < todayISO() && !ayer ? 'Empezó ayer. ' : ''}${htmlDondeDia(s)}</p>
     ${htmlEscenaDia(s)}
     <div class="dia-pie">
       ${htmlRecorridoDia(pasos)}
@@ -351,6 +365,12 @@ async function marcarEventoDia(id, tipo, minutos){
     // Se busca recién ahora: pudo cerrar la hoja mientras guardaba, o la tarjeta se volvió a pintar, y tiene que
     // enterarse igual de que el equipo no está avisado.
     const texto = mensajeErrorDia(err, queDiaNinera(diaNinera.find(x => x.id === id)));
+    // Lo cancelaron o ya está cerrado: lo que se ve es viejo, se vuelve a leer (28/12/2026).
+    if(/no_existe|ya_cerrado|ya_revisado/.test(err?.message || '')){
+      if(hoja && hoja.isConnected) cerrarModalNinera();
+      toast(texto, 'bad');
+      return refrescarInicioNinera({ aunqueGuarde: true });
+    }
     const aviso = hoja && hoja.isConnected ? hoja : document.getElementById(`dia-error-${id}`);
     if(aviso) aviso.textContent = texto; else toast(texto, 'bad');
     return;
@@ -379,7 +399,9 @@ function abrirRutaSittingNinera(hash){
 
 // La hora con que arranca el cierre: la de fin prevista si ya llegó (o falta menos de 15 minutos); si no, o
 // si no tiene hora de fin, la de ahora.
+// Uno de ayer sin hora de fin: no la sabemos, la pone ella (28/12/2026: la de ahora sumaba toda la mañana).
 function horaInicialCierre(s, ahora = Date.now()){
+  if(!s.hora_fin && s.fecha < todayISO() && !sigueDeAyerNinera(s, ahora)) return '';
   const fin = finPrevistoDiaNinera(s);
   return fin != null && ahora >= fin - 15 * 60000 ? horaCortaNinera(s.hora_fin) : horaMvdNinera(ahora);
 }
@@ -464,7 +486,7 @@ function htmlGastoCierre(pregunta, ejemplo = ''){
       <div id="cierre-gasto-datos" hidden>
         <div class="field">
           <label for="cierre-gasto-monto">Monto</label>
-          <input type="number" id="cierre-gasto-monto" inputmode="decimal" min="1" step="1">
+          <input type="text" id="cierre-gasto-monto" inputmode="decimal" maxlength="12" autocomplete="off">
         </div>
         <div class="field">
           <label for="cierre-gasto-concepto">¿En qué?</label>
@@ -564,14 +586,24 @@ function mensajeErrorCierre(err, s){
   return mensajeErrorDia(err, queDiaNinera(s));
 }
 
+// "1.200" es mil doscientos, "1.200,50" y "350,5" llevan centavos (28/12/2026: el punto de miles se leía como decimal).
+function montoEscritoNinera(texto){
+  const t = String(texto || '').replace(/[$\s]/g, '');
+  if(/^\d{1,3}([.,]\d{3})+$/.test(t)) return Number(t.replace(/[.,]/g, ''));
+  if(!/^\d[\d.,]*$/.test(t)) return NaN;
+  const decimales = t.match(/[.,](\d{1,2})$/);
+  return Number(decimales ? `${t.slice(0, decimales.index).replace(/[.,]/g, '')}.${decimales[1]}` : t);
+}
+
 // El gasto del cierre: lo que falta en la pantalla y, si hubo, la foto subida a comprobantes/ninieras/<su id>/<id>.jpg
 // (la base arma la misma ruta). null (con el aviso escrito) si falta algo o falló la subida; si no, { monto, concepto }
 // (null los dos sin gasto).
+let gastoCierreMandado = ''; // el último que salió con un cierre
 async function gastoCierreSubido(id, aviso, falta = 'Responde si hubo algún gasto extra.'){
   const gasto = document.querySelector('input[name="cierre-gasto"]:checked');
   if(!gasto){ aviso.textContent = falta; return null; }
   if(gasto.value !== 'si') return { monto: null, concepto: null };
-  const monto = Number(String(document.getElementById('cierre-gasto-monto').value || '').replace(',', '.'));
+  const monto = montoEscritoNinera(document.getElementById('cierre-gasto-monto').value);
   const concepto = (document.getElementById('cierre-gasto-concepto').value || '').replace(/\s+/g, ' ').trim();
   if(!(monto > 0)){ aviso.textContent = 'Pon el monto del gasto.'; return null; }
   if(!concepto){ aviso.textContent = 'Escribe en qué fue el gasto.'; return null; }
@@ -583,9 +615,16 @@ async function gastoCierreSubido(id, aviso, falta = 'Responde si hubo algún gas
     if(error) throw error;
   }catch(err){
     console.error('[el día] al subir el comprobante', err);
-    aviso.textContent = FALLA_SUBIR_COMPROBANTE;
-    return null;
+    // Si el cierre de antes sí se guardó y la respuesta se cortó, la base ya no deja subir la foto (28/12/2026: quedaba
+    // trabada en este error). Se sigue: ninera_cerrar_* contesta bien si ya estaba cerrado.
+    let filas = null;
+    try{ filas = await cargarDiaNinera(); }catch(e){ /* sigue sin conexión */ }
+    const fila = filas && filas.find(x => x.id === id);
+    if(!filas || (fila && !fila.cerrado_en)){ aviso.textContent = textoFallaSubidaNinera(err, FALLA_SUBIR_COMPROBANTE); return null; }
+    // La base se queda con el primer cierre: si aquel no llevaba este gasto, no puede creer que se sumó.
+    if(gastoCierreMandado !== `${id}|${monto}|${concepto}`) toast('El cierre ya estaba registrado. El gasto no se sumó: escríbenos por el chat.', 'bad');
   }
+  gastoCierreMandado = `${id}|${monto}|${concepto}`;
   return { monto, concepto };
 }
 

@@ -259,6 +259,8 @@ paths:
   pausas, reemplazantes, madrugada, la base que no contesta).
 - `tests/panel-lo-escrito.spec.js` (27/12/2026): que el panel no pierda ni pise lo escrito (mensaje de perfiles, dirección de otra admin,
   copia a mano, chat de la ficha, filtros de Sittings, entrevista de cero que falla a la mitad).
+- `tests/ninera-al-dia.spec.js` (28/12/2026): la app abierta desde ayer, el sitting que pasa la medianoche o que cancelan mientras mira, el doble
+  toque en "Puedo", internet colgada, cookies bloqueadas, y lo escrito en temporada, primer ingreso, cobro y mensajes.
 - `tests/ninera-borradores.spec.js` (27/12/2026): lo escrito sin enviar en el cierre, la ficha de la familia y carsitting (salir, recargar,
   enviar, fallar, otra cuenta, 3 días).
 - `tests/fallas-chicas.spec.js` (27/12/2026): celular aceptado con app, "Ya fue N veces" con más de 1.000 registros, el puntito de la
