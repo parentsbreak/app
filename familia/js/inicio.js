@@ -82,8 +82,7 @@ function htmlInicioFamilia(){
       <h2>Lo que viene</h2>
       <div class="lo-que-viene">${visibles.map(x => x.html).join('') || '<p class="sub">Todavía no hay nada. Lo que pidas aparece acá.</p>'}</div>
       ${luego.length > visibles.length ? `<button type="button" class="link" onclick="verTodoLoQueViene()">Ver todo (${luego.length})</button>` : ''}
-      <h2>Tu casa</h2>
-      ${filaFamilia(icoFamilia('familia'), 'Mi familia', 'Lo que tiene que saber la niñera', "irFamilia('mifamilia')")}
+      <div class="tu-casa"><h2>Tu casa</h2>${filaFamilia(icoFamilia('familia'), 'Mi familia', 'Lo que tiene que saber la niñera', "irFamilia('mifamilia')")}</div>
       <div class="final">${CERRAR_SESION_FAMILIA}</div>
     </div>
   </main>`;
