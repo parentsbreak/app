@@ -431,7 +431,7 @@ async function pintarAppFamilia(familiaId){
     .eq('familia_id', familiaId).order('creada_en');
   const caja = () => { const c = document.getElementById('fam-app'); return c?.dataset.familia === familiaId ? c : null; };
   if(!caja()) return;
-  if(!APP_FAMILIAS_ABIERTA && !data?.length){ caja().innerHTML = ''; return; }
+  if(!APP_FAMILIAS_ABIERTA && !error && !data.length){ caja().innerHTML = ''; return; }
   const titulo = '<div class="card-section-title">App de la familia</div>';
   if(error){
     if(!esFaltaTabla(error)) caja().innerHTML = `${titulo}<div class="helper">No se pudo leer quién entra a la app. <button class="btn ghost" style="min-height:44px;" onclick="pintarAppFamilia(${argJs(familiaId)})">Reintentar</button></div>`;

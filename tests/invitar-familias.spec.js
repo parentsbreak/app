@@ -191,7 +191,8 @@ test('hasta que salga la app no se ofrece invitar, salvo a quien ya está sumado
   await expect(ficha(page)).toBeEmpty();
   await page.route(ruta, r => r.fulfill({ status: 400, json: { code: 'XX000', message: 'boom' } }));
   await pintar();
-  await expect(ficha(page)).toBeEmpty();
+  // Sin poder leer no se sabe si hay alguien sumado: se dice.
+  await expect(boton(page, 'Reintentar')).toBeVisible();
   await page.unroute(ruta);
   e.db.familia_cuentas.push(cuenta({ user_id: 'u1' }));
   await pintar();
