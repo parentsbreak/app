@@ -12,7 +12,7 @@ let mensajesLeidosUnaVez = false; // hasta que una lectura ande, falta lo que ya
 // llegaría nunca y quedaría marcado como leído.
 let desdeMensajesFamilia = null;
 let textoMensajeFamilia = ''; // lo escrito y sin mandar: sigue ahí al volver
-let envioMensajeFamilia = null; // { id, texto } del que falló: reintentar no lo duplica
+let envioMensajeFamilia = null; // { id, texto, fallo } del que se está mandando o falló: reintentar no lo duplica
 let relojMensajesFamilia = null;
 
 // Si no se pudo contar, queda el número de antes.
@@ -133,9 +133,11 @@ async function leerMensajesFamilia(){
   if(!document.hidden) marcarMensajesFamilia();
 }
 function soltarEnvioQueLlego(){
-  const { texto } = envioMensajeFamilia, campo = document.getElementById('msj-texto');
+  const { texto, fallo } = envioMensajeFamilia, campo = document.getElementById('msj-texto');
   envioMensajeFamilia = null;
-  if(textoMensajeFamilia.startsWith(texto)) textoMensajeFamilia = textoMensajeFamilia.slice(texto.length).trimStart();
+  if(!fallo) return; // todavía se está mandando: el cuadro ya tiene otro mensaje
+  // Se saca solo si sigue como quedó al fallar: si lo cambió, es otro.
+  if(textoMensajeFamilia === texto || textoMensajeFamilia.startsWith(`${texto}\n`)) textoMensajeFamilia = textoMensajeFamilia.slice(texto.length + 1);
   if(!campo) return;
   campo.value = textoMensajeFamilia;
   alEscribirMensajeFamilia();
@@ -178,6 +180,7 @@ async function enviarMensajeFamilia(){
     return;
   }
   if(envioMensajeFamilia !== envio) return; // una lectura ya lo trajo
+  envio.fallo = true;
   textoMensajeFamilia = textoMensajeFamilia.trim() ? `${texto}\n${textoMensajeFamilia}` : texto;
   const abierto = document.getElementById('msj-texto'); // pudo salir y volver a entrar
   if(!abierto){ toast(`Tu mensaje no se mandó. ${TEXTO_SIN_CONEXION_FAMILIA}`, 'bad'); return; }

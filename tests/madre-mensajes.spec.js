@@ -86,6 +86,25 @@ test('uno que figuraba sin mandar y había llegado: la próxima lectura lo muest
   verificarLimpio(e, RUIDO);
 });
 
+test('si una lectura lo trae antes que la respuesta, lo que está escribiendo queda entero', async ({ page }) => {
+  const e = await abrirAppFamilia(page);
+  await fila(page).click();
+  const real = e.rpc.familia_enviar_mensaje;
+  let soltar;
+  e.rpc.familia_enviar_mensaje = async a => { const r = real(a); await new Promise(ok => { soltar = ok; }); return r; };
+  await escribir(page, 'Si');
+  await expect.poll(() => e.mensajesFamilia.length).toBe(1);
+  await page.locator('#msj-texto').fill('Siempre llega tarde');
+  await page.evaluate(() => leerMensajesFamilia());
+  await expect(globos(page)).toHaveCount(1);
+  await expect(page.locator('#msj-texto')).toHaveValue('Siempre llega tarde');
+  soltar();
+  await expect(page.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+  await expect(globos(page)).toHaveCount(1);
+  await expect(page.locator('#msj-texto')).toHaveValue('Siempre llega tarde');
+  verificarLimpio(e);
+});
+
 test('si falla el conteo al abrir la app, los mensajes se ofrecen igual', async ({ page }) => {
   const e = await abrirAppFamilia(page, { mensajes: [equipo(1, 'Hola')], fallar: p => p.tabla === 'rpc/familia_mensajes_sin_leer' ? { status: 500, message: 'boom' } : undefined });
   await fila(page).click();
