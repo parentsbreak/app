@@ -14,7 +14,7 @@ Primera línea = título; segunda = cuerpo.
 | 24 horas antes | **¡Hola! Mañana tienes un sitting** / [día] a las [hora inicio], en [zona]. |
 | 1 hora antes | **Tu sitting empieza en 1 hora** / [hora inicio], en [zona]. |
 | 15 min antes de salir | Borrado (muchas no salen de su casa). |
-| A la hora de fin prevista | **¿Ya te retiraste del hogar?** / Cuéntanos hasta qué hora estuviste. |
+| A la hora de fin prevista | **¿Ya te fuiste o se extiende?** / Era hasta las 22:00. Cuéntanos cómo sigue. (Paulina, 28/12/2026; de nuevo a la hora hasta la que se extendió) |
 | 30 min después del fin, si no cerró | **Te falta cerrar el sitting** / Cuéntanos hasta qué hora estuviste. Botón "Se extendió el sitting". |
 | Traslado: 30 min después de "Ya los dejé", si no cerró (etapa 11b) | **Te falta cerrar el traslado** / Cuéntanos si hubo algún gasto. |
 | Cambio de horario | **Cambió el horario de tu sitting del [día]** / Ahora es de [hora inicio] a [hora fin]. Mira los detalles. Botones "Ok" / "A esa hora no puedo" (avisa a las admins para buscar a otra). |

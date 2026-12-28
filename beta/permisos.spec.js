@@ -59,6 +59,9 @@ test('el sitting que pasa la medianoche lo ve su niñera y nadie más, y al cerr
     expect((await ve(null)).status).toBe(401);
     // La ficha de la familia y la dirección: solo hasta que cierra el sitting (28/12/2026).
     const rpc = async (nombre, cuerpo) => (await como(CUENTAS.carla))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo });
+    // "Se extiende" (28/12/2026): la niñera del sitting sí; una cuenta que no es la suya, no.
+    expect((await rpc('ninera_extender_sitting', { p_sitting_id: fila.id, p_minutos: 30 })).status).toBe(200);
+    for (const otra of [CUENTAS.admin, CUENTAS.sinAcceso, CUENTAS.madreUno]) expect((await (await como(otra))('/rest/v1/rpc/ninera_extender_sitting', { metodo: 'POST', cuerpo: { p_sitting_id: fila.id, p_minutos: 30 } })).status).toBe(400);
     expect((await rpc('ninera_guardar_ficha_familia', { p_sitting_id: fila.id, p_datos: { alergias: 'Sofía: maní' } })).status).toBe(200);
     expect((await rpc('ninera_ficha_familia', { p_sitting_id: fila.id })).json).toHaveLength(1);
     await exigir(beta, '/rest/v1/sitting_cierres', { metodo: 'POST', cuerpo: { sitting_id: fila.id, ninera_id: ID.nCarla, hora_fin: '23:59' } });

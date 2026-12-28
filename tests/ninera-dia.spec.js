@@ -602,3 +602,113 @@ test.describe('lo demás', () => {
     verificarLimpio(e);
   });
 });
+
+// "Se extiende" (Paulina, 28/12/2026): a la hora de fin se pregunta si ya se fue; si no, los datos siguen a la vista.
+test.describe('"Se extiende"', () => {
+  const conEntre = (extra = []) => { const d = datosBase(); d.sitting_eventos = [{ id: 'e7entre', sitting_id: SID, ninera_id: ID.nAna, tipo: 'entre', minutos: null, creado_en: '2026-10-04T21:00:00.000Z' }, ...extra]; return d; };
+  const extendido = hasta => ({ id: 'e7ext', sitting_id: SID, ninera_id: ID.nAna, tipo: 'extiende', minutos: null, hasta, creado_en: '2026-10-05T01:00:00.000Z' });
+  const boton = (page, texto) => page.locator('.hoja-opciones').getByRole('button', { name: texto });
+
+  test('el aviso de la hora de fin pregunta: "Sí, ya me fui" va al cierre', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:00', datos: conEntre(), ruta: `/ninera/#sitting/${SID}/fin` });
+    await expect(page.locator('h1')).toHaveText('¿Ya te fuiste?');
+    await expect(page.locator('main')).toContainText('Tu sitting en Pocitos era hasta las 22:00.');
+    await page.getByRole('button', { name: 'Sí, ya me fui' }).click();
+    await expect(page.locator('h1')).toHaveText('¿Cómo te fue?');
+    await expect(page.locator('#cierre-hora')).toHaveValue('22:00');
+    expect(rpcs(e, 'ninera_extender_sitting')).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('"Todavía no": cuánto más, el equipo se entera y vuelve al inicio con hasta cuándo; doble toque, una vez', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:02', datos: conEntre(), ruta: `/ninera/#sitting/${SID}/fin` });
+    await expect(page.locator('.hoja-opciones button')).toHaveText(['30 minutos más, hasta las 22:35', '1 hora más, hasta las 23:05', '2 horas más, hasta las 00:05']);
+    e.demoraEscrituras = 300;
+    await boton(page, '1 hora más').dblclick();
+    await expect(tarjeta(page).locator('.dia-estado')).toHaveText('Se extiende hasta las 23:05, más o menos. Le avisamos al equipo.');
+    await expect(tarjeta(page).locator('h2')).toHaveText('Ya llegaste');
+    expect(rpcs(e, 'ninera_extender_sitting')).toEqual([{ p_sitting_id: SID, p_minutos: 60 }]);
+    expect(avisosAdmin(e)).toEqual(['Ana Ficticia se queda hasta las 23:05']);
+    verificarLimpio(e);
+  });
+
+  test('desde la tarjeta, después de "Ya llegué"; antes de llegar no se ofrece', async ({ page }) => {
+    const e = await abrir(page, { hora: '21:30', datos: conEntre() });
+    await expect(tarjeta(page).locator('h2')).toHaveText('Ya llegaste');
+    await tarjeta(page).getByRole('button', { name: 'Se extiende' }).click();
+    await expect(hoja(page).locator('h2')).toHaveText('¿Cuánto más te quedas?');
+    // Todavía no terminó: cuenta desde las 22:00.
+    await boton(page, '30 minutos más, hasta las 22:30').click();
+    await expect(hoja(page).locator('h2')).toHaveCount(0);
+    await expect(tarjeta(page).locator('.dia-estado')).toContainText('Se extiende hasta las 22:30');
+    verificarLimpio(e);
+  });
+
+  test('antes de llegar, la tarjeta no ofrece extender', async ({ page }) => {
+    const e = await abrir(page, { hora: '18:30' });
+    await expect(tarjeta(page).getByRole('button', { name: 'Se extiende' })).toHaveCount(0);
+    verificarLimpio(e);
+  });
+
+  test('a la hora de fin la tarjeta también pregunta', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:10', datos: conEntre() });
+    await expect(tarjeta(page).locator('h2')).toHaveText('¿Ya te fuiste o se extiende?');
+    verificarLimpio(e);
+  });
+
+  test('extendido, pasadas las 3 horas del fin previsto siguen la dirección, la ficha y extender; al irse, la hora de ahora', async ({ page }) => {
+    // Era hasta las 22:00, se extendió hasta las 00:30: a la 01:30 (3 h 30 después del fin previsto) sigue.
+    const e = await abrir(page, { hora: '2026-10-05T01:30', datos: conEntre([extendido('2026-10-05T03:30:00.000Z')]) });
+    await expect(tarjeta(page).getByRole('button', { name: /Ficha/ })).toBeVisible();
+    await expect(tarjeta(page).getByRole('button', { name: 'Se extiende' })).toBeVisible();
+    expect(await page.evaluate(id => sittingsNineraCargados.find(s => s.id === id)?.direccion || null, SID)).toBeTruthy();
+    await abrirCierre(page);
+    await expect(page.locator('#cierre-hora')).toHaveValue('00:30');
+    await expect(page.locator('#cierre-diferencia')).toHaveText('2 h 30 min más de lo previsto (22:00). Terminó al día siguiente.');
+    verificarLimpio(e);
+  });
+
+  test('sin extender, a la 01:30 ya no: el link del aviso va derecho al cierre', async ({ page }) => {
+    const e = await abrir(page, { hora: '2026-10-05T01:30', datos: conEntre(), ruta: `/ninera/#sitting/${SID}/fin` });
+    await expect(page.locator('h1')).toHaveText('¿Cómo te fue?');
+    verificarLimpio(e);
+  });
+
+  test('cerrado o ajeno: el link no ofrece extender', async ({ page }) => {
+    const d = conEntre();
+    d.sitting_cierres = [{ sitting_id: SID, ninera_id: ID.nAna, hora_fin: '22:00:00', creado_en: '2026-10-05T01:00:00.000Z' }];
+    const e = await abrir(page, { hora: '22:10', datos: d, ruta: `/ninera/#sitting/${SID}/fin` });
+    await expect(page.locator('h1')).toHaveText('¡Gracias, Ana!');
+    await page.evaluate(() => irA('#sitting/70000000-0000-4000-8000-0000000000ff/fin'));
+    await expect(page.locator('h1')).toContainText('Hola');
+    verificarLimpio(e);
+  });
+
+  test('si falla, lo dice y deja reintentar, en la pantalla y en la hoja', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:00', datos: conEntre(), ruta: `/ninera/#sitting/${SID}/fin` });
+    e.fallar = ({ tabla }) => tabla === 'rpc/ninera_extender_sitting' ? 'red' : null;
+    await boton(page, '30 minutos más').click();
+    await expect(page.locator('#dia-error-hoja')).toHaveText(FALLA_GUARDAR);
+    await page.evaluate(() => renderInicio());
+    await tarjeta(page).getByRole('button', { name: 'Se extiende' }).click();
+    await boton(page, '30 minutos más').click();
+    await expect(hoja(page).locator('#dia-error-hoja')).toHaveText(FALLA_GUARDAR);
+    e.fallar = null;
+    e.rpc.ninera_extender_sitting = () => { throw errorRpc('ya_paso'); };
+    await boton(page, '30 minutos más').click();
+    await expect(hoja(page).locator('#dia-error-hoja')).toHaveText('Ya pasaron más de 3 horas del final. Si sigues ahí, escríbenos por el chat.');
+    verificarLimpio(e, RUIDO);
+  });
+
+  test('375 px: nada se sale y todo se toca cómodo', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const e = await abrir(page, { hora: '22:00', datos: conEntre(), ruta: `/ninera/#sitting/${SID}/fin` });
+    await expect(page.locator('h1')).toHaveText('¿Ya te fuiste?');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    expect(await bajosParaElDedo(page, 'main button')).toEqual([]);
+    await page.evaluate(() => renderInicio());
+    await expect(tarjeta(page).getByRole('button', { name: 'Se extiende' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    verificarLimpio(e);
+  });
+});

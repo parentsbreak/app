@@ -554,6 +554,9 @@ Avísame cuál preferís y te la confirmo." Cada plantilla se guarda en `app_con
   encuentro la casa" (`no_encuentro`): los dos últimos avisan al instante.
 - Si a los 15 minutos del inicio previsto (puntuales, configurable) no marcó "Ya llegué": aviso a
   admins "no marcó que llegó" con "Contactarla". Los fijos no disparan este aviso (4.10).
+- Desde el 28/12/2026 (Paulina, `20270106_sitting_se_extiende`) el aviso de fin pregunta "¿Ya te fuiste o se extiende?" y abre
+  `#sitting/<id>/fin`. "Se extiende" (30 minutos, 1 o 2 horas; también en la tarjeta) les avisa a las admins, corre las 3 horas de
+  dirección y datos a la hora nueva y a esa hora pregunta de nuevo. No cambia el registro: la hora real sale del cierre.
 - A la hora de fin prevista: push "¿Ya te retiraste del hogar?"; a los 30 min sin cierre, "Te
   falta cerrar el sitting" con "Se extendió el sitting" (abre el cierre con la hora actual).
 - Cierre (`ninera_cerrar_sitting`): "¿Hasta qué hora estuviste?" (hora real, con la diferencia
@@ -790,7 +793,7 @@ Niñera (todos con los textos de `textos.md`, sección 1; cuerpo en "tú"):
 | `pedido:<sn>:cubierto` | a las que dijeron "Puedo" y no fueron elegidas, también si se asignó a mano (mismo trigger, url `#inicio`) | 6 |
 | `pedido:<sn>:cancelado` | a las que dijeron "Puedo", si el pedido se cancela (trigger `solicitudes_al_cancelar`, url `#inicio`; 4.19) | 6 |
 | `sitting:<id>:24h` / `:1h` | puntuales con niñera con app (no fijos) | 7 |
-| `sitting:<id>:fin` | a la hora de fin prevista, sin cierre | 7 |
+| `sitting:<id>:fin` | a la hora de fin prevista, sin cierre (extendido, `:fin:<DDHHMM>` a la hora nueva) | 7 |
 | `sitting:<id>:fin30` | 30 min después, sin cierre (traslado: 30 min después de "Ya los dejé", etapa 11b) | 7 |
 | `sitting:<id>:cambio:<n>` | al cambiar el horario de un sitting futuro | 8 |
 | `sitting:<id>:cancelado` | al cancelar | 8 |

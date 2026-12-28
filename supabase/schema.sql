@@ -2944,10 +2944,12 @@ create table public.sitting_eventos (
   tipo text not null,
   minutos integer,
   creado_en timestamp with time zone default now() not null,
+  hasta timestamp with time zone, -- solo 'extiende' (28/12/2026): hasta cuándo se queda, aproximado
   constraint sitting_eventos_pkey primary key (id),
   constraint sitting_eventos_un_tipo unique (sitting_id, tipo),
-  constraint sitting_eventos_tipo_check check (tipo = any (array['saliendo', 'tarde', 'entre', 'no_abren', 'no_encuentro', 'busque', 'deje', 'no_estan'])),
-  constraint sitting_eventos_minutos_check check ((tipo = 'tarde') = (minutos is not null) and (minutos is null or minutos in (10, 20, 30)))
+  constraint sitting_eventos_tipo_check check (tipo = any (array['saliendo', 'tarde', 'entre', 'no_abren', 'no_encuentro', 'busque', 'deje', 'no_estan', 'extiende'])),
+  constraint sitting_eventos_minutos_check check ((tipo = 'tarde') = (minutos is not null) and (minutos is null or minutos in (10, 20, 30))),
+  constraint sitting_eventos_hasta_check check ((tipo = 'extiende') = (hasta is not null))
 );
 
 -- El cierre: uno por sitting y una sola vez (si se equivocó, avisa por el chat y la admin corrige con
@@ -3037,7 +3039,8 @@ as $function$
   select s.id, s.fecha, s.hora_inicio, s.hora_fin, s.termina_dia_siguiente, s.asignacion_id is not null,
          case when s.tipo = 'traslado' then coalesce(nullif(btrim(sol.zona), ''), f.zona) else f.zona end,
          public.madre_nombre_inicial(coalesce(f.nombre, s.familia_nombre)),
-         coalesce((select jsonb_agg(jsonb_build_object('tipo', e.tipo, 'minutos', e.minutos, 'en', e.creado_en) order by e.creado_en, e.tipo)
+         coalesce((select jsonb_agg(jsonb_build_object('tipo', e.tipo, 'minutos', e.minutos, 'en', e.creado_en)
+                                    || case when e.hasta is null then '{}'::jsonb else jsonb_build_object('hasta', e.hasta) end order by e.creado_en, e.tipo)
                      from public.sitting_eventos e where e.sitting_id = s.id and e.ninera_id = s.ninera_id), '[]'::jsonb),
          c.creado_en, s.tipo,
          case when s.tipo = 'traslado' then nullif(btrim(sol.destino_zona), '') end
@@ -3324,7 +3327,7 @@ create policy comprobantes_ninera_gasto on storage.objects as permissive for all
 -- A la niñera (sittings y traslados con niñera con app, confirmados, sin revisar):
 --   sitting:<id>:24h    de 24 a 23 h antes del inicio (no fijos);
 --   sitting:<id>:1h     de 1 h a 30 min antes del inicio (no fijos);
---   sitting:<id>:fin    a la hora de fin prevista, hasta el recordatorio, si no cerró (solo sittings);
+--   sitting:<id>:fin    a la hora de fin prevista (y de nuevo, con :<día y hora>, a la hora hasta la que se extendió), hasta el recordatorio, si no cerró (solo sittings);
 --   sitting:<id>:fin30  sitting: cierre_recordatorio_min después del fin, hasta 3 h después, si no cerró;
 --                       traslado: cierre_recordatorio_min después de "Ya los dejé", hasta 3 h después, si no cerró.
 -- A las admins:
@@ -3355,6 +3358,7 @@ declare
   v_total integer := 0;
   v_inicio timestamp with time zone;
   v_fin timestamp with time zone;
+  v_vez text;
   v_lugar text;
   v_traslado boolean;
   v_que text;
@@ -3366,6 +3370,7 @@ begin
            exists (select 1 from public.sitting_eventos e where e.sitting_id = s.id and e.tipo = 'entre') as entro,
            exists (select 1 from public.sitting_eventos e where e.sitting_id = s.id) as marco_algo,
            (select e.creado_en from public.sitting_eventos e where e.sitting_id = s.id and e.tipo = 'deje') as dejo_en,
+           (select e.hasta from public.sitting_eventos e where e.sitting_id = s.id and e.tipo = 'extiende') as hasta,
            exists (select 1 from public.sitting_cierres c where c.sitting_id = s.id) as cerro
       from public.sittings_traslados s
       join public.ninieras n on n.id = s.ninera_id
@@ -3414,15 +3419,22 @@ begin
         v_total := v_total + 1;
       end if;
     end if;
+    -- Si se extendió, se pregunta de nuevo a la hora nueva (con su propia clave: la del fin previsto ya se usó).
+    v_vez := '';
+    if not v_traslado and r.hasta is not null and (v_fin is null or r.hasta > v_fin) then
+      v_fin := r.hasta;
+      v_vez := ':' || to_char(v_fin at time zone 'America/Montevideo', 'DDHH24MI');
+    end if;
     if not v_traslado and v_fin is not null and not r.cerro then
       if p_ahora >= v_fin and p_ahora < v_fin + make_interval(mins => v_rec)
-         and public.encolar_aviso('sitting:' || r.id || ':fin', r.ninera_id, null, 'sitting', '¿Ya te retiraste del hogar?',
-               'Cuéntanos hasta qué hora estuviste.', '#sitting/' || r.id || '/cierre', jsonb_build_object('sitting_id', r.id)) then
+         and public.encolar_aviso('sitting:' || r.id || ':fin' || v_vez, r.ninera_id, null, 'sitting', '¿Ya te fuiste o se extiende?',
+               'Era hasta las ' || to_char(v_fin at time zone 'America/Montevideo', 'HH24:MI') || '. Cuéntanos cómo sigue.',
+               '#sitting/' || r.id || '/fin', jsonb_build_object('sitting_id', r.id)) then
         v_total := v_total + 1;
       end if;
       if p_ahora >= v_fin + make_interval(mins => v_rec) and p_ahora < v_fin + interval '3 hours'
-         and public.encolar_aviso('sitting:' || r.id || ':fin30', r.ninera_id, null, 'sitting', 'Te falta cerrar el sitting',
-               'Cuéntanos hasta qué hora estuviste.', '#sitting/' || r.id || '/cierre', jsonb_build_object('sitting_id', r.id)) then
+         and public.encolar_aviso('sitting:' || r.id || ':fin30' || v_vez, r.ninera_id, null, 'sitting', 'Te falta cerrar el sitting',
+               '¿Ya te fuiste o se extendió? Cuéntanos.', '#sitting/' || r.id || '/fin', jsonb_build_object('sitting_id', r.id)) then
         v_total := v_total + 1;
       end if;
     end if;
@@ -3688,7 +3700,7 @@ $function$;
 revoke execute on function public.ficha_familia_campos() from public, anon, authenticated;
 
 -- Los datos de una familia se ven solo mientras la niñera tiene el sitting (Paulina, 28/12/2026): hasta que lo cierra o, si
--- no lo cierra, hasta 3 horas después de su fin (sin hora de fin, hasta las 6 del día siguiente). El mismo corte que
+-- no lo cierra, hasta 3 horas después de su fin o de la hora hasta la que se extendió (sin hora de fin, hasta las 6 del día siguiente). El mismo corte que
 -- sigueDeAyerNinera (ninera/js/dia.js). Interna: la llaman ninera_mis_sittings, ninera_ficha_familia y ninera_guardar_ficha_familia.
 create or replace function public.sitting_a_la_vista(p_s public.sittings_traslados)
 returns boolean
@@ -3697,10 +3709,56 @@ stable
 set search_path to 'public'
 as $function$
   select not exists (select 1 from public.sitting_cierres c where c.sitting_id = p_s.id)
-     and now() < coalesce((p_s.fecha + case when p_s.termina_dia_siguiente then 1 else 0 end) + p_s.hora_fin,
-                          (p_s.fecha + 1) + time '03:00') at time zone 'America/Montevideo' + interval '3 hours'
+     and now() < greatest(coalesce((p_s.fecha + case when p_s.termina_dia_siguiente then 1 else 0 end) + p_s.hora_fin,
+                                   (p_s.fecha + 1) + time '03:00') at time zone 'America/Montevideo',
+                          (select e.hasta from public.sitting_eventos e where e.sitting_id = p_s.id and e.tipo = 'extiende')) + interval '3 hours'
 $function$;
 revoke execute on function public.sitting_a_la_vista(public.sittings_traslados) from public, anon, authenticated;
+
+-- "Se extiende" (Paulina, 28/12/2026): el sitting sigue p_minutos (30, 60 o 120) más allá de ahora o del fin previsto, lo que sea más
+-- tarde, a los 5 minutos de arriba. Vale lo último que dijo: un segundo toque igual no suma, y puede corregirlo o volver a
+-- extender. Solo un sitting suyo, empezado, sin cerrar ni revisar y con los datos todavía a la vista (si no, 3 horas después
+-- del fin podría volver a abrir la dirección). Avisa a las admins. No toca el registro ni la plata: la hora real sale del cierre.
+create or replace function public.ninera_extender_sitting(p_sitting_id uuid, p_minutos integer)
+returns timestamp with time zone
+language plpgsql
+volatile
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_yo uuid := (select public.ninera_actual());
+  v_s public.sittings_traslados;
+  v_fin timestamp with time zone;
+  v_hasta timestamp with time zone;
+begin
+  if v_yo is null then raise exception 'no_autorizada'; end if;
+  if p_minutos is null or p_minutos not in (30, 60, 120) then raise exception 'minutos_invalidos'; end if;
+  select * into v_s from public.sitting_del_dia_ninera(p_sitting_id);
+  if not found or v_s.tipo <> 'sitting' then raise exception 'no_existe'; end if;
+  if exists (select 1 from public.sitting_cierres c where c.sitting_id = v_s.id) then raise exception 'ya_cerrado'; end if;
+  if v_s.revisado_at is not null then raise exception 'ya_revisado'; end if;
+  if v_s.hora_inicio is not null and now() < (v_s.fecha + v_s.hora_inicio) at time zone 'America/Montevideo' then
+    raise exception 'no_empezo';
+  end if;
+  if not public.sitting_a_la_vista(v_s) then raise exception 'ya_paso'; end if;
+
+  v_fin := ((v_s.fecha + case when v_s.termina_dia_siguiente then 1 else 0 end) + v_s.hora_fin) at time zone 'America/Montevideo';
+  v_hasta := to_timestamp(ceil(extract(epoch from greatest(now(), v_fin)) / 300) * 300) + make_interval(mins => p_minutos);
+  insert into public.sitting_eventos (sitting_id, ninera_id, tipo, hasta) values (v_s.id, v_yo, 'extiende', v_hasta)
+  on conflict (sitting_id, tipo) do update set hasta = excluded.hasta, ninera_id = excluded.ninera_id, creado_en = now();
+
+  perform public.encolar_aviso('admin:sitting:' || v_s.id || ':extiende:' || to_char(v_hasta at time zone 'America/Montevideo', 'DDHH24MI'),
+    null, 'todas', 'el_dia',
+    (select nombre from public.ninieras where id = v_yo) || ' se queda hasta las ' || to_char(v_hasta at time zone 'America/Montevideo', 'HH24:MI'),
+    'Se extiende el sitting con ' || coalesce((select f.nombre from public.familias f where f.id = v_s.familia_id), v_s.familia_nombre)
+      || case when v_s.hora_fin is null then '.' else '. Era hasta las ' || to_char(v_s.hora_fin, 'HH24:MI') || '.' end,
+    '?ir=hoy', jsonb_build_object('sitting_id', v_s.id, 'ninera_id', v_yo));
+  return v_hasta;
+end
+$function$;
+revoke execute on function public.ninera_extender_sitting(uuid, integer) from public, anon;
+grant execute on function public.ninera_extender_sitting(uuid, integer) to authenticated;
 
 -- Guardar (o corregir) la ficha de su sitting: de hoy o de anoche, suyo, confirmado, no cancelado y a la vista. Solo los campos
 -- de la ficha (los textos hasta 1.000 caracteres; las casillas true / false); lo vacío no se guarda.

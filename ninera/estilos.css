@@ -626,6 +626,7 @@ body:has(.pantalla-puerta) .franja-notch{background:#FDF0F0;}
 /* La hoja de "Algo pasó": pegada abajo en el celular; más ancho, el cuadro del modal de siempre. */
 .hoja-opciones .btn.ghost.ancho{color:var(--ink);}
 .hoja-olvidos{margin-top:18px;}
+.fin-extiende{margin:30px 0 2px;font-size:20px;font-weight:600;}
 .hoja .error-form{margin:12px 0 0;}
 .hoja .confirmbox{max-height:100%;overflow-y:auto;}
 @media (max-width:540px){

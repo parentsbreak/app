@@ -41,7 +41,8 @@ function anosEntre(desde, hasta) {
 function sittingALaVista(db, s, ms) {
   if ((db.sitting_cierres || []).some(c => c.sitting_id === s.id)) return false;
   const dia = s.hora_fin && !s.termina_dia_siguiente ? s.fecha : sumarDias(s.fecha, 1);
-  return ms < Date.parse(`${dia}T${String(s.hora_fin || '03:00').slice(0, 5)}:00-03:00`) + 3 * 3600000;
+  const extendido = (db.sitting_eventos || []).find(e => e.sitting_id === s.id && e.tipo === 'extiende'); // 20270106_sitting_se_extiende
+  return ms < Math.max(Date.parse(`${dia}T${String(s.hora_fin || '03:00').slice(0, 5)}:00-03:00`), Date.parse(extendido?.hasta) || 0) + 3 * 3600000;
 }
 // madre_nombre_inicial(): "María Pérez" → "María P.", una palabra queda igual, vacío → "la familia".
 function madreNombreInicial(nombre) {

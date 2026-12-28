@@ -182,7 +182,7 @@ paths:
   que las lecciones obligatorias de la base sean las del JSON.
 - `tests/ninera-dia.spec.js` (02/11/2026, etapa 7; el botón que se desliza, 27/12/2026): la tarjeta del día en el inicio de la niñera (desde 3 horas antes, "Estoy saliendo",
   "Voy a llegar tarde" con la demora, los problemas al llegar, "Ya llegué", fijos con solo "Ya llegué", el de ayer sin cerrar, fallas, doble
-  toque) y el cierre (`#sitting/<id>/cierre`: la hora precargada y la diferencia, "Se extendió el sitting", gasto con monto, "¿En qué?" y
+  toque) y el cierre (`#sitting/<id>/cierre`: la hora precargada y la diferencia, "Se extiende" y `#sitting/<id>/fin`, "Se extendió el sitting", gasto con monto, "¿En qué?" y
   foto, cuerpos exactos, medianoche, errores de la base, link del aviso, base sin migrar 'etapa7', escape, sin montos, 390 px).
   `tests/cierre-ninera.spec.js`: el cierre de la niñera en "Cierre de los fijos" ("Sí, terminó [su hora]" con la tarifa, gasto con "¿Quién
   lo paga?", "Ver comprobante", dos admins, cobrado mientras tanto, gasto que falla, precio a mano, "Otra hora", fijo, escape, sin migrar,

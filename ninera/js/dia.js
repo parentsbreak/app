@@ -19,13 +19,13 @@
 // se iban los teléfonos de emergencia, los chicos y "Cómo llegar".)
 function sigueDeAyerNinera(s, ahora = Date.now()){
   if(s.fecha !== sumarDiasISO(todayISO(), -1)) return false;
-  return ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(todayISO(), '03:00')) + 3 * 3600000;
+  return ahora < Math.max(finPrevistoDiaNinera(s) ?? momentoDiaNinera(todayISO(), '03:00'), hastaExtendidoDia(s)) + 3 * 3600000;
 }
 
-// Hasta cuándo ve los datos de la familia: hasta que lo cierra o 3 horas después del fin (sin hora, hasta las 6). El mismo corte
+// Hasta cuándo ve los datos de la familia: hasta que lo cierra o 3 horas después del fin, o de la hora hasta la que se extendió (sin hora, hasta las 6). El mismo corte
 // que sitting_a_la_vista en la base (28/12/2026): pasado eso, la ficha no se ofrece ni se puede guardar.
 function sittingALaVistaNinera(s, ahora = Date.now()){
-  return !s.cerrado_en && ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(sumarDiasISO(s.fecha, 1), '03:00')) + 3 * 3600000;
+  return !s.cerrado_en && ahora < Math.max(finPrevistoDiaNinera(s) ?? momentoDiaNinera(sumarDiasISO(s.fecha, 1), '03:00'), hastaExtendidoDia(s)) + 3 * 3600000;
 }
 
 // Las filas de la última lectura de ninera_mi_dia (la tarjeta y el cierre las buscan por id).
@@ -48,6 +48,9 @@ function inicioDiaNinera(s){ return s.hora_inicio ? momentoDiaNinera(s.fecha, s.
 function finPrevistoDiaNinera(s){
   return s.hora_fin ? momentoDiaNinera(s.termina_dia_siguiente ? sumarDiasISO(s.fecha, 1) : s.fecha, s.hora_fin) : null;
 }
+// Hasta cuándo dijo que se extiende (0: no se extendió), y a qué hora termina entonces (null: sin hora de fin).
+function hastaExtendidoDia(s){ return Date.parse(eventoDiaNinera(s, 'extiende')?.hasta) || 0; }
+function finDiaNinera(s){ return Math.max(finPrevistoDiaNinera(s) || 0, hastaExtendidoDia(s)) || null; }
 // "HH:MM" de un momento, en Montevideo.
 function horaMvdNinera(ms){
   return new Intl.DateTimeFormat('es-UY', { timeZone: 'America/Montevideo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
@@ -157,7 +160,7 @@ const ACCIONES_DIA = {
 // olvidos: lo de "Algo pasó". Un olvido es un paso de más adelante que ya puede marcar aunque se haya salteado el
 // anterior: nunca queda trabada por no haber tocado "Estoy saliendo". Un fijo no tiene "Estoy saliendo" ni problemas (4.10).
 function pasosDiaNinera(s, ahora = Date.now()){
-  const inicio = inicioDiaNinera(s), fin = finPrevistoDiaNinera(s);
+  const inicio = inicioDiaNinera(s), fin = finDiaNinera(s);
   const empezo = s.fecha < todayISO() || inicio == null || ahora >= inicio;
   const termino = fin != null && ahora >= fin;
   const marco = tipo => eventoDiaNinera(s, tipo);
@@ -233,14 +236,16 @@ function htmlTarjetaDia(s, ahora = Date.now()){
     eventoDiaNinera(s, 'no_estan') && 'Avisaste que no están los chicos.',
   ].filter(Boolean);
   const entro = eventoDiaNinera(s, 'entre');
+  const hasta = hastaExtendidoDia(s);
   const direccion = !traslado && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
   const atajos = (direccion ? htmlAtajoDia(ICONO_LLEGAR_DIA, 'Cómo llegar', `abrirComoLlegarNinera(${argJs(s.id)})`) : '')
     + (traslado ? '' : (sittingALaVistaNinera(s, ahora) ? htmlBotonFichaDia(s) : '') + htmlBotonParaSittingDia(s))
     + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
+    + (!traslado && entro && principal === 'padres' && sittingALaVistaNinera(s, ahora) ? htmlAtajoDia(ICONO_EXTIENDE_DIA, 'Se extiende', `abrirExtenderDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
     // Con los chicos a cargo (en la casa o en el auto), los teléfonos a un toque.
     + ((entro || eventoDiaNinera(s, 'busque')) && !eventoDiaNinera(s, 'deje') ? htmlAtajoDia(ICONO_AYUDA_DIA, 'Necesito ayuda', 'abrirUrgenciaGuia({ conChat: true })', ' aria-haspopup="dialog"') : '');
   const horario = ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando;
-  const titulo = ayer ? '' : tituloDiaNinera(s);
+  const titulo = ayer ? '' : tituloDiaNinera(s, ahora);
   return `<section class="dia-hoy" data-sitting="${escaparHtml(s.id)}">
     <h2 class="dia-cuando">${escaparHtml(titulo || horario)}</h2>
     <p class="dia-donde">${titulo ? `<span class="dia-horario">${escaparHtml(horario)}.</span> ` : ''}${s.hora_fin && s.termina_dia_siguiente && !traslado && s.fecha === todayISO() ? 'Termina al día siguiente. ' : ''}${s.fecha < todayISO() && !ayer ? 'Empezó ayer. ' : ''}${htmlDondeDia(s)}</p>
@@ -248,6 +253,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
     <div class="dia-pie">
       ${htmlRecorridoDia(pasos)}
       ${avisado.map(l => `<p class="dia-estado">${escaparHtml(l)} Le avisamos al equipo.</p>`).join('')}
+      ${hasta > ahora ? `<p class="dia-estado">Se extiende hasta las ${horaMvdNinera(hasta)}, más o menos. Le avisamos al equipo.</p>` : ''}
       <div class="dia-botones">${principal ? htmlDeslizaDia(s, principal, ayer) : '<p class="helper">Cuando te vayas, lo marcas desde aquí.</p>'}</div>
       ${traslado ? `<div class="dia-llegar">${htmlComoLlegarDia(s)}</div>` : ''}
       <p class="error-form dia-error" id="dia-error-${escaparHtml(s.id)}" role="alert"></p>
@@ -257,16 +263,17 @@ function htmlTarjetaDia(s, ahora = Date.now()){
 }
 
 // Lo que está pasando, en grande; antes de salir, el horario.
-function tituloDiaNinera(s){
+function tituloDiaNinera(s, ahora = Date.now()){
   const marco = tipo => eventoDiaNinera(s, tipo);
   if(marco('deje')) return 'Ya los dejaste';
   if(marco('busque')) return 'Los chicos van contigo';
-  if(marco('entre')) return 'Ya llegaste';
+  if(marco('entre')) return finDiaNinera(s) && ahora >= finDiaNinera(s) ? '¿Ya te fuiste o se extiende?' : 'Ya llegaste';
   return marco('saliendo') ? 'Vas en camino' : '';
 }
 
 const ICONO_LLEGAR_DIA = '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
 const ICONO_AYUDA_DIA = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>';
+const ICONO_EXTIENDE_DIA = '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>';
 const ICONO_ALGO_DIA = '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4M12 17v.01"/>';
 
 // El botón grande se desliza (maqueta aprobada por Diego, 27/12/2026): un toque sin querer no avisa nada. El nombre para el
@@ -351,10 +358,71 @@ function abrirDemoraDia(id){
     <p class="error-form" id="dia-error-hoja" role="alert"></p>`, { hoja: true });
 }
 
+/* ---- "¿Ya te fuiste o se extiende?" (Paulina, 28/12/2026: los sittings se pueden extender) ----
+   El aviso de la hora de fin abre #sitting/<id>/fin. "Se extiende" pide cuánto más, aproximado: el equipo se entera, la
+   dirección y los teléfonos siguen a la vista y a esa hora se le pregunta otra vez. La hora real sale del cierre. */
+const EXTENSIONES_DIA = [[30, '30 minutos más'], [60, '1 hora más'], [120, '2 horas más']];
+
+// La misma cuenta que ninera_extender_sitting: desde ahora o el fin previsto (lo que sea más tarde), a los 5 minutos de arriba.
+function horaSiExtiende(s, minutos, ahora = Date.now()){
+  return Math.ceil(Math.max(ahora, finPrevistoDiaNinera(s) || 0) / 300000) * 300000 + minutos * 60000;
+}
+function htmlExtenderDia(s){
+  return `<div class="hoja-opciones">${EXTENSIONES_DIA.map(([min, texto]) => `<button type="button" class="btn ghost ancho" onclick="conGuardado(this, ()=>extenderSittingDia(${argJs(s.id)}, ${min}))">${texto}, hasta las ${horaMvdNinera(horaSiExtiende(s, min))}</button>`).join('')}</div>`;
+}
+function abrirExtenderDia(id){
+  const s = diaNinera.find(x => x.id === id);
+  if(!s) return;
+  abrirModalNinera(`<h2 class="modal-titulo">¿Cuánto más te quedas?</h2>
+    <p class="helper">Elige un horario aproximado. Le avisamos al equipo y a esa hora te preguntamos de nuevo.</p>
+    ${htmlExtenderDia(s)}
+    <p class="error-form" id="dia-error-hoja" role="alert"></p>`, { hoja: true });
+}
+async function pantallaFinSitting(id){
+  const s = await abrirSittingDeRuta(id);
+  if(!s) return;
+  // Un traslado, uno ya cerrado o con los datos vencidos no se extiende: el cierre.
+  if(s.tipo === 'traslado' || !sittingALaVistaNinera(s)) return pantallaCierreSitting(id);
+  marcarRuta(`#sitting/${id}/fin`);
+  const fin = finDiaNinera(s);
+  pintar(`<main class="pantalla pantalla-cierre">
+    ${htmlArribaNinera('¿Ya te fuiste?', 'renderInicio()')}
+    <p>${escaparHtml(`Tu sitting${s.zona ? ` en ${s.zona}` : ''}${fin ? ` era hasta las ${horaMvdNinera(fin)}` : ''}.`)}</p>
+    <button type="button" class="btn primary ancho" onclick="pantallaCierreSitting(${argJs(id)})">Sí, ya me fui</button>
+    <h2 class="fin-extiende">Todavía no, se extiende</h2>
+    <p class="helper">Elige un horario aproximado. Le avisamos al equipo y a esa hora te preguntamos de nuevo.</p>
+    ${htmlExtenderDia(s)}
+    <p class="error-form" id="dia-error-hoja" role="alert"></p>
+  </main>`);
+}
+async function extenderSittingDia(id, minutos){
+  const vigente = tomarTurnoNinera();
+  const aviso = document.getElementById('dia-error-hoja');
+  const enHoja = !!aviso?.closest('#modal-ninera');
+  let hasta;
+  try{
+    const { data, error } = await sbn.rpc('ninera_extender_sitting', { p_sitting_id: id, p_minutos: minutos });
+    if(error) throw error;
+    hasta = data;
+  }catch(err){
+    console.error('[el día] al extender', err);
+    avisarFallaGuardadoNinera(() => vigente() && !!aviso?.isConnected, aviso, mensajeErrorDia(err));
+    return;
+  }
+  avisarCambioBajoElDedo();
+  if(enHoja && aviso.isConnected) cerrarModalNinera();
+  toast(`Listo, hasta las ${horaMvdNinera(Date.parse(hasta))}. Le avisamos al equipo.`);
+  if(!vigente()) return; // se fue a otra pantalla mientras guardaba
+  await (rutaActual() === '#inicio' ? cargarTarjetaDia() : renderInicio());
+  avisarCambioBajoElDedo();
+}
+
 // que: 'sitting' o 'traslado' (el texto de los avisos).
 function mensajeErrorDia(err, que = 'sitting'){
   const motivo = err?.message || '';
   if(/no_autorizada/.test(motivo)) return CUENTA_NO_ACTIVA;
+  if(/no_empezo/.test(motivo)) return `Este ${que} todavía no empezó.`;
+  if(/ya_paso/.test(motivo)) return 'Ya pasaron más de 3 horas del final. Si sigues ahí, escríbenos por el chat.';
   if(/ya_cerrado/.test(motivo)) return `Este ${que} ya está cerrado.`;
   if(/ya_revisado/.test(motivo)) return `El equipo ya revisó este ${que}. Si algo no está bien, escríbenos por el chat.`;
   if(/no_existe/.test(motivo)) return `Este ${que} ya no está en tu día. Si algo no está bien, escríbenos por el chat.`;
@@ -401,11 +469,13 @@ async function marcarEventoDia(id, tipo, minutos){
 /* ---- El cierre (#sitting/<id>/cierre) ---- */
 
 // La ruta #sitting/<id>/cierre (el link de los avisos de fin y "Ya me voy"), desde la etapa 8
-// #sitting/<id>/ficha (la ficha de la familia, ficha.js) y desde la 12 #sitting/<id>/guia ("Para este sitting").
+// #sitting/<id>/ficha (la ficha de la familia, ficha.js), desde la 12 #sitting/<id>/guia ("Para este sitting") y
+// #sitting/<id>/fin ("¿Ya te fuiste?", el link de los avisos de fin desde el 28/12/2026).
 function abrirRutaSittingNinera(hash){
-  const m = /^#sitting\/([0-9a-f-]{36})\/(cierre|ficha|guia)$/.exec(hash || '');
+  const m = /^#sitting\/([0-9a-f-]{36})\/(cierre|ficha|guia|fin)$/.exec(hash || '');
   if(!m) return renderInicio();
   if(m[2] === 'guia') return pantallaParaSitting(m[1]);
+  if(m[2] === 'fin') return pantallaFinSitting(m[1]);
   return m[2] === 'ficha' ? pantallaFichaFamilia(m[1]) : pantallaCierreSitting(m[1]);
 }
 
@@ -414,11 +484,15 @@ function abrirRutaSittingNinera(hash){
 // Uno de ayer sin hora de fin: no la sabemos, la pone ella (28/12/2026: la de ahora sumaba toda la mañana).
 function horaInicialCierre(s, ahora = Date.now()){
   if(!s.hora_fin && s.fecha < todayISO() && !sigueDeAyerNinera(s, ahora)) return '';
+  // Se extendió: la de ahora (se está yendo) o, si lo cierra después, hasta la que dijo.
+  const hasta = hastaExtendidoDia(s);
+  if(hasta) return horaMvdNinera(Math.min(ahora, hasta));
   const fin = finPrevistoDiaNinera(s);
   return fin != null && ahora >= fin - 15 * 60000 ? horaCortaNinera(s.hora_fin) : horaMvdNinera(ahora);
 }
 
-async function pantallaCierreSitting(id){
+// El sitting de la ruta, recién leído. null (y ya avisó) si no se pudo leer, ya no está en su día o se fue a otra pantalla.
+async function abrirSittingDeRuta(id){
   const vigente = tomarTurnoNinera();
   let s;
   try{
@@ -426,16 +500,23 @@ async function pantallaCierreSitting(id){
     s = diaNinera.find(x => x.id === id);
   }catch(err){
     console.error('[el día] al abrir el cierre', err);
-    if(!vigente()) return;
+    if(!vigente()) return null;
     toast(FALLA_CARGAR_DIA, 'bad');
     if(rutaActual() !== '#inicio') await renderInicio();
-    return;
+    return null;
   }
-  if(!vigente()) return;
+  if(!vigente()) return null;
   if(diaNineraSinMigrar || !s){
     toast('Este sitting ya no está para cerrar. Si algo no está bien, escríbenos por el chat.', 'bad');
-    return renderInicio();
+    await renderInicio();
+    return null;
   }
+  return s;
+}
+
+async function pantallaCierreSitting(id){
+  const s = await abrirSittingDeRuta(id);
+  if(!s) return;
   marcarRuta(`#sitting/${id}/cierre`);
   if(s.cerrado_en){ borrarBorradorNinera(`cierre:${id}`); return pantallaGraciasCierre(); }
   comprobanteCierreElegido = null;
