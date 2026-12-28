@@ -6,7 +6,7 @@
 // Contra el simulador (tests/support/rpc-ficha.js, la misma regla que la base). Ana tiene un sitting hoy, domingo
 // 04/10/2026, de 18:00 a 22:00 en lo de Familia Prueba Uno (Pocitos). Datos inventados.
 const { test, expect } = require('@playwright/test');
-const { bajosParaElDedo, abrirAppNinera, verificarLimpio } = require('./support/app');
+const { bajosParaElDedo, abrirAppNinera, deslizar, verificarLimpio } = require('./support/app');
 const { errorRpc } = require('./support/rpc-ninera');
 const { ID, datosBase } = require('./support/datos');
 
@@ -50,6 +50,8 @@ async function abrirFicha(page) {
   await tarjetaDia(page).getByRole('button', { name: 'Ficha de la familia' }).click();
   await expect(page.locator('h1')).toHaveText('Ficha de la familia');
 }
+const parte = (page, titulo) => page.locator('.ficha-parte', { has: page.locator('.ficha-parte-titulo', { hasText: titulo }) });
+const abrirParte = (page, titulo) => parte(page, titulo).locator('summary').click();
 
 test.describe('la ficha de la familia', () => {
   test('en la tarjeta del día, debajo de los botones; precargada con la última de la familia, sin las casillas ni quién la hizo', async ({ page }) => {
@@ -58,14 +60,20 @@ test.describe('la ficha de la familia', () => {
     // No se mezcla con los botones de lo que toca según la hora.
     await expect(tarjetaDia(page).locator('.dia-botones button', { hasText: 'Ficha de la familia' })).toHaveCount(0);
     await abrirFicha(page);
-    await expect(page.locator('.aviso-info')).toHaveText('Ya viene con lo que sabemos de la familia. Revisa con los padres que siga igual.');
+    await expect(page.locator('.aviso-info')).toHaveText('La ficha ya está armada. Revisa con los padres que siga igual y toca solo lo que cambió.');
     await expect(page.locator('#ficha-direccion')).toHaveValue('Calle Falsa 123, apto 2');
     await expect(page.locator('#ficha-tel_madre')).toHaveValue('099 000 111');
     await expect(page.locator('#ficha-tel_madre')).toHaveAttribute('type', 'tel');
     await expect(page.locator('#ficha-alergias')).toHaveValue('Maní');
-    await expect(page.locator('#ficha-chicos')).toHaveValue('');
+    // Los chicos no estaban: salen con las edades del sitting y esa parte queda abierta. El resto, cerrado con su resumen.
+    await expect(page.locator('#ficha-chicos')).toHaveValue('Chico 1, 5 años\nChico 2, 3 años');
     await expect(page.locator('#ficha-c_botiquin')).not.toBeChecked();
-    await expect(page.locator('legend')).toHaveText(['La casa', 'Los chicos', 'Contactos', 'Salud', 'Rutina y reglas', 'Antes de que se vayan los padres']);
+    await expect(page.locator('.ficha-parte-titulo')).toHaveText(['Los chicos', 'Teléfonos', 'Salud', 'Rutina y reglas', 'La casa']);
+    await expect(page.locator('.ficha-parte[open] .ficha-parte-titulo')).toHaveText(['Los chicos']);
+    await expect(parte(page, 'Teléfonos').locator('.ficha-resumen')).toHaveText('099 000 111');
+    await expect(parte(page, 'Salud').locator('.ficha-resumen')).toHaveText('Sin completar');
+    await expect(page.locator('legend')).toHaveText(['Antes de que se vayan los padres']);
+    await expect(page.getByRole('button', { name: 'Está todo bien, guardar' })).toBeVisible();
     await expect(page.locator('main')).not.toContainText('Carla');
     expect(e.lecturasRpc.filter(w => w.tabla === 'rpc/ninera_ficha_familia').map(w => w.cuerpo)).toEqual([{ p_sitting_id: SID }]);
     verificarLimpio(e);
@@ -74,42 +82,48 @@ test.describe('la ficha de la familia', () => {
   test('guardar: el cuerpo exacto, "¡Gracias!" y al volver es la suya, con sus casillas', async ({ page }) => {
     const e = await abrir(page);
     await abrirFicha(page);
-    await page.fill('#ficha-chicos', '  Juana, 4 años.  ');
+    await page.getByRole('button', { name: 'Uno menos' }).click();
+    await page.fill('#chico-nombre-0', '  Juana  ');
+    await page.fill('#chico-edad-0', '4');
     await page.fill('#ficha-alergias', '');
     await page.locator('label.chk', { hasText: 'Tengo ubicada una linterna' }).click();
-    await page.getByRole('button', { name: 'Guardar la ficha' }).click();
+    await page.getByRole('button', { name: 'Está todo bien, guardar' }).click();
     await expect(page.locator('.mensaje')).toHaveText('¡Gracias! La ficha quedó guardada.');
     const cuerpo = rpcs(e, 'ninera_guardar_ficha_familia');
     expect(cuerpo).toHaveLength(1);
     expect(cuerpo[0].p_sitting_id).toBe(SID);
     expect(Object.keys(cuerpo[0].p_datos).sort()).toEqual([...CAMPOS, ...CASILLAS].sort());
-    expect(cuerpo[0].p_datos).toMatchObject({ direccion: 'Calle Falsa 123, apto 2', chicos: 'Juana, 4 años.', alergias: '', c_linterna: true, c_botiquin: false });
+    expect(cuerpo[0].p_datos).toMatchObject({ direccion: 'Calle Falsa 123, apto 2', chicos: 'Juana, 4 años', alergias: '', c_linterna: true, c_botiquin: false });
     // La base guarda la de este sitting, sin los vacíos ni las casillas en false; la de Carla queda como estaba.
     const guardada = e.db.fichas_familia.find(f => f.sitting_id === SID);
-    expect(guardada).toMatchObject({ familia_id: ID.fUno, ninera_id: ID.nAna, datos: { direccion: 'Calle Falsa 123, apto 2', tel_madre: '099 000 111', chicos: 'Juana, 4 años.', c_linterna: true } });
+    expect(guardada).toMatchObject({ familia_id: ID.fUno, ninera_id: ID.nAna, datos: { direccion: 'Calle Falsa 123, apto 2', tel_madre: '099 000 111', chicos: 'Juana, 4 años', c_linterna: true } });
     expect(guardada.datos).not.toHaveProperty('alergias');
     expect(e.db.fichas_familia.find(f => f.sitting_id === OTRO_SITTING).datos.alergias).toBe('Maní');
     await page.getByRole('button', { name: 'Volver al inicio' }).click();
     await abrirFicha(page);
-    await expect(page.locator('.aviso-info')).toHaveText('Ya la guardaste a las 17:00. Puedes corregirla hasta mañana.');
+    await expect(page.locator('.aviso-info')).toHaveText('Ya la guardaste a las 17:00. Puedes corregirla hasta que cierres el sitting.');
     await expect(page.locator('#ficha-c_linterna')).toBeChecked();
     await expect(page.locator('#ficha-alergias')).toHaveValue('');
     verificarLimpio(e);
   });
 
-  test('sin ficha anterior de la familia: vacía y sin aviso', async ({ page }) => {
+  test('sin ficha anterior de la familia: solo la dirección y las edades que ya sabemos, sin aviso', async ({ page }) => {
     const e = await abrir(page, { fichas: [] });
     await abrirFicha(page);
+    await expect(page.locator('.ficha-titulo')).toHaveText('Armemos la ficha');
     await expect(page.locator('.aviso-info')).toHaveCount(0);
-    for (const c of CAMPOS) await expect(page.locator(`#ficha-${c}`)).toHaveValue('');
+    const sabidos = { chicos: 'Chico 1, 5 años\nChico 2, 3 años', direccion: e.db.familias.find(f => f.id === ID.fUno).direccion };
+    for (const c of CAMPOS) await expect(page.locator(`#ficha-${c}`)).toHaveValue(sabidos[c] || '');
+    expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ninera-borrador:')))).toEqual([]);
     verificarLimpio(e);
   });
 
   test('errores de la base: texto largo, sitting que ya no está y sin conexión; lo escrito queda', async ({ page }) => {
     const e = await abrir(page);
     await abrirFicha(page);
+    await abrirParte(page, 'La casa');
     await page.fill('#ficha-otros', 'Un perro que se llama Toby.');
-    const guardar = page.getByRole('button', { name: 'Guardar la ficha' });
+    const guardar = page.getByRole('button', { name: 'Está todo bien, guardar' });
     e.rpc.ninera_guardar_ficha_familia = () => { throw errorRpc('texto_largo'); };
     await guardar.click();
     await expect(page.locator('#ficha-error')).toHaveText('Algún dato es demasiado largo: hasta 1.000 caracteres.');
@@ -128,7 +142,7 @@ test.describe('la ficha de la familia', () => {
     const e = await abrir(page);
     await abrirFicha(page);
     e.demoraEscrituras = 400;
-    const guardar = page.getByRole('button', { name: 'Guardar la ficha' });
+    const guardar = page.getByRole('button', { name: 'Está todo bien, guardar' });
     await guardar.click();
     await guardar.click({ force: true, timeout: 500 }).catch(() => {});
     await expect(page.locator('.mensaje')).toHaveText('¡Gracias! La ficha quedó guardada.');
@@ -168,12 +182,110 @@ test.describe('la ficha de la familia', () => {
     verificarLimpio(e);
   });
 
-  test('terminado su sitting ya no ve la ficha de otra niñera; sin ficha, sin la sección', async ({ page }) => {
-    const e = await abrir(page, { hora: '22:30' });
+  test('sin ficha, el detalle va sin la sección', async ({ page }) => {
+    const e = await abrir(page, { fichas: [] });
     await page.locator('#proximos-sittings-lista .sitting-tarjeta', { hasText: '18:00' }).first().click();
     await expect(page.locator('#modal-ninera .detalle-cuando')).toBeVisible();
     await expect(page.locator('#modal-ninera #detalle-ficha')).toHaveCount(0);
     verificarLimpio(e);
+  });
+
+  test('los datos de la familia, solo con el sitting: los padres se atrasan y siguen; cerrado, o 3 horas después del fin, ya no', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:30' });
+    const direccion = e.db.familias.find(f => f.id === ID.fUno).direccion;
+    const leer = () => page.evaluate(async id => {
+      const [s, f] = await Promise.all([sbn.rpc('ninera_mis_sittings'), sbn.rpc('ninera_ficha_familia', { p_sitting_id: id })]);
+      return [s.data.find(x => x.id === id)?.direccion ?? null, f.data.length];
+    }, SID);
+    expect(await leer()).toEqual([direccion, 1]);
+    await page.evaluate(id => irA(`#sitting/${id}/cierre`), SID);
+    await page.locator('input[name="cierre-gasto"][value="no"]').check();
+    await page.getByRole('button', { name: 'Enviar' }).click();
+    await expect(page.locator('h1')).toHaveText('¡Gracias, Ana!');
+    expect(await leer()).toEqual([null, 0]);
+    await page.evaluate(() => renderInicio());
+    await expect(page.locator('#inicio-dia[data-cargada]')).toBeAttached();
+    await expect(page.locator('#proximos-sittings-lista .sitting-tarjeta', { hasText: '18:00' })).toHaveCount(0);
+    await expect(page.locator('main')).not.toContainText(direccion);
+    await page.evaluate(id => irA(`#sitting/${id}/ficha`), SID);
+    await expect(page.locator('main')).not.toContainText('Calle Falsa');
+    verificarLimpio(e);
+  });
+
+  test('sin cerrar, a la mañana siguiente la tarjeta de ayer ya no ofrece la ficha', async ({ page }) => {
+    const e = await abrir(page, { hora: '2026-10-05T09:00' });
+    await expect(tarjetaDia(page).locator('h2')).toContainText('Ayer');
+    await expect(tarjetaDia(page).getByRole('button', { name: 'Ficha de la familia' })).toHaveCount(0);
+    verificarLimpio(e);
+  });
+
+  const llegar = async page => deslizar(tarjetaDia(page).getByRole('button', { name: 'Ya llegué' }));
+
+  test('al marcar "Ya llegué" sin ficha: se abre sola; cuántos chicos, nombre, edad y alergias de cada uno; la siguiente ya la tiene hecha', async ({ page }) => {
+    const e = await abrir(page, { hora: '18:05', fichas: [] });
+    await llegar(page);
+    await expect(page.locator('.ficha-titulo')).toHaveText('¡Llegaste! Armemos la ficha');
+    await expect(page.locator('.ficha-cuantos b')).toHaveText('2');
+    await page.waitForFunction(() => !cambioBajoElDedo);
+    await page.getByRole('button', { name: 'Uno más' }).click();
+    await page.fill('#chico-nombre-0', 'Nico');
+    await page.fill('#chico-alergias-0', 'no tiene');
+    await page.fill('#chico-nombre-1', 'Lola <b>');
+    await page.fill('#chico-alergias-1', 'maní: dar el remedio\ny llamar');
+    await page.fill('#chico-edad-2', '10');
+    await page.locator('#chico-unidad-2').selectOption('meses');
+    await page.getByRole('button', { name: 'Guardar la ficha' }).click();
+    await expect(page.locator('.mensaje')).toHaveText('¡Gracias! La ficha quedó guardada.');
+    const datos = e.db.fichas_familia[0].datos;
+    expect(datos.chicos).toBe('Nico, 5 años\nLola <b>, 3 años\nChico 3, 10 meses');
+    expect(datos.alergias).toBe('Nico: no tiene\nLola <b>: maní: dar el remedio y llamar');
+    verificarLimpio(e);
+  });
+
+  test('una ficha completa: todo cerrado con su resumen; al abrir los chicos están uno por uno', async ({ page }) => {
+    const e = await abrir(page, { fichas: [fichaDeCarla({ chicos: 'Juana, 4 años\nFelipe, 10 meses', alergias: 'Juana: maní' })] });
+    await abrirFicha(page);
+    await expect(page.locator('.ficha-parte[open]')).toHaveCount(0);
+    await expect(parte(page, 'Los chicos').locator('.ficha-resumen')).toHaveText('Juana, 4 años, Felipe, 10 meses. Alergias: Juana: maní');
+    await abrirParte(page, 'Los chicos');
+    await expect(page.locator('.ficha-chico')).toHaveCount(2);
+    await expect(page.locator('#chico-alergias-0')).toHaveValue('maní');
+    await expect(page.locator('#chico-unidad-1')).toHaveValue('meses');
+    // Sacar uno sin querer y volver a ponerlo no pierde lo suyo.
+    await page.getByRole('button', { name: 'Uno menos' }).click();
+    await expect(page.locator('#ficha-chicos')).toHaveValue('Juana, 4 años');
+    await page.getByRole('button', { name: 'Uno más' }).click();
+    await expect(page.locator('#ficha-chicos')).toHaveValue('Juana, 4 años\nFelipe, 10 meses');
+    verificarLimpio(e);
+  });
+
+  test('lo escrito a mano en una ficha vieja no se toca: queda como texto', async ({ page }) => {
+    const e = await abrir(page, { fichas: [fichaDeCarla({ chicos: 'Dos, 3 y 5', alergias: 'El más chico: huevo' })] });
+    await abrirFicha(page);
+    await abrirParte(page, 'Los chicos');
+    await expect(page.locator('#ficha-chicos')).toBeVisible();
+    await expect(page.locator('#ficha-lista-chicos')).toBeHidden();
+    await page.getByRole('button', { name: 'Está todo bien, guardar' }).click();
+    await expect(page.locator('.mensaje')).toHaveText('¡Gracias! La ficha quedó guardada.');
+    expect(e.db.fichas_familia.find(f => f.sitting_id === SID).datos).toMatchObject({ chicos: 'Dos, 3 y 5', alergias: 'El más chico: huevo' });
+    verificarLimpio(e);
+  });
+
+  test('al marcar "Ya llegué" con la ficha ya hecha, o si no se puede leer: sigue en el inicio; "Más tarde" vuelve', async ({ page }) => {
+    const e = await abrir(page, { hora: '18:05' });
+    e.fallar = ({ tabla }) => tabla === 'rpc/ninera_ficha_familia' ? 'red' : null;
+    await llegar(page);
+    await expect(tarjetaDia(page).locator('h2')).toHaveText('Ya llegaste');
+    await expect(page.locator('main')).toHaveClass(/pantalla-inicio/);
+    e.fallar = null;
+    await page.evaluate(id => proponerFichaAlLlegar(id), SID);
+    await expect(page.locator('main')).toHaveClass(/pantalla-inicio/);
+    e.db.fichas_familia = [];
+    await page.evaluate(id => proponerFichaAlLlegar(id), SID);
+    await page.waitForFunction(() => !cambioBajoElDedo);
+    await page.getByRole('button', { name: 'Más tarde' }).click();
+    await expect(tarjetaDia(page).locator('h2')).toHaveText('Ya llegaste');
+    verificarLimpio(e, RUIDO);
   });
 
   test('base sin la migración de la etapa 8: ni botón de la ficha ni tarjeta de cambios, y el detalle sin la ficha', async ({ page }) => {

@@ -47,7 +47,7 @@ const claveBorradorNinera = que => `${PREFIJO_BORRADOR_NINERA}${nineraIdSesion}:
 function leerCamposNinera(raiz){
   const v = {};
   raiz.querySelectorAll('input, textarea').forEach(el => {
-    if(el.type === 'file') return;
+    if(el.type === 'file' || el.dataset.dato) return; // data-dato: arma otra casilla (los chicos de la ficha), que es la que cuenta
     if(el.type === 'radio'){ if(el.checked) v[`radio:${el.name}`] = el.value; }
     else if(el.id) v[el.id] = el.type === 'checkbox' ? el.checked : el.value;
   });

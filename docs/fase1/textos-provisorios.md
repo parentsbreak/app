@@ -325,15 +325,15 @@ Panel (voseo, PROVISORIOS):
 App de niñeras (tú, PROVISORIOS salvo los de textos.md 5, que van tal cual):
 - Rediseño (27/12/2026), reemplaza la tarjeta de abajo y la del traslado (etapa 11b): "[18:00] a [22:00]" (traslado: "A las [18:00]");
   "Sitting en [zona], con [chicos]. Familia de [nombre e inicial]." ("Ayer, [18:00] a [22:00]", "Termina al día siguiente.", "Traslado de
-  [zona] a [zona]..."). Recorrido: Salir / Salí, Entrar / Entré, Cerrar; traslado: Buscarlos / Los busqué, Dejarlos / Los dejé, con la
+  [zona] a [zona]..."). Recorrido: Salir / Salí, Llegar / Llegué, Irme; traslado: Buscarlos / Los busqué, Dejarlos / Los dejé, con la
   hora de lo hecho. "Algo pasó": "Le avisamos al equipo al instante." y "Si te olvidaste de marcar un paso:". Entró antes de la hora:
-  "Cuando lleguen los padres, lo cierras desde aquí." Accesos: "Ficha de la familia" (Alergias, sueño, comidas) y "Para este sitting"
+  "Cuando te vayas, lo marcas desde aquí." Accesos: "Ficha de la familia" (Alergias, sueño, comidas) y "Para este sitting"
   (Según la edad, 911). Pedidos: "Pedidos para responder", "[20:00] a [23:00] en [zona]". "Familia: X" pasa a "Familia de X" en toda
   la app de niñeras.
 - Tarjeta del inicio (desde 3 horas antes): "Sitting de hoy" / "Sitting de ayer", "[18:00] a [22:00], en [zona]", "Familia: [nombre e
   inicial]". Lo marcado: "Saliste a las [hh:mm].", "Avisaste que llegas [20 min] tarde. Le avisamos al equipo.", "Avisaste que no te
   abren. Le avisamos al equipo.", "Avisaste que no encuentras la casa. Le avisamos al equipo.", "Entraste a las [hh:mm]." Botones de
-  textos.md 5 y "Llegaron los padres". Falla al leer: "No pudimos cargar tu sitting de hoy. Revisa tu conexión a internet y vuelve a
+  textos.md 5 y "Ya me voy". Falla al leer: "No pudimos cargar tu sitting de hoy. Revisa tu conexión a internet y vuelve a
   intentar." con "Reintentar".
 - Errores: "Este sitting ya está cerrado.", "El equipo ya revisó este sitting. Si algo no está bien, escríbenos por el chat.", "Este
   sitting ya no está en tu día. Si algo no está bien, escríbenos por el chat."
@@ -381,10 +381,12 @@ Avisos a las admins (voseo, PROVISORIOS):
 
 App de niñeras (tú, PROVISORIOS salvo "Repásala con los padres antes de que se vayan.", que es de textos.md 5):
 - Tarjeta del día: botón "Ficha de la familia" y debajo "Repásala con los padres antes de que se vayan."
-- Pantalla "Ficha de la familia": los campos y las casillas de la guía original con sus textos (grupos "La casa", "Los chicos",
-  "Contactos", "Salud", "Rutina y reglas", "Antes de que se vayan los padres"). Ayuda de Alergias: "Si no tiene: no tiene".
-  Precargada con la de otra niñera: "Ya viene con lo que sabemos de la familia. Revisa con los padres que siga igual." Ya guardada
-  por ella: "Ya la guardaste a las [hora]. Puedes corregirla hasta mañana." Botón "Guardar la ficha". Al guardar: "¡Gracias! La
+- Pantalla "Ficha de la familia" (28/12/2026): partes que se abren ("Los chicos", "Teléfonos", "Salud", "Rutina y reglas", "La casa"),
+  con lo cargado o "Sin completar". Sin ficha: "¡Llegaste! Armemos la ficha" / "Armemos la ficha", "Pregúntales a los padres antes de
+  que se vayan. Empieza por los chicos: el resto, si hay tiempo. La próxima niñera ya la tiene hecha.", "¿Cuántos chicos hay?",
+  "Nombre", "Edad", "Años o meses", "Alergias, y qué hacer si hay una reacción", "Más tarde". Las casillas, en "Antes de que se vayan los padres". Ayuda de Alergias: "Si no tiene: no tiene".
+  Precargada con la de otra niñera: "La ficha ya está armada. Revisa con los padres que siga igual y toca solo lo que cambió." y el botón "Está todo bien, guardar". Ya guardada
+  por ella: "Ya la guardaste a las [hora]. Puedes corregirla hasta que cierres el sitting." Botón "Guardar la ficha". Al guardar: "¡Gracias! La
   ficha quedó guardada." Errores: "Algún dato es demasiado largo: hasta 1.000 caracteres.", "Este sitting ya no está en tu día. Si
   algo no está bien, escríbenos por el chat.", "No pudimos guardar la ficha. Revisa tu conexión a internet y vuelve a intentar.",
   "No pudimos cargar la ficha de la familia. Revisa tu conexión a internet y vuelve a intentar."

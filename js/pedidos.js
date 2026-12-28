@@ -2322,7 +2322,7 @@ function compartirCvsPerfiles(){
 /* ================= EL DÍA DEL SITTING (fase 1, etapa 7, 02/11/2026) =================
    "Sitting en curso" en Hoy (decisiones.md 6.4): los sittings de hoy (y los de anoche que siguen) de niñeras con
    app donde algo no está bien y la niñera todavía no entró: va a llegar tarde, está afuera y no le abren, no
-   encuentra la casa o, en un puntual, pasaron 15 minutos del inicio sin "Ya entré". "Contactarla" abre WhatsApp a
+   encuentra la casa o, en un puntual, pasaron 15 minutos del inicio sin "Ya llegué". "Contactarla" abre WhatsApp a
    su celular. Los avisos de esos casos traen "?ir=hoy&sitting=<id>" y esa fila queda marcada. Una lectura de los
    sittings y otra (en paralelo) de sus eventos, sus cierres y las niñeras. Sin la migración (las tablas no existen)
    o si algo falla, no aparece: es un atajo y lo demás de Hoy sigue. Sin Realtime: se lee al abrir Hoy (los avisos

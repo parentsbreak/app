@@ -1,10 +1,13 @@
 // App de niñeras (fase 1, etapa 8, 02/11/2026): la ficha de la familia y los cambios de horario (decisiones.md 6.5,
 // textos.md 5). Textos en "tú".
 // - La ficha: desde la tarjeta del día ("Ficha de la familia", #sitting/<id>/ficha), opcional, se repasa con los
-//   padres antes de que se vayan. Viene precargada con la última ficha de esa familia (de cualquier niñera, sin
-//   decir cuál) y la base la guarda por sitting (ninera_guardar_ficha_familia): lo que escribe la niñera nunca pisa
-//   la ficha de la familia del panel. La siguiente niñera la ve en el detalle del sitting y en "¡Quedaste
-//   seleccionada!" desde que queda confirmada hasta el fin de su sitting (ninera_ficha_familia decide qué ve).
+//   padres antes de que se vayan. La arma la primera niñera (Paulina, 28/12/2026): si la familia no tiene, se abre sola
+//   al marcar "Ya llegué", con los chicos primero (cuántos, nombre, edad y alergias). A la siguiente le llega completa,
+//   con las partes cerradas y su resumen, sin decir de quién: solo cambia lo que haga falta. La base la guarda por
+//   sitting (ninera_guardar_ficha_familia): lo que escribe la niñera nunca pisa la ficha de la familia del panel. Se ve
+//   desde que queda confirmada hasta que cierra su sitting, o 3 horas después del fin (ninera_ficha_familia decide).
+// - Los chicos se guardan como texto en los mismos campos de siempre, un renglón por chico ("Sofía, 3 años" en chicos,
+//   "Sofía: maní" en alergias): el panel los lee igual. Lo que no se entiende así (una ficha vieja) queda como texto.
 // - Los cambios de horario: una tarjeta por cada uno sin responder ("Ok" / "A esa hora no puedo",
 //   ninera_responder_cambio), arriba del inicio. #cambio/<id> es el link del aviso. "No puedo" le avisa al equipo
 //   (lo manda la base); el registro no cambia: decide una admin.
@@ -49,9 +52,146 @@ function htmlBotonFichaDia(s){
     `pantallaFichaFamilia(${argJs(s.id)})`);
 }
 
+// Al marcar "Ya llegué" (dia.js): si nadie armó la ficha de esta familia, se abre sola. Si ya está, no se la hace repetir.
+// Es una ayuda: si no se puede leer, o ya se fue a otra pantalla, no molesta (el botón de la ficha sigue en la tarjeta).
+async function proponerFichaAlLlegar(id){
+  const s = diaNinera.find(x => x.id === id);
+  if(!s || s.tipo === 'traslado' || etapa8NineraSinMigrar) return;
+  let ficha;
+  try{ ficha = await leerFichaFamiliaNinera(id); }
+  catch(err){ console.error('[ficha] al llegar', err); return; }
+  if(ficha || etapa8NineraSinMigrar || rutaActual() !== '#inicio' || document.getElementById('modal-ninera')) return;
+  await pantallaFichaFamilia(id, { alLlegar: true });
+}
+
+/* ---- Los chicos de la ficha, uno por uno ---- */
+
+const MAXIMO_CHICOS_FICHA = 10;
+const SIN_NOMBRE_FICHA = /^Chico \d+$/;
+// Los de la ficha abierta: [{ nombre, edad, unidad, alergias }]. Los que se sacan con "−" quedan al final por si fue sin querer.
+let chicosFicha = [];
+let cuantosChicosFicha = 0;
+
+const nombreChicoFicha = (c, i) => c.nombre.replace(/[\s,:.]+/g, ' ').trim() || `Chico ${i + 1}`;
+function edadChicoFicha(c){
+  const n = parseInt(c.edad, 10);
+  return Number.isFinite(n) ? `${n} ${c.unidad === 'meses' ? (n === 1 ? 'mes' : 'meses') : (n === 1 ? 'año' : 'años')}` : '';
+}
+// Uno solo y vacío es que todavía no escribió nada; con dos o más, cuántos son ya es un dato.
+function textoChicosFicha(chicos){
+  if(chicos.length === 1 && !chicos[0].nombre.trim() && !edadChicoFicha(chicos[0]) && !chicos[0].alergias.trim()) return '';
+  return chicos.map((c, i) => [nombreChicoFicha(c, i), edadChicoFicha(c)].filter(Boolean).join(', ')).join('\n');
+}
+function textoAlergiasFicha(chicos){
+  return chicos.map((c, i) => c.alergias.trim() ? `${nombreChicoFicha(c, i)}: ${c.alergias.replace(/\s+/g, ' ').trim()}` : '').filter(Boolean).join('\n');
+}
+// Del texto a los chicos. null si algún renglón no es "nombre, edad": ahí se deja el texto tal cual, sin adivinar.
+function leerChicosFicha(texto){
+  const renglones = String(texto || '').split(/\n|\.(?=\s|$)/).map(t => t.trim()).filter(Boolean);
+  if(!renglones.length || renglones.length > MAXIMO_CHICOS_FICHA) return null;
+  const chicos = renglones.map(t => {
+    const m = /^([\p{L}'’ -]+|Chico \d+)(?:, ?(\d{1,2}) (años?|mes|meses))?$/u.exec(t);
+    // Sin edad, solo si parece un nombre ("Dos" o "un bebé y su hermana" no lo son).
+    if(!m || (!m[2] && !SIN_NOMBRE_FICHA.test(t) && (!/^\p{Lu}/u.test(t) || t.split(' ').length > 3 || / y |^(una?|dos|tres|cuatro|cinco)\b/i.test(t)))) return null;
+    return { nombre: SIN_NOMBRE_FICHA.test(m[1]) ? '' : m[1].trim(), edad: m[2] || '', unidad: /^mes/.test(m[3] || '') ? 'meses' : 'años', alergias: '' };
+  });
+  return chicos.includes(null) ? null : chicos;
+}
+// Reparte las alergias entre los chicos. false si algún renglón no es de uno de ellos: una alergia nunca se pierde.
+function repartirAlergiasFicha(texto, chicos){
+  const alergias = chicos.map(() => '');
+  for(const t of String(texto || '').split('\n').map(x => x.trim()).filter(Boolean)){
+    const corte = t.indexOf(': ');
+    const i = corte < 0 ? -1 : chicos.findIndex((c, n) => nombreChicoFicha(c, n) === t.slice(0, corte) && !alergias[n]);
+    if(i < 0) return false;
+    alergias[i] = t.slice(corte + 2);
+  }
+  chicos.forEach((c, i) => { c.alergias = alergias[i]; });
+  return true;
+}
+// Las edades que ya sabemos del sitting (ninera_mis_sittings), para no volver a preguntarlas.
+function chicosDelSittingFicha(r){
+  return [
+    ...(r?.edades_meses || []).map(m => m < 24 ? { edad: String(m), unidad: 'meses' } : { edad: String(Math.floor(m / 12)), unidad: 'años' }),
+    ...(r?.edades_anios || []).map(a => ({ edad: String(a), unidad: 'años' })),
+  ].slice(0, MAXIMO_CHICOS_FICHA).map(c => ({ nombre: '', alergias: '', ...c }));
+}
+
+// Arma los chicos desde los dos textos (al abrir, y al volver un borrador). Lo que no se entiende queda como cuadro de texto.
+function armarChicosFicha(porDefecto = []){
+  const texto = document.getElementById('ficha-chicos'), alergias = document.getElementById('ficha-alergias');
+  const chicos = texto.value.trim() ? leerChicosFicha(texto.value) : porDefecto.length ? porDefecto : [{ nombre: '', edad: '', unidad: 'años', alergias: '' }];
+  const repartidas = !!chicos && repartirAlergiasFicha(alergias.value, chicos);
+  chicosFicha = chicos || [];
+  cuantosChicosFicha = chicosFicha.length;
+  const caja = document.getElementById('ficha-lista-chicos');
+  caja.hidden = !chicos;
+  caja.dataset.alergias = repartidas ? '1' : '';
+  texto.closest('.field').hidden = !!chicos;
+  alergias.closest('.field').hidden = repartidas;
+  if(chicos) pintarChicosFicha();
+}
+function pintarChicosFicha(){
+  const caja = document.getElementById('ficha-lista-chicos'), conAlergias = !!caja.dataset.alergias;
+  caja.innerHTML = `<div class="ficha-cuantos" role="group" aria-label="Cuántos chicos hay">
+      <span class="ficha-cuantos-titulo">¿Cuántos chicos hay?</span>
+      <button type="button" aria-label="Uno menos" onclick="cambiarCuantosChicos(-1)"${cuantosChicosFicha <= 1 ? ' disabled' : ''}>−</button>
+      <b aria-live="polite">${cuantosChicosFicha}</b>
+      <button type="button" aria-label="Uno más" onclick="cambiarCuantosChicos(1)"${cuantosChicosFicha >= MAXIMO_CHICOS_FICHA ? ' disabled' : ''}>+</button>
+    </div>
+    ${chicosFicha.slice(0, cuantosChicosFicha).map((c, i) => `<div class="ficha-chico" role="group" aria-label="Chico ${i + 1}">
+      <div class="field"><label for="chico-nombre-${i}">Nombre${cuantosChicosFicha > 1 ? ` del chico ${i + 1}` : ''}</label>
+        <input type="text" id="chico-nombre-${i}" data-chico="${i}" data-dato="nombre" maxlength="40" autocomplete="off" value="${escaparHtml(c.nombre)}"></div>
+      <div class="ficha-edad">
+        <div class="field"><label for="chico-edad-${i}">Edad</label>
+          <input type="text" inputmode="numeric" id="chico-edad-${i}" data-chico="${i}" data-dato="edad" maxlength="2" autocomplete="off" value="${escaparHtml(c.edad)}"></div>
+        <div class="field"><label for="chico-unidad-${i}">Años o meses</label>
+          <select id="chico-unidad-${i}" data-chico="${i}" data-dato="unidad">${['años', 'meses'].map(u => `<option${c.unidad === u ? ' selected' : ''}>${u}</option>`).join('')}</select></div>
+      </div>
+      ${conAlergias ? `<div class="field"><label for="chico-alergias-${i}">Alergias, y qué hacer si hay una reacción</label>
+        <textarea id="chico-alergias-${i}" data-chico="${i}" data-dato="alergias" rows="2" maxlength="300" placeholder="Si no tiene: no tiene">${escaparHtml(c.alergias)}</textarea></div>` : ''}
+    </div>`).join('')}`;
+  pasarChicosFicha();
+}
+// De los chicos a los dos textos, que son lo que se guarda (y lo que cuida el borrador).
+function pasarChicosFicha(){
+  const caja = document.getElementById('ficha-lista-chicos');
+  if(!caja || caja.hidden) return;
+  const chicos = chicosFicha.slice(0, cuantosChicosFicha);
+  document.getElementById('ficha-chicos').value = textoChicosFicha(chicos);
+  if(caja.dataset.alergias) document.getElementById('ficha-alergias').value = textoAlergiasFicha(chicos);
+}
+function cambiarCuantosChicos(cuanto){
+  cuantosChicosFicha = Math.min(MAXIMO_CHICOS_FICHA, Math.max(1, cuantosChicosFicha + cuanto));
+  while(chicosFicha.length < cuantosChicosFicha) chicosFicha.push({ nombre: '', edad: '', unidad: 'años', alergias: '' });
+  pintarChicosFicha();
+  const caja = document.getElementById('ficha-lista-chicos');
+  caja.dispatchEvent(new Event('input', { bubbles: true })); // el borrador y el resumen
+  // El botón se volvió a pintar: el foco sigue en el mismo (o en el otro, si quedó apagado).
+  const [menos, mas] = caja.querySelectorAll('.ficha-cuantos button');
+  (cuanto < 0 ? (menos.disabled ? mas : menos) : (mas.disabled ? menos : mas)).focus({ preventScroll: true });
+}
+
+/* ---- La pantalla ---- */
+
+// Lo que dice cada parte cerrada: lo que ya está cargado, o que falta.
+function resumenParteFicha(campos){
+  const valores = campos.map(c => {
+    const v = document.getElementById(`ficha-${c.clave}`)?.value.trim();
+    return v && c.clave === 'alergias' ? `Alergias: ${v}` : v;
+  }).filter(Boolean);
+  return valores.length ? valores.map(v => v.replace(/\s*\n\s*/g, ', ').replace(/\.$/, '')).join('. ') : 'Sin completar';
+}
+function pintarResumenesFicha(){
+  GRUPOS_FICHA_FAMILIA.forEach(([, campos], i) => {
+    const parte = document.getElementById(`ficha-parte-${i}`);
+    if(parte) parte.querySelector('.ficha-resumen').textContent = resumenParteFicha(campos);
+  });
+}
+
 // #sitting/<id>/ficha: el formulario, precargado. Las casillas son de lo que revisó ella en este sitting: solo se
 // precargan de su propia ficha, nunca de la de otra niñera.
-async function pantallaFichaFamilia(id){
+async function pantallaFichaFamilia(id, { alLlegar = false } = {}){
   marcarRuta(`#sitting/${id}/ficha`);
   const vigente = tomarTurnoNinera();
   // Con salida desde el principio: con internet colgada quedaba en "Cargando…" sin poder volver (28/12/2026).
@@ -74,8 +214,11 @@ async function pantallaFichaFamilia(id){
     pintarMensajeNinera(SITTING_FUERA_DEL_DIA, '<button type="button" class="btn primary ancho" onclick="renderInicio()">Volver al inicio</button>');
     return;
   }
-  const datos = ficha ? ficha.datos : {};
+  const datos = { ...(ficha ? ficha.datos : {}) };
   const propia = !!(ficha && ficha.es_de_este_sitting);
+  const delSitting = sittingsNineraCargados.find(x => x.id === id);
+  // La primera ficha de la familia ya sale con la dirección del sitting.
+  if(!ficha && delSitting?.direccion) datos.direccion = delSitting.direccion;
   const campo = c => {
     const valor = typeof datos[c.clave] === 'string' ? datos[c.clave] : '';
     const idCampo = `ficha-${c.clave}`;
@@ -84,23 +227,46 @@ async function pantallaFichaFamilia(id){
       : `<input type="${c.tel ? 'tel' : 'text'}" id="${idCampo}" maxlength="${LARGO_MAXIMO_FICHA}" autocomplete="off" value="${escaparHtml(valor)}"${c.ayuda ? ` placeholder="${escaparHtml(c.ayuda)}"` : ''}>`;
     return `<div class="field"><label for="${idCampo}">${escaparHtml(c.etiqueta)}</label>${control}</div>`;
   };
+  // Los chicos y las alergias, abiertos mientras falten; el resto se abre de a uno.
+  const abierta = i => i === 0 && !(datos.chicos && datos.alergias);
   pintar(`<main class="pantalla pantalla-ficha">
     ${htmlArribaNinera('Ficha de la familia', 'renderInicio()')}
-    <p class="helper">Repásala con los padres antes de que se vayan.${s.madre ? ` ${escaparHtml(textoFamiliaNinera(s.madre).replace(/\.$/, ''))}.` : ''}</p>
-    ${ficha && !propia ? '<p class="aviso-info">Ya viene con lo que sabemos de la familia. Revisa con los padres que siga igual.</p>' : ''}
-    ${propia ? `<p class="aviso-info">Ya la guardaste a las ${escaparHtml(horaMvdNinera(Date.parse(ficha.actualizada_en)))}. Puedes corregirla hasta mañana.</p>` : ''}
-    ${GRUPOS_FICHA_FAMILIA.map(([titulo, campos]) => `<fieldset class="grupo">
-      <legend>${escaparHtml(titulo)}</legend>
+    ${ficha ? '' : `<h2 class="ficha-titulo">${alLlegar ? '¡Llegaste! Armemos la ficha' : 'Armemos la ficha'}</h2>`}
+    <p class="helper">${ficha ? 'Repásala con los padres antes de que se vayan.' : 'Pregúntales a los padres antes de que se vayan. Empieza por los chicos: el resto, si hay tiempo. La próxima niñera ya la tiene hecha.'}${s.madre ? ` ${escaparHtml(textoFamiliaNinera(s.madre).replace(/\.$/, ''))}.` : ''}</p>
+    ${ficha && !propia ? '<p class="aviso-info">La ficha ya está armada. Revisa con los padres que siga igual y toca solo lo que cambió.</p>' : ''}
+    ${propia ? `<p class="aviso-info">Ya la guardaste a las ${escaparHtml(horaMvdNinera(Date.parse(ficha.actualizada_en)))}. Puedes corregirla hasta que cierres el sitting.</p>` : ''}
+    <div class="ficha-partes">
+    ${GRUPOS_FICHA_FAMILIA.map(([titulo, campos], i) => `<details class="ficha-parte" id="ficha-parte-${i}"${abierta(i) ? ' open' : ''}>
+      <summary><span class="ficha-parte-titulo">${escaparHtml(titulo)}</span><span class="ficha-resumen"></span>${iconoNinera('<path d="m6 9 6 6 6-6"/>')}</summary>
+      ${i === 0 ? '<div id="ficha-lista-chicos"></div>' : ''}
       ${campos.map(campo).join('')}
-    </fieldset>`).join('')}
+    </details>`).join('')}
+    </div>
     <fieldset class="grupo">
       <legend>Antes de que se vayan los padres</legend>
       ${CASILLAS_FICHA_FAMILIA.map(([clave, texto]) => `<label class="chk"><input type="checkbox" id="ficha-${clave}"${propia && datos[clave] === true ? ' checked' : ''}> ${escaparHtml(texto)}</label>`).join('')}
     </fieldset>
     <p class="error-form" id="ficha-error" role="alert"></p>
-    <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>guardarFichaFamilia(${argJs(id)}))">Guardar la ficha</button>
+    <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>guardarFichaFamilia(${argJs(id)}))">${ficha && !propia ? 'Está todo bien, guardar' : 'Guardar la ficha'}</button>
+    ${alLlegar ? '<button type="button" class="link-boton" onclick="renderInicio()">Más tarde</button>' : ''}
   </main>`);
-  cuidarLoEscritoNinera(`ficha:${id}`);
+  if(alLlegar) avisarCambioBajoElDedo();
+  armarChicosFicha(propia ? [] : chicosDelSittingFicha(delSitting));
+  document.getElementById('ficha-lista-chicos').addEventListener('input', ev => {
+    const { chico, dato } = ev.target.dataset;
+    if(dato) chicosFicha[chico][dato] = ev.target.value;
+    pasarChicosFicha();
+  });
+  const alAbrir = leerCamposNinera(document.querySelector('main.pantalla'));
+  cuidarLoEscritoNinera(`ficha:${id}`, () => {
+    armarChicosFicha();
+    // Lo que había quedado sin guardar, a la vista.
+    GRUPOS_FICHA_FAMILIA.forEach(([, campos], i) => {
+      if(campos.some(c => document.getElementById(`ficha-${c.clave}`).value !== alAbrir[`ficha-${c.clave}`])) document.getElementById(`ficha-parte-${i}`).open = true;
+    });
+  });
+  pintarResumenesFicha();
+  document.querySelector('.ficha-partes').addEventListener('input', pintarResumenesFicha);
 }
 
 function mensajeErrorFicha(err){

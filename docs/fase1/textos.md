@@ -57,10 +57,10 @@ Primera línea = título; segunda = cuerpo.
 ## 5. Pantallas de la niñera: el día y después
 - Antes del sitting: Estoy saliendo / Voy a llegar tarde.
 - Voy a llegar tarde: ¿Cuánta demora aproximada tienes? 10 min / 20 min / 30 min o más. Le avisamos al equipo.
-- Al llegar: Ya entré / Estoy afuera y no me abren / No encuentro la casa. (Las dos últimas avisan al instante a las admins.)
+- Al llegar: Ya llegué / Estoy afuera y no me abren / No encuentro la casa. (Las dos últimas avisan al instante a las admins.)
 - Con los chicos a cargo: Necesito ayuda (911, CIAT, qué hacer, escribirle al equipo).
-- Ficha de la familia: Repásala con los padres antes de que se vayan.
-- Llegaron los padres (título ¿Cómo te fue?, 28/12/2026): ¿Hasta qué hora estuviste? [diferencia con lo previsto]. (Sin montos.)
+- Ficha de la familia: Repásala con los padres antes de que se vayan. (Si no hay, se arma al llegar: textos-provisorios.md, etapa 8.)
+- Ya me voy (título ¿Cómo te fue?, 28/12/2026): ¿Hasta qué hora estuviste? [diferencia con lo previsto]. (Sin montos.)
 - Gasto extra: ¿Hubo algún gasto extra? Monto. Foto del comprobante. Te lo reintegramos junto al pago.
 - Comentarios extras (reemplaza "¿Pasó algo?"): campo libre; llega al instante a las admins.
 - Calificación: ¿Cómo te fue con la familia? (1 a 5 estrellas). ¿Te gustaría volver a esa casa? Sí / Prefiero otros perfiles. ¿A qué jugaron? Deja feedback de juguetes si corresponde. Comentarios para el equipo (no lo ve la familia).

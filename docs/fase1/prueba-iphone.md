@@ -76,7 +76,7 @@ Armarlo para hoy, empezando en unos 45 minutos y de una hora de duración, así 
 - [ ] iPhone: tarjeta del día > "Ficha de la familia" > completarla con el teclado → el teclado no tapa los campos; guarda y en el panel la ficha está en "Fichas de la familia".
 - [ ] iPhone: tarjeta del día > "Para este sitting" (etapa 12) → las lecciones y los juegos de la edad de "Familia (práctica)"; "Llamar al 911" y "Intoxicaciones, CIAT: 1722" abren la llamada del iPhone (cancelarla sin llamar). El laberinto se dibuja con el dedo sin que se mueva la pantalla; el diario se escribe con el teclado sin que tape el campo.
 - [ ] iPhone: "Estoy saliendo" y después "Voy a llegar tarde" > 10 min → Compu: push "va a llegar 10 min tarde" que abre Hoy con "Sitting en curso" marcado y "Contactarla" abre WhatsApp a su celular.
-- [ ] iPhone: "Ya entré" → la tarjeta dice la hora en que entró y queda "Llegaron los padres".
+- [ ] iPhone: "Ya llegué" → la tarjeta dice la hora en que entró y queda "Ya me voy".
 - [ ] iPhone: a la hora de fin, push "¿Ya te retiraste del hogar?" → abre el cierre con la hora de fin precargada.
 - [ ] iPhone: en el cierre, cambiar la hora con el selector del iPhone → la diferencia con lo previsto se actualiza; "Se extendió el sitting" pone la hora de ahora.
 - [ ] iPhone: gasto "Sí" > monto, "¿En qué?" y la foto del comprobante con la cámara; comentarios y estrellas > "Enviar" → "¡Gracias, Niñera!" y la tarjeta desaparece del inicio.

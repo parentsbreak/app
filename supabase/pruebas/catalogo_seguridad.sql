@@ -84,7 +84,7 @@ declare
     -- Etapa 8 (02/11/2026): la ficha y los cambios de horario, por ninera_actual(). Los avisos (sittings_avisos_cambios,
     -- aviso_sitting_ninera, avisar_cambios_previstos, sitting_puede_avisar) y ficha_familia_campos NO van.
     'ninera_guardar_ficha_familia(p_sitting_id uuid, p_datos jsonb)', -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo su sitting del día
-    'ninera_ficha_familia(p_sitting_id uuid)',   -- niñera: solo de su sitting, hasta que termina; sin datos de la niñera que la cargó
+    'ninera_ficha_familia(p_sitting_id uuid)',   -- niñera: solo de su sitting, hasta que lo cierra; sin datos de la niñera que la cargó
     'ninera_mis_cambios()',                      -- niñera: solo los suyos; vacío si no es niñera
     'ninera_responder_cambio(p_cambio_id uuid, p_ok boolean)', -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo los suyos
     -- Etapa 10 (20261108_carsitting_app): el carsitting desde la app.

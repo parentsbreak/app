@@ -107,7 +107,7 @@ la app) la necesitan antes del primer pedido.
 (configurable) para volver a leer Protocolos y RCP, aprobar esos dos repasos y firmar de nuevo.
 Pasados los 7 días no recibe pedidos hasta hacerlo.
 
-4.10 **Fijos en la app de niñeras.** Sin recordatorios de 24 h y 1 h. Solo "Ya entré" (opcional)
+4.10 **Fijos en la app de niñeras.** Sin recordatorios de 24 h y 1 h. Solo "Ya llegué" (opcional)
 y el cierre "¿Hasta qué hora estuviste?" a la hora de fin, con el recordatorio a los 30 minutos.
 
 4.11 **Después de la hora límite de respuesta.** La niñera puede seguir aceptando hasta que el
@@ -281,7 +281,7 @@ si `ninera_actual()` es null):
   y la solicitud no cancelada: fecha, horas (y "aproximada"), zona, chicos, `precio_hora`,
   `responder_hasta`, estado. Sin familia (ni nombre ni inicial) hasta quedar seleccionada.
 - `ninera_ficha_familia(p_sitting_id)`: la última ficha de esa familia, solo si el sitting es
-  suyo y está confirmado.
+  suyo y hasta que lo cierra (6.5).
 Funciones de escritura (`volatile`, mismas restricciones; validan que lo tocado sea suyo y
 devuelven el error en texto claro): `ninera_guardar_perfil`, `responder_pedido`,
 `ninera_marcar_evento`, `ninera_cerrar_sitting` (con el gasto adentro; sin `ninera_cargar_gasto`, 02/11/2026),
@@ -550,9 +550,9 @@ Avísame cuál preferís y te la confirmo." Cada plantilla se guarda en `app_con
 - Antes: "Estoy saliendo" (evento `saliendo`) / "Voy a llegar tarde" → 10 / 20 / 30 min o más
   (evento `tarde`, minutos) → aviso a admins con "Contactarla" (abre WhatsApp al celular de la
   niñera, que sí ven las admins).
-- Al llegar: "Ya entré" (`entre`, hora real) / "Estoy afuera y no me abren" (`no_abren`) / "No
+- Al llegar: "Ya llegué" (`entre`, hora real) / "Estoy afuera y no me abren" (`no_abren`) / "No
   encuentro la casa" (`no_encuentro`): los dos últimos avisan al instante.
-- Si a los 15 minutos del inicio previsto (puntuales, configurable) no marcó "Ya entré": aviso a
+- Si a los 15 minutos del inicio previsto (puntuales, configurable) no marcó "Ya llegué": aviso a
   admins "no marcó que llegó" con "Contactarla". Los fijos no disparan este aviso (4.10).
 - A la hora de fin prevista: push "¿Ya te retiraste del hogar?"; a los 30 min sin cierre, "Te
   falta cerrar el sitting" con "Se extendió el sitting" (abre el cierre con la hora actual).
@@ -575,7 +575,7 @@ Avísame cuál preferís y te la confirmo." Cada plantilla se guarda en `app_con
   al celular de la niñera; el aviso abre esa tarjeta (`?ir=hoy&sitting=<id>`: en el iPhone los avisos de la
   web no llevan botones). Solo sittings; los traslados, en la etapa 10. La calificación y "¿a qué jugaron?" se
   ven en el cierre y en la ficha de la familia ("Lo que dijeron las niñeras", las últimas). El cierre se manda
-  una vez (si se equivocó, avisa por el chat y la admin corrige con "Otra hora"); "Ya entré" no es
+  una vez (si se equivocó, avisa por el chat y la admin corrige con "Otra hora"); "Ya llegué" no es
   obligatorio para cerrar; con `solo_practica` prendido, los avisos de tiempo del día van solo a la de
   práctica (los que dispara la niñera con un toque llegan siempre a las admins). Los avisos de "no me abren" y
   "no encuentro la casa" tienen una clave cada uno (`admin:sitting:<id>:no_abren` / `:no_encuentro`) y el de
@@ -583,6 +583,14 @@ Avísame cuál preferís y te la confirmo." Cada plantilla se guarda en `app_con
   preferencias de las admins: `el_dia` y `cierres`.
 
 ### 6.5 Ficha de la familia, cambios y cancelaciones (etapa 8)
+- Cambios de Paulina (28/12/2026), mandan sobre lo de abajo:
+  - Los botones del día dicen "Ya llegué" y "Ya me voy".
+  - Una ficha por familia: la arma la primera niñera al llegar (si no hay, se abre sola al marcar "Ya llegué"), con cuántos
+    chicos hay, nombre, edad y alergias de cada uno primero. A la siguiente le aparece hecha y solo corrige. En la base sigue
+    habiendo una fila por sitting (así se ve la anterior); los chicos van como texto en los mismos campos.
+  - La dirección, los datos y la ficha se ven desde que el sitting es suyo hasta que lo cierra (o 3 horas después del fin si
+    no lo cierra). Después no llegan más de la base, tampoco la ficha que hizo ella (`20270105_datos_solo_con_sitting`).
+  - Hablar con la madre por el chat: va con la app de madres, no antes.
 - Ficha: los 18 campos y las 6 casillas de la guía original, en `fichas_familia (id, familia_id,
   sitting_id, ninera_id, datos jsonb, creada_en)`. En el sitting del día: "Repásala con los
   padres antes de que se vayan", precargada con la última ficha de esa familia (cualquier
@@ -803,7 +811,7 @@ Admins (`para_admin = 'todas'`, salvo "pedido nuevo", que va a las otras; textos
 | `admin:pedido:<sol>:nadie` | 30 min después de enviar sin ninguna respuesta | 6 |
 | `admin:pedido:<sol>:3h` | pedido de hoy sin elegida (por la app o no, sitting o traslado), 3 h antes del inicio; con `solo_practica` prendido, solo familias de práctica (url `?ir=agenda&solicitud=<id>`) | 6 |
 | `admin:sitting:<id>:tarde` | "Voy a llegar tarde" (inmediato, con "Contactarla") | 7 |
-| `admin:sitting:<id>:no_llego` | 15 min después del inicio sin "Ya entré" (puntuales) | 7 |
+| `admin:sitting:<id>:no_llego` | 15 min después del inicio sin "Ya llegué" (puntuales) | 7 |
 | `admin:sitting:<id>:problema` | no me abren / no encuentro (inmediato) | 7 |
 | `admin:sitting:<id>:no_estan` | traslado: no están los chicos (inmediato) | 11b |
 | `admin:sitting:<id>:no_salio` | traslado puntual: a la hora de salida sin ningún toque | 11b |
