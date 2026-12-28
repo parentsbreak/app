@@ -932,6 +932,10 @@ async function guardarSolicitudPuntual(){
       const horas = horaFin ? horasSitting(horaInicio, horaFin, cruza, fam, fecha) : null;
       pago = horas && pagoHora ? redondearPago(pagoHora*horas.real) : 0; // sin hora de fin va en $0, como el registro
     }
+    // Sin tarifa el campo queda vacío: se pide, así no se guarda en $0 sin que nadie lo vea (28/12/2026).
+    if((tipo==='traslado' || horaFin) && !document.getElementById(tipo==='traslado' ? 'agenda-pago-traslado' : 'agenda-pago-hora')?.value.trim()){
+      warn.innerHTML = '<div class="warnbox">Falta el pago a la niñera. Si no se le paga, escribí 0.</div>'; return;
+    }
     // Pasa por "Asignar" (etapa 8, 02/11/2026; decisiones 6.5): la dirección es obligatoria en un sitting, como al
     // asignar desde la tarjeta. Se pide antes de crear nada, así no queda un pedido a medias.
     if(tipo==='sitting' && fam){
@@ -1683,9 +1687,14 @@ async function registrarSittingFijoDeHoy(id){
   if(prev){
     // Día ya previsto: se corrige esa misma fila y deja de ser automática (el proceso no
     // la vuelve a recalcular). Sigue "prevista" hasta que llegue el día.
+    // Los campos de un traslado ya traen el total con sus variantes: si no cambió queda todo igual, y si se escribió
+    // otro monto vale ese, sin variantes. En un sitting el precio sale de las horas y se vuelven a aplicar.
+    const mismoTotal = cobro===Number(prev.cobro_familia) && pago===Number(prev.pago_ninera);
+    const precio = tipo!=='traslado' ? precioDiaConVariantes(prev, cobro, pago)
+      : { cobro_familia: cobro, pago_ninera: pago, ...(prev.precio_variantes && !mismoTotal ? { precio_variantes: null } : {}) };
     const { data: hechas, error } = await sb.from('sittings_traslados').update({
       hora_inicio: horaIni, hora_fin: horaFin, termina_dia_siguiente: cruza,
-      ...precioDiaConVariantes(prev, cobro, pago), generado_automatico: false,
+      ...precio, generado_automatico: false,
       registrado_por: registradoPorUsuario(),
     }).eq('id', prev.id).eq('cobrado', false).eq('pagado', false).select('id');
     if(error){ if(warn) warn.innerHTML = errBox(error); return; }

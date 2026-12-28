@@ -4,7 +4,7 @@ const { test, expect } = require('@playwright/test');
 const { abrirApp, irAModulo, esperarQuieta, verificarLimpio } = require('./support/app');
 const { datosBase, datosEleccion, sitting, ID } = require('./support/datos');
 
-const RUIDO = { ignorar: [/Failed to load resource|\[Supabase\]/] };
+const RUIDO = { ignorar: [/Failed to load resource|\[Supabase\]|\[pedidos en curso\]/] };
 const escrituras = (e, tabla, metodo) => e.escrituras.filter(w => w.tabla === tabla && w.metodo === metodo);
 const toast = page => page.locator('.toaststack .toast').last();
 const modal = page => page.locator('#editmodal');
@@ -56,12 +56,14 @@ for (const [que, re] of [['los fijos', /\/rest\/v1\/asignaciones\?/], ['los sitt
 test('Hoy: si falla la lectura, los números dicen "?" y no 0, y "Sin registrar" no dice que está todo', async ({ page }) => {
   const e = await abrirApp(page);
   await irAModulo(page, 'agenda');
-  const arreglar = await fallarLecturas(page, /\/rest\/v1\/(ninieras|sittings_traslados)\?/);
+  const arreglar = await fallarLecturas(page, /\/rest\/v1\/(ninieras|sittings_traslados|solicitudes)\?/);
   await page.evaluate(() => setModulo(null));
   await expect(page.locator('#statrow .statnum').nth(1)).toHaveText('?');
   await expect(page.locator('#statrow .statnum').nth(2)).toHaveText('2');
   await expect(page.locator('#dash-pend-num')).toHaveText('?');
   await expect(page.locator('#finmesChartWrap')).toContainText('No se pudo leer');
+  await expect(page.locator('#agenda .warnbox')).toBeVisible();
+  await expect(page.locator('#agenda')).not.toContainText('ya tiene niñera confirmada');
   arreglar();
   await page.evaluate(() => loadDashboardData());
   await expect(page.locator('#finmesChart')).toBeVisible();
@@ -117,6 +119,46 @@ test('"Otra hora" con variantes: se recalcula el precio y las variantes se vuelv
   await expect(modal(page)).toHaveCount(0);
   const [cambio] = escrituras(e, 'sittings_traslados', 'PATCH');
   expect(cambio.cuerpo).toMatchObject({ cobro_familia: 1720, pago_ninera: 1100, precio_variantes: { base: { cobro: 1520, pago: 1000 }, aplicadas } });
+  verificarLimpio(e);
+});
+
+for (const [que, escrito, esperado] of [
+  ['sin tocar el precio, queda igual con sus variantes', null, { cobro_familia: 700, pago_ninera: 500 }],
+  ['con otro cobro escrito, vale ese total y sin variantes', '800', { cobro_familia: 800, pago_ninera: 500, precio_variantes: null }],
+]) {
+  test(`Agenda, un traslado fijo con variantes: ${que}`, async ({ page }) => {
+    const aplicadas = [{ id: 'v', nombre: 'Extra', cobro: { modo: 'sumar', valor: 200 }, pago: { modo: 'sumar', valor: 100 } }];
+    const d = datosCierre();
+    d.asignaciones.find(a => a.id === ID.aFijo).tipo = 'traslado';
+    d.sittings_traslados = [sitting('a1000000-0000-4000-8000-000000000205', '2026-10-05', { tipo: 'traslado', asignacion_id: ID.aFijo, estado: 'previsto', generado_automatico: true,
+      cobro_familia: 700, pago_ninera: 500, precio_variantes: { base: { cobro: 500, pago: 400 }, aplicadas } })];
+    const e = await abrirApp(page, { datos: d });
+    await irAModulo(page, 'agenda');
+    await page.evaluate(() => abrirModalSolicitud(agendaSolicitudes.find(s => s._previsto).id));
+    await expect(page.locator('#agenda-fija-cobro')).toHaveValue('700');
+    if (escrito) await page.locator('#agenda-fija-cobro').fill(escrito);
+    await modal(page).locator('button', { hasText: 'Guardar el cambio de este día' }).click();
+    await expect(modal(page)).toHaveCount(0);
+    const { cobro_familia, pago_ninera, precio_variantes } = escrituras(e, 'sittings_traslados', 'PATCH')[0].cuerpo;
+    expect({ cobro_familia, pago_ninera, ...(precio_variantes === undefined ? {} : { precio_variantes }) }).toEqual(esperado);
+    verificarLimpio(e);
+  });
+}
+
+test('"+ Nueva solicitud" con niñera y sin tarifa: pide el pago antes de crear el pedido', async ({ page }) => {
+  const d = datosBase();
+  Object.assign(d.familias.find(f => f.id === ID.fUno), { cobro_hora: null, pago_hora: null });
+  const e = await abrirApp(page, { datos: d });
+  await irAModulo(page, 'agenda');
+  await page.evaluate(() => { abrirModalNuevaSolicitud(); });
+  await page.locator('#agenda-familia').fill('Familia Prueba Uno');
+  await page.locator('#agenda-nueva-fecha').fill('2026-10-08');
+  await page.locator('#agenda-ninera').fill('Ana Ficticia');
+  await page.evaluate(() => { setHoraSelect('agenda-hora-inicio', '10:00'); setHoraSelect('agenda-hora-fin', '12:00'); });
+  await esperarQuieta(page);
+  await page.evaluate(() => guardarSolicitud());
+  await expect(page.locator('#agenda-nueva-warn')).toContainText('Falta el pago a la niñera');
+  expect(escrituras(e, 'solicitudes', 'POST')).toEqual([]);
   verificarLimpio(e);
 });
 

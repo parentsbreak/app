@@ -335,6 +335,8 @@ async function loadDashboardData(){
   try{
     if(!box) return;
     // Lo que ya está en "Pedidos en curso" (mandado por la app y sin elegida) no se repite acá (Diego, 01/11/2026).
+    if(solSinResolverR.status!=='fulfilled') throw solSinResolverR.reason;
+    if(solSinResolverR.value.error) throw solSinResolverR.value.error;
     const sinResolver = okData(solSinResolverR).filter(s=>!esPedidoEnCurso(s));
     if(!sinResolver.length){
       box.innerHTML = '<div class="empty">Todo lo de hoy y mañana ya tiene niñera confirmada.</div>';
