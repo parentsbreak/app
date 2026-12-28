@@ -207,22 +207,39 @@ test.describe('chat con el equipo', () => {
     verificarLimpio(e);
   });
 
-  test('las respuestas rápidas se ponen en el campo sin pisar lo escrito ni mandarse solas; el campo crece', async ({ page }) => {
+  test('sin mensajes predeterminados; el campo crece con lo que escribe y vuelve a su alto al mandar', async ({ page }) => {
     const e = await abrirChat(page);
     const campo = page.locator('#chat-texto'), alto = () => campo.evaluate(x => x.offsetHeight);
-    await page.getByRole('button', { name: 'Tengo una duda' }).click();
-    await expect(campo).toHaveValue('Tengo una duda');
-    await expect(campo).toBeFocused();
-    await campo.fill('Llego bien.');
-    await page.evaluate(() => ponerRapidaChat('¡Gracias!'));
-    await expect(campo).toHaveValue('Llego bien. ¡Gracias!');
-    expect(e.escrituras.filter(w => w.tabla === 'rpc/ninera_enviar_mensaje')).toEqual([]);
+    await expect(page.locator('.chat-escribir button')).toHaveCount(1); // solo "Enviar"
     const antes = await alto();
     await campo.fill('uno\ndos\ntres');
     expect(await alto()).toBeGreaterThan(antes + 20);
     await page.getByRole('button', { name: 'Enviar' }).click();
     await expect(campo).toHaveValue('');
     expect(await alto()).toBe(antes);
+    verificarLimpio(e);
+  });
+
+  test('el chat queda quieto: se desliza la lista y nunca la página; al salir, la página vuelve a deslizarse', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 640 });
+    const datos = datosBase();
+    for (let i = 0; i < 40; i++) datos.chat_mensajes.push({ id: `95000000-0000-4000-8000-0000000000${10 + i}`, ninera_id: ID.nAna, de: 'admin', autor: 'Paula Prueba', texto: `Mensaje ${i}`, creado_en: `2026-10-04T14:${10 + i}:00+00:00`, leido_ninera_en: null });
+    const e = await abrirChat(page, { datos });
+    const hilo = page.locator('#chat-hilo');
+    await expect.poll(() => hilo.evaluate(h => h.scrollHeight - h.scrollTop - h.clientHeight)).toBeLessThan(5);
+    const titulo = await page.locator('h1').boundingBox();
+    await hilo.hover();
+    await page.evaluate(() => { document.getElementById('chat-hilo').scrollTop = 0; window.scrollTo(0, 500); });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.locator('h1').boundingBox()).toEqual(titulo);
+    // Lo de escribir, justo arriba de la barra.
+    const caja = await page.locator('.chat-escribir').boundingBox(), barra = await page.locator('#barra-ninera').boundingBox();
+    expect(caja.y + caja.height).toBeLessThanOrEqual(barra.y);
+    await page.locator('[data-tab="guia"]').click();
+    await expect(page.locator('.guia-modulo').first()).toBeVisible();
+    await expect(page.locator('body')).not.toHaveClass(/en-chat/);
+    await page.evaluate(() => window.scrollTo(0, 200));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     verificarLimpio(e);
   });
 

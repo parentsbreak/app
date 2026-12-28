@@ -170,3 +170,6 @@ paths:
   (la flecha queda fija; nada de "Volver" al final) y una que va sola, con `htmlPuertaNinera()`. Una contraseña, `htmlClaveNinera`. Lo que
   falta en un formulario largo, `marcarFaltaNinera(campo, texto)` además del aviso. Una sección del inicio que falla se envuelve en
   `.falla-inicio`: con dos o más, el inicio muestra un solo aviso (`juntarFallasInicio`).
+- Decidido por Paulina (28/12/2026), no volver atrás sin preguntarle: el inicio va en este orden: próximos sittings (tres a la vista), pedidos,
+  y después guía, carsitting y temporada; el chat queda fijo (se desliza solo la lista; `fijarPantallaChat` lo ajusta al teclado) y no
+  tiene mensajes predeterminados; en la guía, "Es una emergencia" son solo los dos teléfonos y "Antes de ir" va arriba de "Por edad".

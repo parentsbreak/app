@@ -218,8 +218,6 @@ async function pantallaGuiaNinera(){
     if(!g){ g = { nombre: m.grupo, modulos: [] }; grupos.push(g); }
     g.modulos.push(m);
   });
-  // Con la guía firmada, lo que busca es la edad del chico: va primero.
-  if(e.firma_vigente) grupos.sort((a, b) => (b.nombre === GRUPO_EDADES_GUIA) - (a.nombre === GRUPO_EDADES_GUIA));
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
     ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : `<p class="helper">${e.version_nueva && !e.completa ? 'Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.' : 'Tu guía está al día.'}</p>`}
@@ -250,18 +248,20 @@ function detalleModuloGuia(m){
 function htmlUrgenciaGuia(){
   return `<button type="button" class="guia-urgencia" aria-haspopup="dialog" onclick="abrirUrgenciaGuia()">
       ${iconoNinera(ICONO_AYUDA_DIA)}
-      <span><b>Es una emergencia</b>A quién llamar y en qué orden</span></button>`;
+      <span><b>Es una emergencia</b>911 e intoxicaciones</span></button>
+    <button type="button" class="btn ghost ancho guia-que-hacer" onclick="pantallaLeccionGuia('auxilios', 'x3')">Qué hacer y a quién avisar</button>`;
 }
-// conChat: desde la tarjeta del día, con el sitting en curso, también se le puede escribir al equipo.
+// En la guía, solo los dos teléfonos (Paulina, 28/12/2026). conChat: desde la tarjeta del día, con el sitting en curso,
+// también qué hacer y escribirle al equipo.
 function abrirUrgenciaGuia({ conChat = false } = {}){
   abrirModalNinera(`<h2 class="modal-titulo">${conChat ? 'Necesito ayuda' : 'Es una emergencia'}</h2>
     <div class="hoja-opciones">
       <a class="btn llamar ancho" href="tel:911">Llamar al 911</a>
       <a class="btn llamar-ciat ancho" href="tel:1722">Intoxicaciones, CIAT: 1722</a>
-      <button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); pantallaLeccionGuia('auxilios', 'x3')">Qué hacer: a quién avisar y en qué orden</button>
-      ${conChat ? `<button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); irA('#chat')">Escribirle al equipo</button>` : ''}
+      ${conChat ? `<button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); pantallaLeccionGuia('auxilios', 'x3')">Qué hacer y a quién avisar</button>
+      <button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); irA('#chat')">Escribirle al equipo</button>` : ''}
     </div>
-    <p class="helper">Emergencia móvil: la de la familia, anotada en la ficha.</p>`, { hoja: true });
+    ${conChat ? '<p class="helper">Emergencia móvil: la de la familia, anotada en la ficha.</p>' : ''}`, { hoja: true });
 }
 
 // Solo en la vista del panel: da por leído lo obligatorio, para ver la firma sin pasar por las 20 lecciones.

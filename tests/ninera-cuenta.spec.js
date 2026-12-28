@@ -237,7 +237,7 @@ test.describe('invitación: crear la contraseña desde el link', () => {
     await page.fill('#inv-pass2', 'clave-ficticia-1');
     await page.click('#inv-btn');
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     expect(llamadasFuncion(e)).toEqual([{ token: TOKEN }, { token: TOKEN, password: 'clave-ficticia-1' }]);
     // Entra con el mail sintético del celular que devolvió la función.
     expect(loginsPedidos(e).map(w => w.cuerpo.email)).toEqual(['59900000001@ninieras.parentsbreak.invalid']);
@@ -253,7 +253,7 @@ test.describe('invitación: crear la contraseña desde el link', () => {
     expect(rpcSecuencia(e)).toEqual(['ninera_actual', 'ninera_activar_app', 'ninera_mi_perfil', 'ninera_mis_pedidos', 'ninera_mis_sittings']);
     // Al volver a abrir la app, el nombre sigue (viene en la cuenta, user_metadata).
     await page.reload();
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     verificarLimpio(e);
   });
 
@@ -401,7 +401,7 @@ test.describe('login con el celular', () => {
       await omitirAvisos(page, e);
       await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
       // El nombre viene en la cuenta: saluda también después de un login sin invitación.
-      await expect(page.locator('h1')).toHaveText('Hola, Ana');
+      await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
       await cerrarSesionDesdePerfil(page);
     }
     expect(loginsPedidos(e).map(w => w.cuerpo.email)).toEqual([EMAIL_LOGIN, EMAIL_LOGIN, EMAIL_LOGIN]);
@@ -852,7 +852,7 @@ test.describe('arranque con sesión', () => {
 
   test('el saludo usa el nombre de la cuenta al arrancar con la sesión guardada; escapado y sin nombre', async ({ page }) => {
     const e = await abrir(page);
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     // Un nombre con HTML se muestra como texto (se toca la sesión guardada: no hay red al arrancar).
     const cambiarNombre = nombre => page.evaluate(nombre => {
       const s = JSON.parse(localStorage.getItem('sb-ninera-auth'));
@@ -861,11 +861,11 @@ test.describe('arranque con sesión', () => {
     }, nombre);
     await cambiarNombre('<img src=x onerror="window.__xss=1"> Ficticia');
     await page.reload();
-    await expect(page.locator('h1')).toHaveText('Hola, <img');
+    await expect(page.locator('h1')).toHaveText('¡Hola, <img!');
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
     await cambiarNombre(null);
     await page.reload();
-    await expect(page.locator('h1')).toHaveText('Hola');
+    await expect(page.locator('h1')).toHaveText('¡Hola!');
     verificarLimpio(e);
   });
 
@@ -1006,7 +1006,7 @@ test.describe('las dos puertas no comparten sesión', () => {
 
     await page.goto('/ninera/');
     await expect(page.locator('#login-celular')).toBeVisible();
-    await expect(page.locator('#app')).not.toContainText('Hola,');
+    await expect(page.locator('#app')).not.toContainText('¡Hola');
     const { panel, niniera } = await sesiones(page);
     expect(niniera).toBeNull();
     expect(panel).toBe(antes);
@@ -1017,7 +1017,7 @@ test.describe('las dos puertas no comparten sesión', () => {
 
   test('con la sesión de la niñera, / pide el login del panel y deja la de la niñera intacta', async ({ page }) => {
     const e = await abrir(page); // con los avisos activos, entra directo al inicio
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     const antes = (await sesiones(page)).niniera;
     expect(JSON.parse(antes).user.id).toBe(USUARIO_NINERA.id);
 

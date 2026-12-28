@@ -125,6 +125,8 @@ function pintar(html){
   document.body.classList.remove('escribiendo');
   const app = document.getElementById('app');
   if(app) app.innerHTML = html;
+  // En Android la barra de la hora toma este color: el del bloque de arriba o el del fondo.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', document.querySelector('.pantalla-inicio') ? '#565DA6' : '#FFFFFF');
   // Toda pantalla empieza desde arriba (26/12/2026): la Guía abría por la mitad si se venía de más abajo en otra pestaña.
   window.scrollTo(0, 0);
 }

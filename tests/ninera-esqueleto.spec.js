@@ -52,7 +52,7 @@ test.describe('el borde de arriba del iPhone (safe-area)', () => {
     verificarLimpio(e);
   });
 
-  test('con notch, al bajar lo que se desplaza no se ve debajo de la hora: una franja del color del fondo lo tapa', async ({ page }) => {
+  test('con notch, al bajar lo que se desplaza no se ve debajo de la hora: una franja del color del bloque lo tapa', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 520 });
     const e = await abrir(page, { notch: true });
     await expect(page.locator('#proximos-sittings .sitting-tarjeta').first()).toBeVisible();
@@ -64,7 +64,7 @@ test.describe('el borde de arriba del iPhone (safe-area)', () => {
     });
     expect(arriba.esDeLaApp).toBe(false);
     expect(arriba.alto).toBe(NOTCH_ARRIBA);
-    expect(arriba.fondo).toBe(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
+    expect(arriba.fondo).toBe(await page.evaluate(() => getComputedStyle(document.querySelector('.bloque-hoy')).backgroundColor)); // en blanco parecía cortado
     verificarLimpio(e);
   });
 
@@ -117,7 +117,7 @@ test.describe('la barra de abajo', () => {
     await pestana(page, 'perfil').click();
     await expect(page).toHaveURL(/#perfil$/);
     await pestana(page, 'inicio').click();
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await expect(page).toHaveURL(/#inicio$/);
     verificarLimpio(e);
   });
@@ -125,7 +125,7 @@ test.describe('la barra de abajo', () => {
   // Con la barra a la vista se puede tocar otra pestaña mientras la primera todavía carga: gana la última que tocó, y
   // la que termina después no le pisa la pantalla (26/12/2026).
   for (const [lenta, rpc] of [['Perfil', 'ninera_mi_perfil'], ['Guía', 'ninera_estado_guia']]) {
-    for (const [ultima, titulo] of [['Mensajes', "Equipo de Parents' Break"], ['Inicio', 'Hola, Ana'], [lenta === 'Perfil' ? 'Guía' : 'Perfil', lenta === 'Perfil' ? 'Guía' : 'Perfil']]) {
+    for (const [ultima, titulo] of [['Mensajes', "Equipo de Parents' Break"], ['Inicio', '¡Hola, Ana!'], [lenta === 'Perfil' ? 'Guía' : 'Perfil', lenta === 'Perfil' ? 'Guía' : 'Perfil']]) {
       test(`tocar ${lenta} y enseguida ${ultima}: queda ${ultima} aunque ${lenta} termine de cargar después`, async ({ page }) => {
         const e = await abrir(page);
         await expect(page.locator('#inicio-guia')).toHaveAttribute('data-cargada', '1');
@@ -274,7 +274,7 @@ test.describe('la barra de abajo', () => {
     await page.getByRole('radio', { name: 'Sittings', exact: true }).check();
     await page.getByRole('checkbox', { name: 'Pocitos', exact: true }).check();
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await expect(barra(page)).toBeVisible();
     verificarLimpio(e);
   });
@@ -298,7 +298,7 @@ test.describe('la barra de abajo', () => {
 
   test('sin la migración del chat: sin Mensajes ni campanita; sin la de la guía: sin Guía; Perfil siempre', async ({ page }) => {
     const e = await abrir(page, { baseSinMigrar: 'etapa3' });
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await expect(pestana(page, 'mensajes')).toBeHidden();
     await expect(page.locator('#inicio-campanita')).toHaveCount(0);
     await expect(pestana(page, 'inicio')).toBeVisible();
@@ -349,10 +349,10 @@ test.describe('la barra de abajo', () => {
 });
 
 test.describe('la cabecera del inicio', () => {
-  test('"Hola, Ana", la fecha de hoy y la campanita a la derecha; sin el pie ni los botones de antes', async ({ page }) => {
+  test('"¡Hola, Ana!", la fecha de hoy y la campanita a la derecha; sin el pie ni los botones de antes', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const e = await abrir(page);
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await expect(page.locator('.fecha-hoy')).toHaveText('Domingo 4 de octubre');
     const campanita = page.locator('#inicio-campanita');
     await expect(campanita).toBeVisible();
@@ -462,7 +462,7 @@ test.describe('lo que falta leer, en vivo', () => {
     const e = await abrir(page);
     await page.route(/\/rest\/v1\/(chat_mensajes|avisos)/, r => r.abort('failed'));
     await page.evaluate(() => { chatNineraSinMigrar = null; return renderInicio(); });
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await expect(page.locator('#barra-ninera [data-tab="mensajes"]')).toBeVisible();
     await expect(page.locator('#inicio-campanita')).toBeVisible();
     await page.waitForTimeout(300);
@@ -481,7 +481,7 @@ test.describe('lo que falta leer, en vivo', () => {
     await page.fill('#login-celular', '098000001');
     await page.fill('#login-pass', 'clave-ficticia-1');
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     await expect.poll(() => canalesContadores(page)).toBe(1);
     const filtros = await page.evaluate(() => sbn.getChannels().filter(c => c.topic === 'realtime:contadores-ninera')
       .flatMap(c => (c.bindings.postgres_changes || []).map(b => `${b.filter.table}:${b.filter.filter}`)));

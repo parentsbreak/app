@@ -552,7 +552,7 @@ test.describe('el cierre', () => {
   test('un link a un sitting que no es suyo (o que no existe): avisa y va al inicio', async ({ page }) => {
     const e = await abrir(page, { hora: '22:05', ruta: '/ninera/#sitting/70000000-0000-4000-8000-0000000000ff/cierre' });
     await expect(page.locator('.toaststack .toast').last()).toHaveText('Este sitting ya no está para cerrar. Si algo no está bien, escríbenos por el chat.');
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     verificarLimpio(e);
   });
 });
@@ -563,7 +563,7 @@ test.describe('lo demás', () => {
     await expect(page.locator('#inicio-dia .dia-hoy')).toHaveCount(0);
     await expect(page.locator('#proximos-sittings-lista')).toContainText('18:00');
     await page.evaluate(id => irA(`#sitting/${id}/cierre`), SID);
-    await expect(page.locator('h1')).toHaveText('Hola, Ana');
+    await expect(page.locator('h1')).toHaveText('¡Hola, Ana!');
     verificarLimpio(e, RUIDO);
   });
 

@@ -160,3 +160,22 @@ test('ninguna pantalla se corre al costado ni deja botones chicos, a 375 px', as
   }
   verificarLimpio(e);
 });
+
+test('inicio: próximos sittings, pedidos y después lo de completar; de muchos sittings se ven tres y el resto a un toque', async ({ page }) => {
+  const datos = datosBase();
+  const modelo = datos.sittings_traslados.find(s => s.id === SID);
+  for (let i = 1; i <= 6; i++) datos.sittings_traslados.push({ ...modelo, id: `71000000-0000-4000-8000-00000000000${i}`, fecha: `2026-10-0${3 + i}`, hora_inicio: '09:00:00', hora_fin: '11:00:00' });
+  const e = await abrir(page, { datos });
+  const orden = await page.evaluate(() => ['proximos-sittings', 'inicio-pedidos', 'inicio-guia', 'inicio-carsitting', 'inicio-temporada'].map(id => [...document.querySelectorAll('main > *')].findIndex(x => x.id === id)));
+  expect(orden).toEqual([...orden].sort((a, b) => a - b));
+  expect(orden[0]).toBeGreaterThan(-1);
+  await expect(page.locator('.sitting-tarjeta')).toHaveCount(3);
+  await page.getByRole('button', { name: /^Ver los \d+ próximos$/ }).click();
+  expect(await page.locator('.sitting-tarjeta').count()).toBeGreaterThan(5);
+  // Un día de la semana que no estaba a la vista también se encuentra.
+  await ir(page, 'renderInicio()');
+  await expect(page.locator('.sitting-tarjeta')).toHaveCount(3);
+  await page.locator('.semana button:not([disabled])').last().click();
+  expect(await page.locator('.sitting-tarjeta').count()).toBeGreaterThan(5);
+  verificarLimpio(e);
+});

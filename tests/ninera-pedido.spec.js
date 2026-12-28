@@ -62,8 +62,8 @@ test.describe('pedidos por responder', () => {
     }
     // Ningún monto salvo el precio por hora.
     expect(texto.match(/\$[\d.]+/g)).toEqual(['$1.250']);
-    // Va arriba de "Próximos sittings".
-    const orden = await page.evaluate(() => ['#pedidos-por-responder', '#proximos-sittings'].map(s => document.querySelector(s).getBoundingClientRect().top));
+    // Debajo de "Próximos sittings" (Paulina, 28/12/2026).
+    const orden = await page.evaluate(() => ['#proximos-sittings', '#pedidos-por-responder'].map(s => document.querySelector(s).getBoundingClientRect().top));
     expect(orden[0]).toBeLessThan(orden[1]);
     verificarLimpio(e);
   });

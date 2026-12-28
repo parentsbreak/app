@@ -51,8 +51,8 @@ test.describe('¡Quedaste seleccionada!', () => {
     await expect(boton(page, 'Ver los datos')).toBeVisible();
     const texto = await tarjeta(page).innerText();
     expect(texto).not.toMatch(/\$/);
-    // Arriba de los pedidos por responder y de "Próximos sittings".
-    const orden = await page.evaluate(() => ['#pedidos-seleccionada', '#proximos-sittings'].map(s => document.querySelector(s).getBoundingClientRect().top));
+    // Con los pedidos, debajo de "Próximos sittings" (Paulina, 28/12/2026).
+    const orden = await page.evaluate(() => ['#proximos-sittings', '#pedidos-seleccionada'].map(s => document.querySelector(s).getBoundingClientRect().top));
     expect(orden[0]).toBeLessThan(orden[1]);
     // No es "Sin pedidos".
     await expect(page.locator('#pedidos-lista')).not.toContainText('No tienes pedidos por ahora.');
