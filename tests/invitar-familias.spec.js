@@ -16,7 +16,7 @@ const toast = page => page.locator('.toast').last();
 
 async function abrir(page, cuentas = [], opciones = {}) {
   const { invitaciones = [], push = [], ...resto } = opciones;
-  const e = await abrirApp(page, { ...resto, datos: { familia_mensajes: [], familia_cuentas: cuentas, familia_invitaciones: invitaciones, push_subscriptions: push } });
+  const e = await abrirApp(page, { ...resto, datos: { familia_mensajes: [], pedidos_familia: [], familia_cuentas: cuentas, familia_invitaciones: invitaciones, push_subscriptions: push } });
   await irAModulo(page, 'familias');
   await page.evaluate(id => abrirFichaCuandoCargue('familia', id), ID.fUno);
   await expect(page.locator('#editmodal h2').first()).toBeVisible();
@@ -185,7 +185,7 @@ test('base sin migrar: la ficha anda y no ofrece la app', async ({ page }) => {
 test('eliminar una familia con la app dice que también se borra su acceso', async ({ page }) => {
   const e = await abrir(page, [cuenta({ user_id: 'u1' })]);
   await page.evaluate(id => { eliminarFamilia(id); }, ID.fUno);
-  await expect(page.locator('.confirmoverlay').last()).toContainText('También se borran su acceso a la app');
+  await expect(page.locator('.confirmoverlay').last()).toContainText('Lo que ya está en la Agenda queda');
   await confirmar(page, 'Cancelar');
   verificarLimpio(e);
 });
@@ -198,5 +198,34 @@ test('un nombre con código se ve como texto, y a 390 no se sale de la pantalla'
   expect(await ficha(page).evaluate(c => c.scrollWidth <= c.clientWidth)).toBe(true);
   await boton(page, 'Corregir').click();
   await expect(page.locator('#adulto-nombre')).toHaveValue(/<img src=x/);
+  verificarLimpio(e);
+});
+
+test('sin adultos pero con mensajes, o si no se pudo leer, eliminar la familia avisa igual', async ({ page }) => {
+  const e = await abrir(page);
+  const aviso = page.locator('.confirmoverlay').last();
+  await page.evaluate(id => { eliminarFamilia(id); }, ID.fUno);
+  await expect(aviso).toContainText('¿Eliminar esta familia?');
+  await expect(aviso).not.toContainText('la app');
+  await confirmar(page, 'Cancelar');
+  await page.route('**/rest/v1/pedidos_familia*', r => r.fulfill({ status: 400, body: '' }));
+  await page.evaluate(id => { eliminarFamilia(id); }, ID.fUno);
+  await expect(aviso).toContainText('También se borra lo que tenga en la app');
+  await confirmar(page, 'Cancelar');
+  await page.unroute('**/rest/v1/pedidos_familia*');
+  e.db.familia_mensajes.push({ id: 'm1', familia_id: ID.fUno });
+  await page.evaluate(id => { eliminarFamilia(id); }, ID.fUno);
+  await expect(aviso).toContainText('También se borra lo que tenga en la app');
+  verificarLimpio(e, RUIDO);
+});
+
+test('si creó su cuenta mientras se corregía el celular, no se la borra', async ({ page }) => {
+  const e = await abrir(page, [cuenta()]);
+  await boton(page, 'Corregir').click();
+  e.db.familia_cuentas[0].user_id = 'u1';
+  await page.locator('#adulto-celular').fill('098 000 111');
+  await adulto(page).getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.locator('#adulto-warn')).toContainText('Alguien más lo cambió');
+  expect(e.db.familia_cuentas[0].celular).toBe('59899000001');
   verificarLimpio(e);
 });

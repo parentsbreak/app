@@ -475,7 +475,7 @@ function abrirAdultoFamilia(familiaId, id = null){
     <div class="field"><label for="adulto-celular">Celular</label><input type="tel" id="adulto-celular" autocomplete="off" placeholder="099 123 456" value="${celular ? escaparHtml('0'+celular.slice(3)) : ''}">
       <div class="helper" style="margin:4px 0 0;">Con este número entra a la app.${c?.user_id ? ' Si lo cambiás, su cuenta se borra y hay que mandarle un link nuevo.' : ''}</div></div>
     <div id="adulto-warn" role="alert"></div>
-    <div class="confirmbtns"><button class="btn ghost" onclick="cerrarAdultoFamilia()">Cancelar</button>
+    <div class="confirmbtns" style="margin-top:14px;"><button class="btn ghost" onclick="cerrarAdultoFamilia()">Cancelar</button>
       <button class="btn primary" onclick="conGuardado(this, ()=>guardarAdultoFamilia())">Guardar</button></div>
   </div>`;
   document.body.appendChild(overlay);
@@ -498,8 +498,11 @@ async function guardarAdultoFamilia(){
   if(!celular) return aviso('Poné un celular uruguayo, por ejemplo 099 123 456.');
   if(ui.tieneCuenta && celular !== ui.celular && !(await confirmarAccion('Si cambiás el celular, su cuenta se borra y deja de entrar hasta que le mandes un link nuevo. ¿Cambiarlo?', 'Cambiar el celular'))) return;
   // Con lo que tenía al abrir: si otra admin lo cambió, no se pisa.
+  let cambio = ui.id && sb.from('familia_cuentas').update({ nombre, celular }).eq('id', ui.id).eq('nombre', ui.nombre).eq('celular', ui.celular);
+  // Si creó su cuenta mientras tanto, cambiar el celular se la borraría sin haberlo avisado.
+  if(ui.id && !ui.tieneCuenta && celular !== ui.celular) cambio = cambio.is('user_id', null);
   const { data, error } = ui.id
-    ? await sb.from('familia_cuentas').update({ nombre, celular }).eq('id', ui.id).eq('nombre', ui.nombre).eq('celular', ui.celular).select('id')
+    ? await cambio.select('id')
     : await sb.from('familia_cuentas').insert({ familia_id: ui.familiaId, nombre, celular }).select('id');
   if(error?.code === '23505'){
     const { data: otra } = await sb.from('familia_cuentas').select('nombre,familias(nombre)').eq('celular', celular).maybeSingle();
@@ -862,9 +865,10 @@ async function addAsignacion(famId){
   cargarFamilias();
 }
 async function eliminarFamilia(id){
-  // Con cuentas en la app (28/12/2026): la base las borra con la familia.
-  const { count } = await sb.from('familia_cuentas').select('id', { count:'exact', head:true }).eq('familia_id', id);
-  if(!(await confirmarAccion(`¿Eliminar esta familia? No se puede deshacer.${count ? ' También se borran su acceso a la app, sus mensajes y lo que pidió por ahí.' : ''}`))) return;
+  // La base borra con la familia lo que tenga en la app (28/12/2026). Si no se pudo leer, se avisa igual.
+  const enLaApp = await Promise.all(['familia_cuentas', 'familia_mensajes', 'pedidos_familia'].map(t=>sb.from(t).select('id', { count:'exact', head:true }).eq('familia_id', id)));
+  const avisar = enLaApp.some(r=>r.error ? r.status !== 404 : r.count);
+  if(!(await confirmarAccion(`¿Eliminar esta familia? No se puede deshacer.${avisar ? ' También se borra lo que tenga en la app: su acceso, sus mensajes y sus pedidos. Lo que ya está en la Agenda queda.' : ''}`))) return;
   const { error } = await sb.from('familias').delete().eq('id', id);
   if(error){ toast('No se pudo eliminar: '+motivoError(error),'bad'); return; }
   if(famDetalleAbierta===id){ famDetalleAbierta=null; cerrarModal(); }

@@ -1096,7 +1096,7 @@ function mostrarInvitacionApp(esReset, nombre, telefono){
       <h2 style="margin:0 0 4px;">${titulo}</h2>
       <div class="helper" style="margin:0 0 12px;">Mandale este mensaje a ${escaparHtml(nombre)} por WhatsApp. El link sirve una sola vez.</div>
       <div id="invitar-mensaje" style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;">${escaparHtml(invitacionAppMensaje)}</div>
-      <div class="confirmbtns" style="flex-wrap:wrap;">
+      <div class="confirmbtns" style="flex-wrap:wrap;margin-top:14px;">
         <button class="btn ghost" onclick="cerrarInvitacionApp()">Cerrar</button>
         <button class="btn" onclick="copiarMensajeInvitacion()">Copiar mensaje</button>
         <a class="btn primary" href="${urlSegura(waLink(telefono, invitacionAppMensaje))}" target="_blank" rel="noopener">Abrir WhatsApp</a>
