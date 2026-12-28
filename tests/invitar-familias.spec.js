@@ -15,8 +15,9 @@ const confirmar = (page, name) => page.locator('.confirmoverlay').last().getByRo
 const toast = page => page.locator('.toast').last();
 
 async function abrir(page, cuentas = [], opciones = {}) {
-  const { invitaciones = [], push = [], ...resto } = opciones;
+  const { invitaciones = [], push = [], abierta = true, ...resto } = opciones;
   const e = await abrirApp(page, { ...resto, datos: { familia_mensajes: [], pedidos_familia: [], familia_cuentas: cuentas, familia_invitaciones: invitaciones, push_subscriptions: push } });
+  if (abierta) await page.evaluate(() => { APP_FAMILIAS_ABIERTA = true; });
   await irAModulo(page, 'familias');
   await page.evaluate(id => abrirFichaCuandoCargue('familia', id), ID.fUno);
   await expect(page.locator('#editmodal h2').first()).toBeVisible();
@@ -179,6 +180,22 @@ test('base sin migrar: la ficha anda y no ofrece la app', async ({ page }) => {
   const e = await abrir(page, [], { tablasSinMigrar: ['familia_cuentas'] });
   await page.evaluate(id => pintarAppFamilia(id), ID.fUno);
   await expect(ficha(page)).toBeEmpty();
+  verificarLimpio(e, RUIDO);
+});
+
+test('hasta que salga la app no se ofrece invitar, salvo a quien ya está sumado', async ({ page }) => {
+  const ruta = '**/rest/v1/familia_cuentas*';
+  const e = await abrir(page, [], { abierta: false });
+  const pintar = () => page.evaluate(id => pintarAppFamilia(id), ID.fUno);
+  await pintar();
+  await expect(ficha(page)).toBeEmpty();
+  await page.route(ruta, r => r.fulfill({ status: 400, json: { code: 'XX000', message: 'boom' } }));
+  await pintar();
+  await expect(ficha(page)).toBeEmpty();
+  await page.unroute(ruta);
+  e.db.familia_cuentas.push(cuenta({ user_id: 'u1' }));
+  await pintar();
+  await expect(boton(page, 'Cortar el acceso')).toBeVisible();
   verificarLimpio(e, RUIDO);
 });
 
