@@ -358,13 +358,16 @@ async function marcarLeidaGuia(moduloId, leccionId, sittingId){
   if(sittingId) return pantallaParaSitting(sittingId);
   const m = guia.modulos.find(x => x.id === moduloId);
   const i = m.lecciones.findIndex(x => x.id === leccionId);
-  if(i >= 0 && i < m.lecciones.length - 1) return pantallaLeccionGuia(moduloId, m.lecciones[i + 1].id);
-  // Era la última: con todo lo obligatorio leído, directo a firmar.
-  if(m.obligatorio){
+  const ultima = i === m.lecciones.length - 1;
+  // Con todo lo obligatorio leído (en cualquier orden: Protocolos se elige con botones), directo a firmar.
+  if(guiaEstadoNinera?.lecciones_ciclo) guiaEstadoNinera.lecciones_ciclo.push(leccionId);
+  const leidas = guiaEstadoNinera?.lecciones_ciclo || [];
+  if(m.obligatorio && (ultima || guia.modulos.every(x => !x.obligatorio || x.lecciones.every(l => leidas.includes(l.id))))){
     const e = await cargarEstadoGuia().catch(() => null);
     if(!vigente()) return;
     if(e && e.completa && !e.firma_vigente) return pantallaFirmaGuia();
   }
+  if(!ultima) return pantallaLeccionGuia(moduloId, m.lecciones[i + 1].id);
   return pantallaModuloGuia(moduloId);
 }
 

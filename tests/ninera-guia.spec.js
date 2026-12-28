@@ -393,6 +393,14 @@ test.describe('la firma', () => {
     verificarLimpio(e);
   });
 
+  test('leídas en cualquier orden: la que faltaba lleva a la firma aunque no sea la última del módulo', async ({ page }) => {
+    const e = await abrir(page, { guia: { progreso: leidas(OBLIGATORIAS.filter(l => l !== 'pr8')) } });
+    await page.evaluate(() => pantallaLeccionGuia('protocolos', 'pr8'));
+    await page.getByRole('button', { name: 'Ya lo leí' }).click();
+    await expect(page.locator('h1')).toHaveText('Firma de la guía');
+    verificarLimpio(e);
+  });
+
   test('"Borrar la firma" obliga a firmar de nuevo', async ({ page }) => {
     const e = await abrir(page, { guia: todo });
     await page.evaluate(() => pantallaFirmaGuia());

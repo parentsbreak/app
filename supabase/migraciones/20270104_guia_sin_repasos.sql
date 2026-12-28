@@ -8,7 +8,8 @@
 --   - version_vigente: '2026.12', la de ninera/guia/contenido.json.
 -- No toca el plazo ni la gracia, ni lo leído, los repasos aprobados o las firmas que ya hay. No cambia la estructura.
 --
--- Compatible con la app publicada (la firma deja de exigir el repaso). La fila anterior queda en
+-- Se aplica junto con la publicación de la app nueva: la vieja no tiene pr8 ni pr9, así que con esto aplicado y la app
+-- vieja nadie puede terminar la guía (las ya firmadas siguen igual). La fila anterior queda en
 -- respaldo_guia_20270104. Prueba: supabase/pruebas/fase1_guia.sql. Deshacer: 20270104_guia_sin_repasos_DESHACER.sql.
 -- ============================================================================
 begin;
