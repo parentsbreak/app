@@ -199,7 +199,7 @@ test.describe('la tarjeta del traslado', () => {
     const e = await abrir(page, { hora: '18:10' });
     e.rpc.ninera_marcar_evento = () => { throw errorRpc('ya_cerrado'); };
     await deslizar(tarjeta(page).getByRole('button', { name: 'Ya los busqué' }));
-    await expect(tarjeta(page).locator('.dia-error')).toHaveText('Este traslado ya está cerrado.');
+    await expect(page.locator('.toaststack .toast').last()).toHaveText('Este traslado ya está cerrado.');
     verificarLimpio(e, RUIDO);
   });
 });

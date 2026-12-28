@@ -13,6 +13,10 @@ let puertasPasadasNinera = false;
 async function bootNinera(){
   // "Ver la guía como niñera" del panel: sin sesión, sin avisos y sin guardar nada (guia.js, 27/12/2026).
   if(new URLSearchParams(location.search).get('vista') === 'guia') return abrirVistaPreviaGuia();
+  if(!almacenNinera){
+    mostrarErrorNinera('Tu navegador tiene bloqueadas las cookies.', 'Permítelas en los ajustes de tu navegador y vuelve a intentar. En el iPhone, en los ajustes de Safari, apaga "Bloquear todas las cookies".');
+    return;
+  }
   if(!sbn){
     mostrarErrorNinera('No pudimos abrir la app.', 'Revisa tu conexión a internet y vuelve a intentar.');
     return;

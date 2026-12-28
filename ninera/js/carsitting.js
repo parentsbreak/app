@@ -179,7 +179,7 @@ async function enviarCarsitting(){
       if(error) throw error;
     }catch(err){
       console.error('[carsitting] al subir una foto', err);
-      avisarFallaGuardadoNinera(vigente, aviso, FALLA_SUBIR_FOTO_CARSITTING);
+      avisarFallaGuardadoNinera(vigente, aviso, textoFallaSubidaNinera(err, FALLA_SUBIR_FOTO_CARSITTING));
       return;
     }
     fotos[clave] = ruta;

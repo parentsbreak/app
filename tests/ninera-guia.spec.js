@@ -123,13 +123,17 @@ test.describe('la tarjeta del inicio', () => {
     verificarLimpio(e);
   });
 
-  test('si la lectura falla, abrir la guía avisa y el inicio sigue', async ({ page }) => {
+  test('si la lectura falla, la guía lo dice y deja a mano los teléfonos de emergencia', async ({ page }) => {
     const e = await abrir(page);
-    // La falla desde ahora: abrir la guía avisa y queda en el inicio.
     e.fallar = ({ tabla }) => tabla === 'rpc/ninera_estado_guia' ? 'red' : null;
     await page.locator('#barra-ninera [data-tab="guia"]').click();
-    await expect(page.locator('.toaststack .toast').last()).toHaveText('No pudimos abrir la guía. Revisa tu conexión a internet y vuelve a intentar.');
-    await expect(page.locator('h1')).toContainText('Hola');
+    await expect(page.locator('.pantalla-guia [role="alert"]')).toHaveText('No pudimos abrir la guía. Revisa tu conexión a internet y vuelve a intentar.');
+    await page.getByRole('button', { name: 'Es una emergencia' }).click();
+    await expect(page.locator('#modal-ninera a[href="tel:911"]')).toBeVisible();
+    await page.locator('#modal-ninera .modal-close').click();
+    e.fallar = null;
+    await page.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(page.locator('.pantalla-guia')).toContainText('0 de 7 leídas');
     verificarLimpio(e, { ignorar: RUIDO });
   });
 

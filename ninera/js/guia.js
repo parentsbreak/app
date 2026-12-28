@@ -186,8 +186,14 @@ async function cargarGuiaParaPantalla(){
     console.error('[guía] al abrir', err);
     if(!vigente()) return null;
     if(vistaPreviaGuia){ mostrarErrorNinera('No pudimos abrir la guía.', 'Revisa tu conexión a internet y vuelve a intentar.'); return null; }
-    toast(FALLA_ABRIR_GUIA, 'bad');
-    if(rutaActual() !== '#inicio') await renderInicio();
+    // Se queda en la guía: en una emergencia sin señal, los teléfonos tienen que estar (28/12/2026: volvía al inicio).
+    marcarRuta('#guia');
+    pintar(`<main class="pantalla pantalla-guia">
+      ${cabeceraGuia('Guía')}
+      ${htmlUrgenciaGuia()}
+      <p class="vacio" role="alert">${escaparHtml(FALLA_ABRIR_GUIA)}</p>
+      <button type="button" class="btn primary ancho reintentar" onclick="pantallaGuiaNinera()">Reintentar</button>
+    </main>`);
     return null;
   }
   if(!vigente()) return null;
@@ -202,6 +208,7 @@ async function pantallaGuiaNinera(){
   marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
+    ${vistaPreviaGuia ? '' : htmlUrgenciaGuia()}
     <p class="vacio">Cargando…</p>
   </main>`);
   const cargada = await cargarGuiaParaPantalla();
@@ -219,9 +226,7 @@ async function pantallaGuiaNinera(){
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia('Guía')}
     ${aviso ? `<div class="guia-estado" role="status"><p><b>${escaparHtml(aviso.titulo)}.</b> ${escaparHtml(aviso.texto)}</p></div>` : `<p class="helper">${e.version_nueva && !e.completa ? 'Hay una versión nueva de la guía. Vuelve a leer Protocolos y RCP.' : 'Tu guía está al día.'}</p>`}
-    <button type="button" class="guia-urgencia" aria-haspopup="dialog" onclick="abrirUrgenciaGuia()">
-      ${iconoNinera('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>')}
-      <span><b>Es una emergencia</b>A quién llamar y en qué orden</span></button>
+    ${htmlUrgenciaGuia()}
     ${grupos.map(g => `<section class="guia-grupo${g.nombre === GRUPO_EDADES_GUIA ? ' guia-edades' : ''}">
       <h2>${escaparHtml(g.nombre)}</h2>
       ${g.modulos.map((m, i) => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
@@ -240,6 +245,11 @@ const GRUPO_EDADES_GUIA = 'Por edad';
 const COLORES_EDAD_GUIA = ['#DF8386', '#757CBB', '#D9964A', '#5E9A75', '#B8555A', '#565DA6'];
 
 // En una emergencia no se busca una lección: primero los teléfonos.
+function htmlUrgenciaGuia(){
+  return `<button type="button" class="guia-urgencia" aria-haspopup="dialog" onclick="abrirUrgenciaGuia()">
+      ${iconoNinera('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>')}
+      <span><b>Es una emergencia</b>A quién llamar y en qué orden</span></button>`;
+}
 function abrirUrgenciaGuia(){
   abrirModalNinera(`<h2 class="modal-titulo">Es una emergencia</h2>
     <div class="hoja-opciones">
