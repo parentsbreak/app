@@ -187,6 +187,7 @@ test.describe('índice y lecciones', () => {
     // La última de Protocolos: vuelve al módulo, con las dos leídas marcadas.
     const ultima = PROTOCOLOS.lecciones[PROTOCOLOS.lecciones.length - 1];
     await page.evaluate(([m, l]) => pantallaLeccionGuia(m, l), ['protocolos', ultima.id]);
+    await page.waitForFunction(() => !cambioBajoElDedo); // el "Ya lo leí" de recién estaba en el mismo punto (doble toque)
     await page.getByRole('button', { name: 'Ya lo leí' }).click();
     await expect(page.locator('h1')).toHaveText('Protocolos');
     await expect(page.locator(`.guia-categoria[data-leccion="${ultima.id}"]`)).toContainText('✓ Leída');
