@@ -50,7 +50,7 @@ producción (PR #104, 03/11/2026: migración `20261109_traslados_app` aplicada y
 (el día y el cierre de los traslados) hecha, mergeada y en producción (PR #106, 03/11/2026: migración `20261110_dia_traslados` aplicada; `decisiones.md` 6.10); etapa 12 (la guía según el sitting y los juegos, pedido de Paulina y Delfina) hecha, mergeada y en producción (PR #110, 03/11/2026: migración `20261111_guia_sitting` aplicada; `decisiones.md` 6.11). La prueba con niñeras reales arranca recién con todas las etapas y la sesión final del iPhone, con OK de Diego para apagar `solo_practica` (orquestador, 02/11/2026). La lista de esa sesión (todo lo de "probar en un iPhone real" de estos Pendientes y de `docs/fase1`, como un recorrido con la niñera y la familia de práctica): `docs/fase1/prueba-iphone.md` (03/11/2026); lo que se pruebe ahí se borra de acá. Orden (27/10/2026): 2, 3, 9
 (temporada, adelantada; usa la cola de avisos de la 3), 4, 5, 6, 7, 8, 10, 11. Los textos
 provisorios para las dueñas están en `textos-provisorios.md`.
-- Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Llegaron los padres" aparezca
+- Tarjeta de hoy (27/12/2026, rediseño PR 2), para probar en el iPhone real: la hoja "Algo pasó" y que "Ya me voy" aparezca
   solo al volver a la app.
 - Rediseño de la app de niñeras (26/12/2026): en qué estamos y el plan de los cuatro PRs, en `docs/estado-diciembre-2026.md` (leerlo
   antes de tocar `ninera/`; la maqueta que vale, desde el 27/12, es `docs/maquetas/apps/`, que reemplaza a `docs/maquetas/app-ninera.html`). Desde el 26/12 (Diego) se publican con los tests en verde y la revisión de otro agente (código y capturas).

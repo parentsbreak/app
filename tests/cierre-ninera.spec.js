@@ -218,7 +218,7 @@ test.describe('"Sitting en curso" en Hoy', () => {
     verificarLimpio(e);
   });
 
-  test('15 minutos sin "Ya entré" en un puntual: "No marcó que llegó"; un fijo, no', async ({ page }) => {
+  test('15 minutos sin "Ya llegué" en un puntual: "No marcó que llegó"; un fijo, no', async ({ page }) => {
     const e = await abrirApp(page, { datos: datosHoy(), ahora: '2026-10-04T18:20:00-03:00' });
     await expect(card(page)).toContainText('No marcó que llegó.');
     verificarLimpio(e);

@@ -140,3 +140,5 @@ Cuentas de niñeras, cola de avisos y push: `.claude/rules/ninera.md`.
   `firmar.ts`, con tests de Deno.
 - `supabase/pruebas/ninera_medianoche.sql` (28/12/2026): `ninera_mis_sittings` trae el sitting de anoche sin cerrar hasta 3 horas después de su
   fin (sin hora de fin, hasta las 6), nunca el previsto, el cancelado, el cerrado, el revisado ni el de otra niñera.
+- `supabase/pruebas/datos_solo_con_sitting.sql` (28/12/2026): la dirección y la ficha de la familia, hasta que cierra el sitting o 3 horas
+  después del fin (`sitting_a_la_vista`); después, ni verla ni guardarla.

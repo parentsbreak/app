@@ -47,7 +47,7 @@ test('una niñera solo ve lo suyo', async () => {
   }
 });
 
-test('el sitting que pasa la medianoche lo ve su niñera, y nadie más', async () => {
+test('el sitting que pasa la medianoche lo ve su niñera y nadie más, y al cerrarlo se van los datos de la familia', async () => {
   const anoche = new Date(Date.now() - 24 * 3600e3).toLocaleDateString('en-CA', { timeZone: 'America/Montevideo' });
   const fila = { id: crypto.randomUUID(), tipo: 'sitting', fecha: anoche, hora_inicio: '22:00', hora_fin: '23:59', termina_dia_siguiente: true, estado: 'confirmado',
     familia_id: ID.fUno, familia_nombre: 'Familia Prueba Uno', ninera_id: ID.nCarla, ninera_nombre: 'Carla Inventada' };
@@ -57,7 +57,17 @@ test('el sitting que pasa la medianoche lo ve su niñera, y nadie más', async (
     expect((await ve(CUENTAS.carla)).json.map(s => s.id)).toContain(fila.id);
     for (const otra of [CUENTAS.admin, CUENTAS.sinAcceso, CUENTAS.madreUno]) expect((await ve(otra)).json).toEqual([]);
     expect((await ve(null)).status).toBe(401);
+    // La ficha de la familia y la dirección: solo hasta que cierra el sitting (28/12/2026).
+    const rpc = async (nombre, cuerpo) => (await como(CUENTAS.carla))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo });
+    expect((await rpc('ninera_guardar_ficha_familia', { p_sitting_id: fila.id, p_datos: { alergias: 'Sofía: maní' } })).status).toBe(200);
+    expect((await rpc('ninera_ficha_familia', { p_sitting_id: fila.id })).json).toHaveLength(1);
+    await exigir(beta, '/rest/v1/sitting_cierres', { metodo: 'POST', cuerpo: { sitting_id: fila.id, ninera_id: ID.nCarla, hora_fin: '23:59' } });
+    expect((await ve(CUENTAS.carla)).json.map(s => s.id)).not.toContain(fila.id);
+    expect((await rpc('ninera_ficha_familia', { p_sitting_id: fila.id })).json).toEqual([]);
+    expect((await rpc('ninera_guardar_ficha_familia', { p_sitting_id: fila.id, p_datos: {} })).status).toBe(400);
   } finally {
+    await exigir(beta, `/rest/v1/fichas_familia?sitting_id=eq.${fila.id}`, { metodo: 'DELETE' });
+    await exigir(beta, `/rest/v1/sitting_cierres?sitting_id=eq.${fila.id}`, { metodo: 'DELETE' });
     await exigir(beta, `/rest/v1/sittings_traslados?id=eq.${fila.id}`, { metodo: 'DELETE' });
   }
 });

@@ -52,8 +52,8 @@ Aprobadas por las dueñas el 21/10/2026, con cambios del 23/10, del 25/10 y del 
 
 ## 6. El día y después del sitting
 - Recordatorios a la niñera: 24 horas antes y 1 hora antes del sitting.
-- Ella marca "Estoy saliendo" / "Voy a llegar tarde", y al llegar "Ya entré" (o "Estoy afuera y no me abren" / "No encuentro la casa"). Sin rastrear ubicación.
-- Al final marca "Llegaron los padres" con hora real; si no cerró a los 30 minutos, recordatorio con opción "se extendió".
+- Ella marca "Estoy saliendo" / "Voy a llegar tarde", y al llegar "Ya llegué" (o "Estoy afuera y no me abren" / "No encuentro la casa"). Sin rastrear ubicación.
+- Al final marca "Ya me voy" con hora real; si no cerró a los 30 minutos, recordatorio con opción "se extendió".
 - Comentarios extras (llegan al instante a las admins), calificación de la familia, si volvería, a qué jugaron.
 - Cobro a la familia: horas × tarifa (con regla de términos) + gastos de la familia. Pago a la niñera: horas reales × lo guardado para esa niñera con esa familia.
 - Precio cambiado a mano: la app pide motivo.

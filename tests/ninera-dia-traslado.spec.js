@@ -31,6 +31,9 @@ function datosTraslado({ fijo = false, zonas = ['Punta Carretas', 'Centro'] } = 
 // hora: la hora de Montevideo del domingo 04/10 (o 'AAAA-MM-DDTHH:MM' para otro día).
 async function abrir(page, { hora = '17:00', datos = datosTraslado(), ...opciones } = {}) {
   Object.assign(datos.ninieras.find(n => n.id === ID.nAna), { zona: 'Pocitos', perfil_app_en: '2026-10-02T15:00:00+00:00' });
+  // La familia ya tiene ficha: sin una, "Ya llegué" la abre sola (ninera-ficha.spec.js).
+  datos.fichas_familia = datos.fichas_familia || [{ id: '90000000-0000-4000-8000-0000000000f1', familia_id: ID.fUno, sitting_id: null, ninera_id: ID.nCarla,
+    datos: { alergias: 'No tiene' }, creada_en: '2026-09-20T22:00:00Z', actualizada_en: '2026-09-20T22:00:00Z' }];
   await page.addInitScript(() => { delete window.PushManager; });
   const ahora = `${hora.includes('T') ? hora : `2026-10-04T${hora}`}:00-03:00`;
   const e = await abrirAppNinera(page, { ...opciones, datos, ahora });
@@ -56,7 +59,7 @@ async function algoPaso(page, opcion) {
 }
 const opcionesHoja = page => hoja(page).locator('.hoja-opciones button');
 const cerrarHoja = page => hoja(page).getByRole('button', { name: 'Cerrar' }).click();
-// El recorrido: "✓ Salí 17:20", "2 Entrar (ahora)".
+// El recorrido: "✓ Salí 17:20", "2 Llegar (ahora)".
 const recorrido = page => tarjeta(page).locator('.recorrido .paso').evaluateAll(ps => ps.map(p =>
   [...p.children].map(x => x.textContent).join(' ') + (p.getAttribute('aria-current') === 'step' ? ' (ahora)' : '')));
 async function abrirCierre(page) {
@@ -332,8 +335,8 @@ test.describe('lo demás', () => {
   test('base sin la migración (etapa11b): el sitting de hoy sigue con su tarjeta de siempre', async ({ page }) => {
     const e = await abrir(page, { hora: '18:10', datos: datosBase(), baseSinMigrar: 'etapa11b' });
     await expect(tarjeta(page).locator('.dia-donde')).toContainText('Sitting en Pocitos');
-    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
-    await expect(tarjeta(page).locator('.paso.hecho')).toHaveText(/Entré\s*18:10/);
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya llegué' }));
+    await expect(tarjeta(page).locator('.paso.hecho')).toHaveText(/Llegué\s*18:10/);
     verificarLimpio(e, RUIDO);
   });
 

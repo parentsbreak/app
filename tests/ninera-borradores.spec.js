@@ -17,6 +17,7 @@ async function abrir(page, { ninera = ID.nAna, datos = datosBase(), ruta, hora =
 }
 const ir = (page, ruta) => page.evaluate(r => irA(r), ruta);
 const volver = async page => { await page.getByRole('button', { name: 'Volver' }).click(); await expect(page.locator('#inicio-dia')).toBeAttached(); };
+const parte = (page, titulo) => page.locator('.ficha-parte summary', { hasText: titulo });
 const aviso = page => page.locator('#aviso-borrador');
 const claves = page => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ninera-borrador:')));
 const rpcs = (e, nombre) => e.escrituras.filter(w => w.tabla === `rpc/${nombre}`).map(w => w.cuerpo);
@@ -59,27 +60,76 @@ test('el cierre: al salir y volver, y al recargar, está lo escrito; una falla l
 
 test('la ficha: vuelve solo lo que tocó; lo demás sale de la base; borrar lo escrito borra el borrador', async ({ page }) => {
   const e = await abrir(page, { ruta: FICHA });
-  await page.fill('#ficha-chicos', 'Dos, 3 y 5');
+  await parte(page, 'La casa').click();
+  await page.fill('#ficha-otros', 'Un perro, Toby');
   await page.locator('#ficha-c_botiquin').check();
   await volver(page);
   e.db.fichas_familia[0].datos.alergias = 'Maní y nueces';
   await ir(page, FICHA);
-  await expect(page.locator('#ficha-chicos')).toHaveValue('Dos, 3 y 5');
+  await expect(page.locator('#ficha-otros')).toBeVisible(); // la parte con lo que quedó sin guardar se abre sola
+  await expect(page.locator('#ficha-otros')).toHaveValue('Un perro, Toby');
   await expect(page.locator('#ficha-c_botiquin')).toBeChecked();
   await expect(page.locator('#ficha-alergias')).toHaveValue('Maní y nueces');
-  await page.fill('#ficha-chicos', '');
+  await page.fill('#ficha-otros', '');
   await page.locator('#ficha-c_botiquin').uncheck();
   expect(await claves(page)).toEqual([]);
-  await page.fill('#ficha-chicos', 'Dos');
-  await page.getByRole('button', { name: 'Guardar la ficha' }).click();
+  await page.fill('#ficha-otros', 'Dos');
+  await page.getByRole('button', { name: 'Está todo bien, guardar' }).click();
   await expect(page.getByText('¡Gracias! La ficha quedó guardada.')).toBeVisible();
   expect(await claves(page)).toEqual([]);
   verificarLimpio(e);
 });
 
+test('la ficha, los chicos uno por uno: vuelven como los había escrito', async ({ page }) => {
+  const e = await abrir(page, { ruta: FICHA });
+  await page.getByRole('button', { name: 'Uno más' }).click();
+  await page.fill('#chico-nombre-0', 'Juana');
+  await page.fill('#chico-edad-0', '4');
+  await page.fill('#chico-nombre-1', 'Felipe');
+  await page.fill('#chico-edad-1', '10');
+  await page.locator('#chico-unidad-1').selectOption('meses');
+  await volver(page);
+  await ir(page, FICHA);
+  await expect(aviso(page)).toHaveCount(1);
+  await expect(page.locator('.ficha-chico')).toHaveCount(2);
+  await expect(page.locator('#chico-nombre-1')).toHaveValue('Felipe');
+  await expect(page.locator('#chico-unidad-1')).toHaveValue('meses');
+  await expect(page.locator('#ficha-chicos')).toHaveValue('Juana, 4 años\nFelipe, 10 meses');
+  await expect(page.locator('#ficha-alergias')).toHaveValue('Maní');
+  verificarLimpio(e);
+});
+
+test('cerrado el sitting, el borrador de la ficha se borra: en el celular no quedan datos de la familia', async ({ page }) => {
+  const e = await abrir(page, { ruta: FICHA, hora: '22:30' });
+  await parte(page, 'La casa').click();
+  await page.fill('#ficha-otros', 'Un perro');
+  expect(await claves(page)).toHaveLength(1);
+  await ir(page, CIERRE);
+  // Antes de enviar le avisa que la ficha quedó sin guardar, con el camino para volver.
+  await page.locator('#cierre-ficha').getByRole('button', { name: 'Ir a la ficha' }).click();
+  await expect(page.locator('#ficha-otros')).toHaveValue('Un perro');
+  await ir(page, CIERRE);
+  await page.locator('input[name="cierre-gasto"][value="no"]').check();
+  await page.getByRole('button', { name: 'Enviar' }).click();
+  await expect(page.locator('h1')).toHaveText('¡Gracias, Ana!');
+  expect(await claves(page)).toEqual([]);
+  verificarLimpio(e);
+});
+
+test('cerrado desde otro celular: al volver al inicio el borrador de la ficha se va', async ({ page }) => {
+  const e = await abrir(page, { ruta: FICHA });
+  await parte(page, 'La casa').click();
+  await page.fill('#ficha-otros', 'Un perro');
+  (e.db.sitting_cierres = e.db.sitting_cierres || []).push({ sitting_id: SID, ninera_id: ID.nAna, hora_fin: '22:00', cerrado_en: '2026-10-04T17:00:00-03:00', creado_en: '2026-10-04T17:00:00-03:00' });
+  await volver(page);
+  await expect.poll(() => claves(page)).toEqual([]);
+  verificarLimpio(e);
+});
+
 test('a los 3 días, o si es de otra cuenta, no vuelve; cerrar sesión lo borra', async ({ page }) => {
   const e = await abrir(page, { ruta: FICHA });
-  await page.fill('#ficha-chicos', 'Dos');
+  await parte(page, 'La casa').click();
+  await page.fill('#ficha-otros', 'Dos');
   const [clave] = await claves(page);
   expect(clave).toContain(ID.nAna);
   await volver(page); // antes de cambiar el guardado: ya no se escribe más
@@ -90,10 +140,10 @@ test('a los 3 días, o si es de otra cuenta, no vuelve; cerrar sesión lo borra'
   }, clave);
   await ir(page, FICHA);
   await expect(page.locator('#ficha-direccion')).toHaveValue('Calle Falsa 123');
-  await expect(page.locator('#ficha-chicos')).toHaveValue('');
+  await expect(page.locator('#ficha-otros')).toHaveValue('');
   await expect(aviso(page)).toHaveCount(0);
   // El vencido se borra solo al abrir la app; el de la otra cuenta, que no venció, sigue hasta cerrar sesión.
-  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ guardado: Date.now() - 4 * 864e5, campos: { 'ficha-chicos': 'Dos' } })), clave);
+  await page.evaluate(k => localStorage.setItem(k, JSON.stringify({ guardado: Date.now() - 4 * 864e5, campos: { 'ficha-otros': 'Dos' } })), clave);
   await page.reload();
   await expect(page.locator('#ficha-direccion')).toHaveValue('Calle Falsa 123');
   expect(await claves(page)).toEqual([expect.stringContaining('otra-cuenta')]);
@@ -105,11 +155,12 @@ test('a los 3 días, o si es de otra cuenta, no vuelve; cerrar sesión lo borra'
 
 test('se guardó pero la respuesta no llegó: al volver no dice que falta enviarlo', async ({ page }) => {
   const e = await abrir(page, { ruta: FICHA });
-  await page.fill('#ficha-chicos', 'Dos');
+  await parte(page, 'La casa').click();
+  await page.fill('#ficha-otros', 'Dos');
   await volver(page);
-  e.db.fichas_familia[0].datos.chicos = 'Dos';
+  e.db.fichas_familia[0].datos.otros = 'Dos';
   await ir(page, FICHA);
-  await expect(page.locator('#ficha-chicos')).toHaveValue('Dos');
+  await expect(page.locator('#ficha-otros')).toHaveValue('Dos');
   await expect(aviso(page)).toHaveCount(0);
   expect(await claves(page)).toEqual([]);
   verificarLimpio(e);

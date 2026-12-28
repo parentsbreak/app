@@ -3687,7 +3687,22 @@ as $function$
 $function$;
 revoke execute on function public.ficha_familia_campos() from public, anon, authenticated;
 
--- Guardar (o corregir) la ficha de su sitting: de hoy o de ayer, suyo, confirmado y no cancelado. Solo los campos
+-- Los datos de una familia se ven solo mientras la niñera tiene el sitting (Paulina, 28/12/2026): hasta que lo cierra o, si
+-- no lo cierra, hasta 3 horas después de su fin (sin hora de fin, hasta las 6 del día siguiente). El mismo corte que
+-- sigueDeAyerNinera (ninera/js/dia.js). Interna: la llaman ninera_mis_sittings, ninera_ficha_familia y ninera_guardar_ficha_familia.
+create or replace function public.sitting_a_la_vista(p_s public.sittings_traslados)
+returns boolean
+language sql
+stable
+set search_path to 'public'
+as $function$
+  select not exists (select 1 from public.sitting_cierres c where c.sitting_id = p_s.id)
+     and now() < coalesce((p_s.fecha + case when p_s.termina_dia_siguiente then 1 else 0 end) + p_s.hora_fin,
+                          (p_s.fecha + 1) + time '03:00') at time zone 'America/Montevideo' + interval '3 hours'
+$function$;
+revoke execute on function public.sitting_a_la_vista(public.sittings_traslados) from public, anon, authenticated;
+
+-- Guardar (o corregir) la ficha de su sitting: de hoy o de anoche, suyo, confirmado, no cancelado y a la vista. Solo los campos
 -- de la ficha (los textos hasta 1.000 caracteres; las casillas true / false); lo vacío no se guarda.
 create or replace function public.ninera_guardar_ficha_familia(p_sitting_id uuid, p_datos jsonb)
 returns timestamp with time zone
@@ -3711,7 +3726,7 @@ begin
   end if;
   select * into v_s from public.sittings_traslados s
    where s.id = p_sitting_id and s.ninera_id = v_yo and s.tipo = 'sitting' and not s.cancelado and s.estado = 'confirmado'
-     and s.fecha between public.hoy_mvd() - 1 and public.hoy_mvd();
+     and s.fecha between public.hoy_mvd() - 1 and public.hoy_mvd() and public.sitting_a_la_vista(s);
   if not found or v_s.familia_id is null then raise exception 'no_existe'; end if;
   for v_c in select * from public.ficha_familia_campos() loop
     v_valor := p_datos -> v_c.clave;
@@ -3736,9 +3751,8 @@ revoke execute on function public.ninera_guardar_ficha_familia(uuid, jsonb) from
 grant execute on function public.ninera_guardar_ficha_familia(uuid, jsonb) to authenticated;
 
 -- La última ficha de la familia de su sitting (de cualquier niñera, sin decir cuál: datos de otras niñeras no) y
--- si es la suya de ese sitting. Solo mientras el sitting es suyo (previsto o confirmado, no cancelado) y no
--- terminó: desde que queda confirmada hasta el fin de su sitting (sin hora de fin, hasta el fin de ese día).
--- Después, hasta el día siguiente, solo la suya de ese sitting. Vacío si no hay ficha o no corresponde.
+-- si es la suya de ese sitting. Solo mientras el sitting es suyo (previsto o confirmado, no cancelado) y sigue a la vista:
+-- desde que queda confirmada hasta que lo cierra (sitting_a_la_vista). Después, nada. Vacío si no hay ficha o no corresponde.
 create or replace function public.ninera_ficha_familia(p_sitting_id uuid)
 returns table (datos jsonb, actualizada_en timestamp with time zone, es_de_este_sitting boolean)
 language plpgsql
@@ -3749,38 +3763,25 @@ as $function$
 declare
   v_yo uuid := (select public.ninera_actual());
   v_s public.sittings_traslados;
-  v_fin timestamp with time zone;
 begin
   if v_yo is null then return; end if;
   select * into v_s from public.sittings_traslados s
    where s.id = p_sitting_id and s.ninera_id = v_yo and s.tipo = 'sitting' and not s.cancelado
-     and s.estado in ('previsto', 'confirmado');
+     and s.estado in ('previsto', 'confirmado') and public.sitting_a_la_vista(s);
   if not found or v_s.familia_id is null then return; end if;
-  v_fin := case when v_s.hora_fin is not null
-                then ((v_s.fecha + case when v_s.termina_dia_siguiente then 1 else 0 end) + v_s.hora_fin) at time zone 'America/Montevideo'
-                else (v_s.fecha + 1)::timestamp at time zone 'America/Montevideo' end;
-  -- Hasta el fin de su sitting: la última de la familia (la suya de este sitting primero).
-  if now() < v_fin then
-    return query
-      select f.datos, f.actualizada_en, f.sitting_id is not distinct from v_s.id
-        from public.fichas_familia f
-       where f.familia_id = v_s.familia_id
-       order by (f.sitting_id is not distinct from v_s.id) desc, f.actualizada_en desc
-       limit 1;
-    return;
-  end if;
-  -- Ya terminó: solo la suya de este sitting, hasta el día siguiente (para corregirla), y nunca la de otra niñera.
-  if v_s.fecha >= public.hoy_mvd() - 1 then
-    return query
-      select f.datos, f.actualizada_en, true from public.fichas_familia f where f.sitting_id = v_s.id and f.ninera_id = v_yo;
-  end if;
+  return query
+    select f.datos, f.actualizada_en, f.sitting_id is not distinct from v_s.id
+      from public.fichas_familia f
+     where f.familia_id = v_s.familia_id
+     order by (f.sitting_id is not distinct from v_s.id) desc, f.actualizada_en desc
+     limit 1;
 end
 $function$;
 revoke execute on function public.ninera_ficha_familia(uuid) from public, anon;
 grant execute on function public.ninera_ficha_familia(uuid) to authenticated;
 
--- Los próximos sittings de la niñera de la sesión (de hoy a 60 días, y el de anoche sin cerrar hasta 3 horas después
--- de su fin: 28/12/2026, sigueDeAyerNinera en la app), sin cancelados. Nunca
+-- Los próximos sittings de la niñera de la sesión (de hoy a 60 días, y el de anoche que sigue), hasta que los cierra o 3
+-- horas después de su fin (sitting_a_la_vista, 28/12/2026: después no queda ni la dirección), sin cancelados. Nunca
 -- montos, cobrado / pagado, notas internas ni precios (docs/fase1, decisiones 5.3). La dirección
 -- (y el origen / destino de un traslado) solo cuando está confirmado: un previsto todavía puede
 -- cambiar de niñera. notas_para_ninera (solo confirmado), horario_aproximado y precio_hora (lo ofrecido, nunca
@@ -3844,11 +3845,9 @@ as $function$
    where s.ninera_id = (select public.ninera_actual())
      and not s.cancelado
      and s.estado in ('previsto', 'confirmado')
-     and (s.fecha between public.hoy_mvd() and public.hoy_mvd() + 60
-          or (s.fecha = public.hoy_mvd() - 1 and s.estado = 'confirmado' and s.revisado_at is null
-              and not exists (select 1 from public.sitting_cierres c where c.sitting_id = s.id and c.ninera_id = s.ninera_id)
-              and now() < coalesce((s.fecha + case when s.termina_dia_siguiente then 1 else 0 end) + s.hora_fin,
-                                   (s.fecha + 1) + time '03:00') at time zone 'America/Montevideo' + interval '3 hours'))
+     and s.fecha between public.hoy_mvd() - 1 and public.hoy_mvd() + 60
+     and (s.fecha > public.hoy_mvd() or public.sitting_a_la_vista(s))
+     and (s.fecha >= public.hoy_mvd() or (s.estado = 'confirmado' and s.revisado_at is null))
    order by s.fecha, s.hora_inicio
 $function$;
 revoke execute on function public.ninera_mis_sittings() from public, anon;

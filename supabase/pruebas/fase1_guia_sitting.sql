@@ -63,7 +63,7 @@ insert into hijos_familia (familia_id, nombre, fecha_nacimiento, edad_declarada,
 insert into sittings_traslados (id, tipo, familia_id, familia_nombre, ninera_id, ninera_nombre, fecha, hora_inicio, hora_fin,
                                 cobro_familia, pago_ninera, estado, cancelado)
   select ('e5000000-0000-4000-8000-' || lpad(d::text, 12, '0'))::uuid, 'sitting', 'e3000000-0000-4000-8000-000000000001',
-         'Familia Prueba 1', 'e2000000-0000-4000-8000-000000000001', 'Ana Ficticia', public.hoy_mvd() + d, '10:00', '12:00',
+         'Familia Prueba 1', 'e2000000-0000-4000-8000-000000000001', 'Ana Ficticia', public.hoy_mvd() + d, '10:00', case when d = 0 then '23:59' else '12:00' end::time, -- el de hoy no vence (sitting_a_la_vista)
          600, 400, case when d > 10 then 'previsto' else 'confirmado' end, false
     from generate_series(0, 60) d;
 insert into sittings_traslados (id, tipo, familia_id, familia_nombre, ninera_id, ninera_nombre, fecha, hora_inicio, hora_fin,

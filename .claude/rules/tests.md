@@ -181,7 +181,7 @@ paths:
   `tests/estatico.spec.js` controla `ninera/guia/contenido.json` (11 módulos, 49 lecciones, `b2` en Bebés, los dibujos, nada que se ejecute) y
   que las lecciones obligatorias de la base sean las del JSON.
 - `tests/ninera-dia.spec.js` (02/11/2026, etapa 7; el botón que se desliza, 27/12/2026): la tarjeta del día en el inicio de la niñera (desde 3 horas antes, "Estoy saliendo",
-  "Voy a llegar tarde" con la demora, los problemas al llegar, "Ya entré", fijos con solo "Ya entré", el de ayer sin cerrar, fallas, doble
+  "Voy a llegar tarde" con la demora, los problemas al llegar, "Ya llegué", fijos con solo "Ya llegué", el de ayer sin cerrar, fallas, doble
   toque) y el cierre (`#sitting/<id>/cierre`: la hora precargada y la diferencia, "Se extendió el sitting", gasto con monto, "¿En qué?" y
   foto, cuerpos exactos, medianoche, errores de la base, link del aviso, base sin migrar 'etapa7', escape, sin montos, 390 px).
   `tests/cierre-ninera.spec.js`: el cierre de la niñera en "Cierre de los fijos" ("Sí, terminó [su hora]" con la tarifa, gasto con "¿Quién
@@ -225,7 +225,8 @@ paths:
 - `tests/ninera-ficha.spec.js` (02/11/2026, etapa 8): la ficha de la familia en la app de niñeras ("Ficha de la familia" debajo de los
   botones de la tarjeta del día, `#sitting/<id>/ficha`, precargada con la última de la familia sin decir de quién ni sus casillas, el
   cuerpo exacto, la propia con sus casillas, errores, doble toque, la ficha en el detalle del sitting y hasta cuándo, escape, base sin
-  migrar 'etapa8', 390 px) y los cambios de horario (la tarjeta, "Ok" / "A esa hora no puedo" con el aviso al equipo, un fijo,
+  migrar 'etapa8', 390 px; desde el 28/12/2026, se abre sola al marcar "Ya llegué" si no hay, los chicos uno por uno, y los datos que se
+  van al cerrar) y los cambios de horario (la tarjeta, "Ok" / "A esa hora no puedo" con el aviso al equipo, un fijo,
   `#cambio/<id>`, fallas). `tests/cambios-cancelaciones.spec.js`: el panel ("Cambiar de niñera" en el modal del registro de un
   pedido con el orden de las escrituras y los avisos, la fila de la app que ya tenía, dos admins, fallas que vuelven atrás, doble
   reserva; "Cancelar el pedido" ya asignado con el registro en $0; lo que respondió al cambio de horario; el link del aviso que abre
@@ -264,7 +265,7 @@ paths:
 - `tests/ninera-al-dia.spec.js` (28/12/2026): la app abierta desde ayer, el sitting que pasa la medianoche o que cancelan mientras mira, el doble
   toque en "Puedo", internet colgada, cookies bloqueadas, y lo escrito en temporada, primer ingreso, cobro y mensajes.
 - `tests/ninera-borradores.spec.js` (27/12/2026): lo escrito sin enviar en el cierre, la ficha de la familia y carsitting (salir, recargar,
-  enviar, fallar, otra cuenta, 3 días).
+  enviar, fallar, otra cuenta, 3 días, los chicos de la ficha, cerrar el sitting borra el de la ficha).
 - `tests/fallas-chicas.spec.js` (27/12/2026): celular aceptado con app, "Ya fue N veces" con más de 1.000 registros, el puntito de la
   Agenda, el mes del margen, la candidata suelta.
 - `tests/sitting-ninera-inactiva.spec.js` (27/12/2026): editar un registro de una niñera de baja conserva su `ninera_id`.

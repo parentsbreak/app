@@ -438,9 +438,11 @@ function resumenLugaresTemporada(lugares){
    de ficha_familia_campos() en la base: si cambia una, cambian las dos. La familia, la fecha y la niñera no son
    campos: las pone la base (son las del sitting). largo: un cuadro de varias líneas. ayuda: el ejemplo de la guía. */
 const GRUPOS_FICHA_FAMILIA = [
-  ['La casa', [{ clave: 'direccion', etiqueta: 'Dirección exacta de la casa', ayuda: 'Calle, número, apartamento y esquina, para dar al 911' }]],
-  ['Los chicos', [{ clave: 'chicos', etiqueta: 'Nombre y edad de cada chico', largo: true, ayuda: 'Ej.: Juana, 4 años. Felipe, 10 meses.' }]],
-  ['Contactos', [
+  ['Los chicos', [
+    { clave: 'chicos', etiqueta: 'Nombre y edad de cada chico', largo: true, ayuda: 'Ej.: Juana, 4 años. Felipe, 10 meses.' },
+    { clave: 'alergias', etiqueta: 'Alergias (alimentos, remedios, picaduras) y qué hacer si hay una reacción', largo: true, ayuda: 'Si no tiene: no tiene' },
+  ]],
+  ['Teléfonos', [
     { clave: 'tel_madre', etiqueta: 'Teléfono de la madre', tel: true },
     { clave: 'tel_padre', etiqueta: 'Teléfono del padre', tel: true },
     { clave: 'otro_adulto', etiqueta: 'Otro adulto de confianza (nombre y teléfono)' },
@@ -448,7 +450,6 @@ const GRUPOS_FICHA_FAMILIA = [
     { clave: 'mutualista', etiqueta: 'Mutualista o prestador de salud' },
   ]],
   ['Salud', [
-    { clave: 'alergias', etiqueta: 'Alergias (alimentos, remedios, picaduras) y qué hacer si hay una reacción', largo: true, ayuda: 'Si no tiene: no tiene' },
     { clave: 'medicacion', etiqueta: 'Medicación: cuál, dosis y horario', largo: true },
     { clave: 'salud', etiqueta: 'Problemas de salud, autismo, TDAH o discapacidad, y cómo acompañarlo', largo: true, ayuda: 'Cómo se comunica, qué lo calma, qué lo altera' },
   ]],
@@ -456,6 +457,9 @@ const GRUPOS_FICHA_FAMILIA = [
     { clave: 'comidas', etiqueta: 'Comidas: qué come, qué no puede comer, horarios', largo: true },
     { clave: 'sueno', etiqueta: 'Siesta y sueño: horario y cómo se duerme', largo: true },
     { clave: 'reglas', etiqueta: 'Pantallas, golosinas, salidas y otras reglas', largo: true },
+  ]],
+  ['La casa', [
+    { clave: 'direccion', etiqueta: 'Dirección exacta de la casa', ayuda: 'Calle, número, apartamento y esquina, para dar al 911' },
     { clave: 'retira', etiqueta: 'Quién puede retirar a los chicos' },
     { clave: 'otros', etiqueta: 'Mascotas y otras indicaciones', largo: true },
   ]],

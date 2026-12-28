@@ -118,8 +118,8 @@ async function cargarParaSitting(id){
       const { data, error } = await sbn.rpc('ninera_mis_sittings');
       if(error) throw error;
       if(Array.isArray(data)) sittingsNineraCargados = data;
-      // El de anoche que sigue puede no venir acá: con lo del día alcanza para no dejarla sin los teléfonos.
-      return (Array.isArray(data) ? data : []).find(x => x.id === id) || diaNinera.find(x => x.id === id && sigueDeAyerNinera(x)) || null;
+      // El que ya no está a la vista, o el de anoche con la base vieja, no viene acá: con lo del día alcanza para no dejarla sin los teléfonos.
+      return (Array.isArray(data) ? data : []).find(x => x.id === id) || diaNinera.find(x => x.id === id && !x.cerrado_en && (x.fecha === todayISO() || sigueDeAyerNinera(x))) || null;
     }catch(err){
       if(ya){ console.error('[para este sitting] uso lo ya cargado', err); return ya; }
       throw err;

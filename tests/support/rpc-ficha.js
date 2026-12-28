@@ -8,7 +8,7 @@
 //   navegador): lo prueba supabase/pruebas/fase1_ficha_cambios.sql.
 // Datos en db.fichas_familia y db.cambios_horario. "Ahora" es el reloj fijo del test (sin reloj, la hora real).
 const { randomUUID } = require('crypto');
-const { errorRpc, encolarAviso, madreNombreInicial, pedidoPuedeAvisar } = require('./rpc-ninera');
+const { errorRpc, encolarAviso, madreNombreInicial, pedidoPuedeAvisar, sittingALaVista } = require('./rpc-ninera');
 
 const RPC_ETAPA_8 = ['ninera_guardar_ficha_familia', 'ninera_ficha_familia', 'ninera_mis_cambios', 'ninera_responder_cambio'];
 const TABLAS_ETAPA_8 = ['fichas_familia', 'cambios_horario'];
@@ -44,11 +44,11 @@ function rpcFichaNinera(db, nineraId, ahora = null) {
   return {
     ninera_guardar_ficha_familia: ({ p_sitting_id, p_datos }) => {
       noAutorizada();
-      const { iso, hoy } = reloj();
+      const { ms, iso, hoy } = reloj();
       if (!p_datos || typeof p_datos !== 'object' || Array.isArray(p_datos)) throw errorRpc('ficha_invalida');
       if (Object.keys(p_datos).some(k => !TEXTOS_FICHA.includes(k) && !CASILLAS_FICHA.includes(k))) throw errorRpc('ficha_invalida');
       const s = (db.sittings_traslados || []).find(x => x.id === p_sitting_id && x.ninera_id === nineraId && esSitting(x) && !x.cancelado
-        && (x.estado ?? 'confirmado') === 'confirmado' && (x.fecha === hoy || x.fecha === sumarDias(hoy, -1)));
+        && (x.estado ?? 'confirmado') === 'confirmado' && (x.fecha === hoy || x.fecha === sumarDias(hoy, -1)) && sittingALaVista(db, x, ms));
       if (!s || !s.familia_id) throw errorRpc('no_existe');
       const datos = {};
       for (const clave of [...TEXTOS_FICHA, ...CASILLAS_FICHA]) {
@@ -72,20 +72,13 @@ function rpcFichaNinera(db, nineraId, ahora = null) {
     },
     ninera_ficha_familia: ({ p_sitting_id }) => {
       if (!nineraId) return [];
-      const { ms, hoy } = reloj();
+      const { ms } = reloj();
       const s = (db.sittings_traslados || []).find(x => x.id === p_sitting_id && x.ninera_id === nineraId && esSitting(x) && !x.cancelado
         && ['previsto', 'confirmado'].includes(x.estado ?? 'confirmado'));
-      if (!s || !s.familia_id) return [];
-      const fin = s.hora_fin ? momento(s.termina_dia_siguiente ? sumarDias(s.fecha, 1) : s.fecha, s.hora_fin) : momento(sumarDias(s.fecha, 1), '00:00');
-      const fichas = (db.fichas_familia || []);
-      if (ms < fin) {
-        const de = fichas.filter(f => f.familia_id === s.familia_id)
-          .sort((a, b) => Number(b.sitting_id === s.id) - Number(a.sitting_id === s.id) || b.actualizada_en.localeCompare(a.actualizada_en));
-        return de.slice(0, 1).map(f => ({ datos: f.datos, actualizada_en: f.actualizada_en, es_de_este_sitting: f.sitting_id === s.id }));
-      }
-      if (s.fecha < sumarDias(hoy, -1)) return [];
-      return fichas.filter(f => f.sitting_id === s.id && f.ninera_id === nineraId)
-        .map(f => ({ datos: f.datos, actualizada_en: f.actualizada_en, es_de_este_sitting: true }));
+      if (!s || !s.familia_id || !sittingALaVista(db, s, ms)) return [];
+      return (db.fichas_familia || []).filter(f => f.familia_id === s.familia_id)
+        .sort((a, b) => Number(b.sitting_id === s.id) - Number(a.sitting_id === s.id) || b.actualizada_en.localeCompare(a.actualizada_en))
+        .slice(0, 1).map(f => ({ datos: f.datos, actualizada_en: f.actualizada_en, es_de_este_sitting: f.sitting_id === s.id }));
     },
     ninera_mis_cambios: () => {
       if (!nineraId) return [];

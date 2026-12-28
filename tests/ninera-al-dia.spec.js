@@ -19,6 +19,9 @@ function conPerfil(datos = datosBase()) {
   return datos;
 }
 async function abrir(page, { ahora = '2026-10-04T12:00', datos = conPerfil(), ...opciones } = {}) {
+  // La familia ya tiene ficha: sin una, "Ya llegué" la abre sola (ninera-ficha.spec.js).
+  datos.fichas_familia = datos.fichas_familia || [{ id: '90000000-0000-4000-8000-0000000000f1', familia_id: ID.fUno, sitting_id: null, ninera_id: ID.nCarla,
+    datos: { alergias: 'No tiene' }, creada_en: '2026-09-20T22:00:00Z', actualizada_en: '2026-09-20T22:00:00Z' }];
   await page.addInitScript(() => { delete window.PushManager; });
   const e = await abrirAppNinera(page, { ...opciones, datos, ahora: `${ahora}:00-03:00` });
   if (!opciones.ruta && opciones.sesion !== false && datos.ninieras.find(n => n.id === ID.nAna).perfil_app_en) await expect(page.locator('#inicio-dia[data-cargada]')).toBeAttached();
@@ -77,7 +80,7 @@ test.describe('el inicio al día', () => {
   test('lo cancelaron y desliza igual: lo dice y la tarjeta se va', async ({ page }) => {
     const e = await abrir(page, { ahora: '2026-10-04T18:05' });
     e.db.sittings_traslados.find(s => s.id === SID).cancelado = true;
-    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya llegué' }));
     await expect(aviso(page)).toHaveText('Este sitting ya no está en tu día. Si algo no está bien, escríbenos por el chat.');
     await expect(tarjeta(page)).toHaveCount(0);
     verificarLimpio(e, RUIDO);
@@ -107,10 +110,10 @@ test.describe('el inicio al día', () => {
     await volverALaApp(page);
     await page.waitForFunction(() => window.soltar);
     await deslizar(tarjeta(page).getByRole('button', { name: 'Estoy saliendo' }));
-    await expect(tarjeta(page).getByRole('button', { name: 'Ya entré' })).toBeVisible();
+    await expect(tarjeta(page).getByRole('button', { name: 'Ya llegué' })).toBeVisible();
     await page.evaluate(() => window.soltar());
     await page.waitForTimeout(100);
-    await expect(tarjeta(page).getByRole('button', { name: 'Ya entré' })).toBeVisible();
+    await expect(tarjeta(page).getByRole('button', { name: 'Ya llegué' })).toBeVisible();
     verificarLimpio(e);
   });
 });
@@ -128,8 +131,8 @@ test.describe('el sitting que pasa la medianoche', () => {
     await expect(tarjeta(page).getByRole('button', { name: 'Cómo llegar' })).toBeVisible();
     // Ya tiene su tarjeta: no se repite en la lista de abajo.
     await expect(page.locator('#proximos-sittings-lista .sittings-dia[data-fecha="2026-10-04"]')).toHaveCount(0);
-    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya entré' }));
-    await expect(tarjeta(page).locator('.desliza-texto')).toHaveText('Desliza al terminar');
+    await deslizar(tarjeta(page).getByRole('button', { name: 'Ya llegué' }));
+    await expect(tarjeta(page).locator('.desliza-texto')).toHaveText('Desliza al irte');
     await tarjeta(page).getByRole('button', { name: 'Para este sitting' }).click();
     await expect(page.locator('a[href="tel:911"]')).toBeVisible();
     await expect(page.locator('.para-sitting-bloque').first()).toBeVisible();

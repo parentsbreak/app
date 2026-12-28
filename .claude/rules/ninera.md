@@ -109,8 +109,13 @@ paths:
   recorrido, UN botón grande (`principal`) y lo de "Algo pasó" (`problemas`, más `olvidos`: un paso de más adelante que ya se puede
   marcar, así nadie queda trabada por saltearse uno). Un botón nuevo del día va ahí, nunca suelto en la tarjeta. La tarjeta se rearma
   sola con la hora (`refrescarTarjetasDia`, sin ir a la base). Lo que cambia un botón por otro en el mismo lugar llama a
-  `avisarCambioBajoElDedo()` (base.js): un segundo toque en el mismo punto marcaba también "Ya entré", que no se deshace. Las hojas desde abajo son `abrirModalNinera(html, { hoja: true })`. La
+  `avisarCambioBajoElDedo()` (base.js): un segundo toque en el mismo punto marcaba también "Ya llegué", que no se deshace. Las hojas desde abajo son `abrirModalNinera(html, { hoja: true })`. La
   familia se escribe siempre con `textoFamiliaNinera(madre)` ("Familia de Carolina A.", "Familia P."), nunca "Familia: ".
+- Datos de la familia solo con el sitting (Paulina, 28/12/2026): una función de la base que devuelva dirección, chicos, teléfonos o ficha a
+  la niñera filtra con `sitting_a_la_vista(s)` (hasta que lo cierra o 3 horas después del fin).
+- La ficha de la familia (ficha.js, 28/12/2026): los chicos se editan uno por uno pero se guardan como texto en `chicos` ("Sofía, 3 años") y
+  `alergias` ("Sofía: maní"), un renglón cada uno; lo que no se entiende queda en el cuadro de texto, nunca se adivina. Las casillas que
+  arman otra llevan `data-dato`: el borrador no las guarda.
 - Esqueleto de la app de niñeras (23/11/2026, rediseño PR 1, maqueta `docs/maquetas/app-ninera.html`): una sola barra
   abajo (`#barra-ninera`, base.js) fuera de `#app`, que `marcarRuta` muestra solo después de las puertas del arranque y en
   las rutas de `RUTAS_CON_BARRA` (#inicio, #mis-avisos, #chat, #guia, #perfil); una pantalla nueva que vive en la ruta de una

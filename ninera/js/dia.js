@@ -1,8 +1,8 @@
 // App de niñeras (fase 1, etapa 7, 02/11/2026): el día del sitting y el cierre (decisiones.md 6.4, textos.md 5).
 // En el inicio, una tarjeta por sitting de hoy (desde 3 horas antes) o de ayer sin cerrar, con lo que toca según
-// la hora y lo que ya marcó: "Estoy saliendo", "Voy a llegar tarde", "Ya entré", "Estoy afuera y no me abren",
-// "No encuentro la casa" y "Llegaron los padres", que abre el cierre (#sitting/<id>/cierre, el link de los
-// avisos de fin). Los fijos solo tienen "Ya entré" (opcional) y el cierre (4.10). El cierre se manda una vez:
+// la hora y lo que ya marcó: "Estoy saliendo", "Voy a llegar tarde", "Ya llegué", "Estoy afuera y no me abren",
+// "No encuentro la casa" y "Ya me voy", que abre el cierre (#sitting/<id>/cierre, el link de los
+// avisos de fin). Los fijos solo tienen "Ya llegué" (opcional) y el cierre (4.10). El cierre se manda una vez:
 // la hora real (con la diferencia con lo previsto, sin montos), el gasto con la foto del comprobante, los
 // comentarios y cómo le fue con la familia. La base guarda (ninera_mi_dia, ninera_marcar_evento,
 // ninera_cerrar_sitting) y avisa al equipo; el registro y la plata los revisa una admin en el panel. Textos en "tú".
@@ -20,6 +20,12 @@
 function sigueDeAyerNinera(s, ahora = Date.now()){
   if(s.fecha !== sumarDiasISO(todayISO(), -1)) return false;
   return ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(todayISO(), '03:00')) + 3 * 3600000;
+}
+
+// Hasta cuándo ve los datos de la familia: hasta que lo cierra o 3 horas después del fin (sin hora, hasta las 6). El mismo corte
+// que sitting_a_la_vista en la base (28/12/2026): pasado eso, la ficha no se ofrece ni se puede guardar.
+function sittingALaVistaNinera(s, ahora = Date.now()){
+  return !s.cerrado_en && ahora < (finPrevistoDiaNinera(s) ?? momentoDiaNinera(sumarDiasISO(s.fecha, 1), '03:00')) + 3 * 3600000;
 }
 
 // Las filas de la última lectura de ninera_mi_dia (la tarjeta y el cierre las buscan por id).
@@ -66,6 +72,8 @@ async function cargarDiaNinera(){
   }
   diaNineraSinMigrar = false;
   diaNinera = Array.isArray(data) ? data : [];
+  // Lo que quedó sin guardar de una ficha se va con el sitting (cerrado desde otro celular, o ya pasó).
+  borrarBorradoresNinera({ que: 'ficha:', salvo: diaNinera.filter(s => sittingALaVistaNinera(s)).map(s => s.id) });
   return diaNinera;
 }
 
@@ -120,7 +128,7 @@ function pintarTarjetasDia(){
   moverEscenasDia(cont, antes);
   pintarProximoNinera();
 }
-// Con un solo botón, la hora manda: si entró y dejó la app abierta (o la vuelve a abrir), "Llegaron los padres" tiene
+// Con un solo botón, la hora manda: si entró y dejó la app abierta (o la vuelve a abrir), "Ya me voy" tiene
 // que aparecer solo. Se arma de nuevo con lo que ya se leyó, sin ir a la base. También la llama "Próximos sittings"
 // (inicio.js) cuando llega: de ahí salen los chicos y las direcciones de "Cómo llegar". Con un guardado en curso no se
 // toca (el botón perdería la ruedita y aceptaría otro toque): la próxima vuelta lo pone al día.
@@ -139,7 +147,7 @@ setInterval(refrescarTarjetasDia, 30000);
 
 // Los botones que puede ofrecer el día: [tipo de evento o acción, texto].
 const ACCIONES_DIA = {
-  saliendo: 'Estoy saliendo', entre: 'Ya entré', padres: 'Llegaron los padres',
+  saliendo: 'Estoy saliendo', entre: 'Ya llegué', padres: 'Ya me voy',
   busque: 'Ya los busqué', deje: 'Ya los dejé', cerrar: 'Cerrar el traslado',
   tarde: 'Voy a llegar tarde', no_abren: 'Estoy afuera y no me abren', no_encuentro: 'No encuentro la casa', no_estan: 'No están los chicos',
 };
@@ -178,7 +186,7 @@ function pasosDiaNinera(s, ahora = Date.now()){
   }
   return { principal, problemas, olvidos, pasos: [
     ...(s.es_fijo ? [] : [paso('saliendo', 'Salí', 'Salir', 'saliendo')]),
-    paso('entre', 'Entré', 'Entrar', 'entre'), paso(null, '', 'Cerrar', 'padres')] };
+    paso('entre', 'Llegué', 'Llegar', 'entre'), paso(null, '', 'Irme', 'padres')] };
 }
 
 function htmlAccionDia(s, accion, clase){
@@ -227,7 +235,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const entro = eventoDiaNinera(s, 'entre');
   const direccion = !traslado && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
   const atajos = (direccion ? htmlAtajoDia(ICONO_LLEGAR_DIA, 'Cómo llegar', `abrirComoLlegarNinera(${argJs(s.id)})`) : '')
-    + (traslado ? '' : htmlBotonFichaDia(s) + htmlBotonParaSittingDia(s))
+    + (traslado ? '' : (sittingALaVistaNinera(s, ahora) ? htmlBotonFichaDia(s) : '') + htmlBotonParaSittingDia(s))
     + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
     // Con los chicos a cargo (en la casa o en el auto), los teléfonos a un toque.
     + ((entro || eventoDiaNinera(s, 'busque')) && !eventoDiaNinera(s, 'deje') ? htmlAtajoDia(ICONO_AYUDA_DIA, 'Necesito ayuda', 'abrirUrgenciaGuia({ conChat: true })', ' aria-haspopup="dialog"') : '');
@@ -240,7 +248,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
     <div class="dia-pie">
       ${htmlRecorridoDia(pasos)}
       ${avisado.map(l => `<p class="dia-estado">${escaparHtml(l)} Le avisamos al equipo.</p>`).join('')}
-      <div class="dia-botones">${principal ? htmlDeslizaDia(s, principal, ayer) : '<p class="helper">Cuando lleguen los padres, lo cierras desde aquí.</p>'}</div>
+      <div class="dia-botones">${principal ? htmlDeslizaDia(s, principal, ayer) : '<p class="helper">Cuando te vayas, lo marcas desde aquí.</p>'}</div>
       ${traslado ? `<div class="dia-llegar">${htmlComoLlegarDia(s)}</div>` : ''}
       <p class="error-form dia-error" id="dia-error-${escaparHtml(s.id)}" role="alert"></p>
       ${atajos ? `<div class="dia-atajos">${atajos}</div>` : ''}
@@ -253,7 +261,7 @@ function tituloDiaNinera(s){
   const marco = tipo => eventoDiaNinera(s, tipo);
   if(marco('deje')) return 'Ya los dejaste';
   if(marco('busque')) return 'Los chicos van contigo';
-  if(marco('entre')) return 'Ya estás adentro';
+  if(marco('entre')) return 'Ya llegaste';
   return marco('saliendo') ? 'Vas en camino' : '';
 }
 
@@ -263,7 +271,7 @@ const ICONO_ALGO_DIA = '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4M12 17v.01"
 
 // El botón grande se desliza (maqueta aprobada por Diego, 27/12/2026): un toque sin querer no avisa nada. El nombre para el
 // lector de pantalla es la acción de siempre. El gesto está en base.js.
-const DESLIZA_DIA = { saliendo: 'Desliza al salir', entre: 'Desliza al entrar', padres: 'Desliza al terminar',
+const DESLIZA_DIA = { saliendo: 'Desliza al salir', entre: 'Desliza al llegar', padres: 'Desliza al irte',
   busque: 'Desliza al buscarlos', deje: 'Desliza al dejarlos', cerrar: 'Desliza para cerrar' };
 function htmlDeslizaDia(s, accion, ayer){
   return htmlAccionDia(s, accion, 'primary').replace('class="btn primary ancho"', `class="desliza" aria-label="${ACCIONES_DIA[accion]}"`)
@@ -387,11 +395,12 @@ async function marcarEventoDia(id, tipo, minutos){
   }
   await cargarTarjetaDia();
   avisarCambioBajoElDedo();
+  if(tipo === 'entre') await proponerFichaAlLlegar(id);
 }
 
 /* ---- El cierre (#sitting/<id>/cierre) ---- */
 
-// La ruta #sitting/<id>/cierre (el link de los avisos de fin y "Llegaron los padres"), desde la etapa 8
+// La ruta #sitting/<id>/cierre (el link de los avisos de fin y "Ya me voy"), desde la etapa 8
 // #sitting/<id>/ficha (la ficha de la familia, ficha.js) y desde la 12 #sitting/<id>/guia ("Para este sitting").
 function abrirRutaSittingNinera(hash){
   const m = /^#sitting\/([0-9a-f-]{36})\/(cierre|ficha|guia)$/.exec(hash || '');
@@ -445,6 +454,8 @@ async function pantallaCierreSitting(id){
       </div>
       <p class="aviso-info" id="cierre-diferencia" aria-live="polite"></p>
     </div>
+    ${borradorVigenteNinera(claveBorradorNinera(`ficha:${id}`)) ? `<div class="aviso-info" id="cierre-ficha">Te quedó la ficha de la familia sin guardar. Si envías esto primero, se pierde.
+      <button type="button" class="link-boton" onclick="pantallaFichaFamilia(${argJs(id)})">Ir a la ficha</button></div>` : ''}
     <button type="button" class="btn ghost ancho" onclick="horaAhoraCierre()">Se extendió el sitting</button>
     ${htmlGastoCierre('¿Hubo algún gasto extra?')}
     <div class="field">
@@ -653,6 +664,7 @@ async function enviarCierreSitting(id){
     return;
   }
   borrarBorradorNinera(`cierre:${id}`);
+  borrarBorradorNinera(`ficha:${id}`); // terminado el sitting, ni en el celular quedan datos de la familia
   await terminarGuardadoNinera(vigente, '¡Gracias! El cierre ya quedó registrado.', '#inicio', () => {
     comprobanteCierreElegido = null;
     pantallaGraciasCierre();
