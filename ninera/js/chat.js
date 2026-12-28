@@ -318,11 +318,17 @@ document.addEventListener('focusin', ev => {
 });
 document.addEventListener('focusout', ev => {
   if(!ev.target || ev.target.id !== 'chat-texto') return;
+  volverBarraChat();
+});
+function volverBarraChat(){
   clearTimeout(vueltaBarraChat);
   vueltaBarraChat = setTimeout(() => {
+    vueltaBarraChat = null;
     if(document.activeElement?.id !== 'chat-texto') document.body.classList.remove('escribiendo');
   }, 300);
-});
+}
+// Con un dedo apoyado se espera de nuevo: al reintentar rápido "Enviar", la barra volvía en medio del toque y se perdía (28/12/2026).
+document.addEventListener('pointerdown', () => { if(vueltaBarraChat) volverBarraChat(); }, true);
 
 // Al volver a la app con el chat abierto: en el iPhone la conexión de Realtime se corta con la
 // pantalla apagada, y lo que llegó mientras tanto no vino por el canal.
@@ -399,8 +405,7 @@ async function pantallaAvisosNinera(){
   if(chatNineraSinMigrar) return renderInicio();
   marcarRuta('#mis-avisos');
   pintar(`<main class="pantalla">
-    <button type="button" class="link-boton volver" onclick="irA('#inicio')">Volver</button>
-    <h1>Avisos</h1>
+    ${htmlArribaNinera('Avisos', "irA('#inicio')")}
     <div id="avisos-lista" class="avisos-lista" aria-live="polite"><p class="vacio">Cargando…</p></div>
   </main>`);
   await cargarAvisosNinera();

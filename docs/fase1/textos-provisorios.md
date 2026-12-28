@@ -338,7 +338,7 @@ App de niñeras (tú, PROVISORIOS salvo los de textos.md 5, que van tal cual):
   intentar." con "Reintentar".
 - Errores: "Este sitting ya está cerrado.", "El equipo ya revisó este sitting. Si algo no está bien, escríbenos por el chat.", "Este
   sitting ya no está en tu día. Si algo no está bien, escríbenos por el chat."
-- Cierre: "Sitting de hoy, desde las [hh:mm], en [zona].", "Hora en que te fuiste", la diferencia ("Igual a lo previsto ([22:00]).",
+- Cierre: "Sitting de hoy, desde las [hh:mm], en [zona].", "¿Hasta qué hora estuviste?", la diferencia ("Igual a lo previsto ([22:00]).",
   "[30 min] más de lo previsto ([22:00]).", "[15 min] menos de lo previsto ([22:00]).", "Terminó al día siguiente."), "Se extendió el
   sitting" (pone la hora de ahora). Gasto: "Monto", "¿En qué?" (nuevo: va a Por cobrar), "Foto del comprobante". Ayudas: "Llegan al
   instante al equipo." (comentarios). "Enviar" y "Volver".

@@ -74,7 +74,7 @@ function cuentasNinera(perfil){
 function htmlServiciosPerfil(perfil, leyenda = '¿Qué servicios realizas?'){
   return `<fieldset class="grupo">
       <legend>${escaparHtml(leyenda)}</legend>
-      ${SERVICIOS_NINERA.map(([valor, texto]) => `<label class="radio"><input type="radio" name="perfil-tipo" value="${escaparHtml(valor)}"${perfil.tipo === valor ? ' checked' : ''} onchange="mostrarAvisoAutoPerfil()"> ${escaparHtml(texto)}</label>`).join('')}
+      <div class="opciones-chips">${SERVICIOS_NINERA.map(([valor, texto]) => `<label class="radio"><input type="radio" name="perfil-tipo" value="${escaparHtml(valor)}"${perfil.tipo === valor ? ' checked' : ''} onchange="mostrarAvisoAutoPerfil()"> ${escaparHtml(texto)}</label>`).join('')}</div>
       <p class="aviso-info" id="perfil-aviso-auto" hidden>Los datos del auto se cargan en Carsitting, en tu Perfil.</p>
     </fieldset>`;
 }
@@ -82,7 +82,8 @@ function htmlZonasPerfil(perfil, zonas, leyenda = 'Zonas donde puedes tomar serv
   const marcadas = zonasMarcadasNinera(perfil.zona);
   return `<fieldset class="grupo">
       <legend>${escaparHtml(leyenda)}</legend>
-      ${zonas.map(z => `<label class="chk"><input type="checkbox" class="perfil-zona" value="${escaparHtml(z.nombre)}"${marcadas.has(normaliza(z.nombre)) ? ' checked' : ''}> ${escaparHtml(z.nombre)}</label>`).join('')}
+      <p class="helper">Puedes elegir más de una.</p>
+      <div class="opciones-chips">${zonas.map(z => `<label class="chk"><input type="checkbox" class="perfil-zona" value="${escaparHtml(z.nombre)}"${marcadas.has(normaliza(z.nombre)) ? ' checked' : ''}> ${escaparHtml(z.nombre)}</label>`).join('')}</div>
     </fieldset>`;
 }
 /* ---- Cobro (27/12/2026, rediseño PR 4): una tarjeta por cuenta, con el banco de una lista, la moneda y el número ----
@@ -123,7 +124,7 @@ function htmlCuentaPerfil(original = '', escrito = null){
   const c = escrito ? (escrito.texto == null ? escrito : null) : texto ? interpretarCuentaNinera(texto) : { banco: '', numero: '', moneda: '', sucursal: '' };
   if(!c) return `<div class="cuenta-perfil" data-original="${escaparHtml(original)}">
       <div class="field"><label for="${id}-texto">Cuenta</label>
-        <input type="text" id="${id}-texto" class="cuenta-texto" maxlength="120" autocomplete="off" value="${escaparHtml(texto)}">
+        <textarea id="${id}-texto" class="cuenta-texto" rows="2" maxlength="120" autocomplete="off">${escaparHtml(texto)}</textarea>
         <p class="helper">Así la tenemos guardada. Si cambió, corrígela, o quítala y agrega otra.</p></div>
       ${quitar}
     </div>`;
@@ -206,7 +207,7 @@ function cuidarPerfilNinera(que){
     const lista = document.getElementById('perfil-cuentas-lista');
     if(b.cuentas && b.cuentas.length && lista){ lista.innerHTML = b.cuentas.map(c => htmlCuentaPerfil(c.original, c)).join(''); mostrarAgregarCuentaPerfil(); }
     if(JSON.stringify(leerPerfilEscrito()) === alAbrir) borrarBorradorNinera(que);
-    else raiz.querySelector('.cabecera, h1').insertAdjacentHTML('afterend', AVISO_BORRADOR_NINERA);
+    else raiz.querySelector('.arriba').insertAdjacentHTML('afterend', AVISO_BORRADOR_NINERA);
   }
   const guardar = () => {
     if(!raiz.isConnected) return;
@@ -225,7 +226,7 @@ function leerCuentasPerfil(){
     const valor = clase => (fila.querySelector(clase)?.value || '').trim();
     const original = fila.dataset.original;
     let texto;
-    if(fila.querySelector('.cuenta-texto')) texto = valor('.cuenta-texto') === cuentaEnUnRenglon(original) ? original : valor('.cuenta-texto');
+    if(fila.querySelector('.cuenta-texto')) { const escrita = cuentaEnUnRenglon(valor('.cuenta-texto')); texto = escrita === cuentaEnUnRenglon(original) ? original : escrita; }
     else{
       const elegido = valor('.cuenta-banco');
       const c = { banco: elegido === OTRO_BANCO_NINERA ? valor('.cuenta-otro') : elegido, numero: valor('.cuenta-numero'),
@@ -274,10 +275,7 @@ async function pantallaPerfil(modo, perfil){
   marcarRuta('#perfil');
   ocultarBarraNinera();
   pintar(`<main class="pantalla">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>Completa esto una sola vez</h1>
-    </header>
+    ${htmlArribaNinera('Completa esto una sola vez')}
     ${htmlServiciosPerfil(perfil)}
     ${htmlZonasPerfil(perfil, zonas)}
     ${htmlCobroPerfil(perfil)}
@@ -440,6 +438,15 @@ function inicialesNinera(nombre){
   return partes.slice(0, 2).map(p => p.charAt(0).toLocaleUpperCase('es')).join('') || '?';
 }
 
+// La foto aprobada o, si no hay (o no carga), las iniciales.
+function htmlAvatarNinera(perfil){
+  const foto = perfil.foto ? urlSegura(perfil.foto) : '';
+  return `<span class="avatar-caja">
+        ${foto ? `<img class="avatar-foto" src="${escaparHtml(foto)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">` : ''}
+        <span class="avatar"${foto ? ' hidden' : ''}>${escaparHtml(inicialesNinera(perfil.nombre))}</span>
+      </span>`;
+}
+
 // Los segmentos de la zona de la ficha ("Pocitos/Centro viejo") que son un grupo de los que se eligen en la app, con
 // el nombre del grupo, sin repetir y en orden. Lo demás no se manda: la base rechaza una zona que no es un grupo, y
 // guardar los servicios o la cuenta no puede fallar por una zona que la niñera nunca eligió (23/11/2026).
@@ -542,17 +549,9 @@ function htmlGrupoCuentaNinera(estadoAvisos){
 function pantallaContrasenaNinera(){
   marcarRuta('#perfil/contrasena');
   pintar(`<main class="pantalla pantalla-perfil-editar">
-    <button type="button" class="link-boton volver" onclick="irA('#perfil')">Volver</button>
-    <h1>Cambiar contraseña</h1>
-    <div class="field">
-      <label for="pass-nueva">Contraseña nueva</label>
-      <input type="password" id="pass-nueva" autocomplete="new-password">
-      <div class="helper">Mínimo 8 letras o números.</div>
-    </div>
-    <div class="field">
-      <label for="pass-nueva2">Repite la contraseña nueva</label>
-      <input type="password" id="pass-nueva2" autocomplete="new-password">
-    </div>
+    ${htmlArribaNinera('Cambiar contraseña', "irA('#perfil')")}
+    ${htmlClaveNinera('pass-nueva', 'Contraseña nueva', 'new-password', 'Mínimo 8 letras o números.')}
+    ${htmlClaveNinera('pass-nueva2', 'Repite la contraseña nueva', 'new-password')}
     <p class="error-form" id="pass-error" role="alert"></p>
     <button class="btn primary ancho" onclick="conGuardado(this, ()=>guardarContrasenaNinera())">Cambiar contraseña</button>
   </main>`);
@@ -630,7 +629,6 @@ async function pantallaPerfilNinera(){
     </main>`);
     return;
   }
-  const foto = perfil.foto ? urlSegura(perfil.foto) : '';
   const filasPapeles = [];
   if(!guiaNineraSinMigrar){
     const g = estadoGuiaPerfil(guia.status === 'fulfilled' ? guia.value : null);
@@ -646,10 +644,7 @@ async function pantallaPerfilNinera(){
   pintar(`<main class="pantalla pantalla-perfil">
     <h1>Perfil</h1>
     <button type="button" class="perfil-yo" onclick="irA('#perfil/foto')" aria-label="Tu foto">
-      <span class="avatar-caja">
-        ${foto ? `<img class="avatar-foto" src="${escaparHtml(foto)}" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false">` : ''}
-        <span class="avatar"${foto ? ' hidden' : ''}>${escaparHtml(inicialesNinera(perfil.nombre))}</span>
-      </span>
+      ${htmlAvatarNinera(perfil)}
       <span class="perfil-yo-texto"><b>${escaparHtml(perfil.nombre || '')}</b>${perfil.telefono ? `<small>${escaparHtml(perfil.telefono)}</small>` : ''}</span>
       ${iconoNinera(FILA_CHEVRON_NINERA, 'icono chevron')}
     </button>
@@ -694,13 +689,12 @@ async function pantallaEditarPerfilNinera(parte){
     servicios: () => htmlServiciosPerfil(perfil),
     zonas: () => htmlZonasPerfil(perfil, zonasDisponiblesNinera),
     cobro: () => htmlCobroPerfil(perfil),
-    foto: () => htmlFotoPerfil(perfil, 'Elige una foto tuya'),
+    foto: () => `<div class="foto-actual">${htmlAvatarNinera(perfil)}</div>${htmlFotoPerfil(perfil, 'Elige una foto tuya')}`,
     rcp: () => htmlRcpPerfil(perfil),
   }[parte]();
   marcarRuta(`#perfil/${parte}`);
   pintar(`<main class="pantalla pantalla-perfil-editar">
-    <button type="button" class="link-boton volver" onclick="irA('#perfil')">Volver</button>
-    <h1>${escaparHtml(PARTES_PERFIL_NINERA[parte])}</h1>
+    ${htmlArribaNinera(PARTES_PERFIL_NINERA[parte], "irA('#perfil')")}
     ${campos}
     <p class="error-form" id="perfil-error" role="alert"></p>
     <button class="btn primary ancho" id="perfil-guardar" onclick="conGuardado(this, ()=>guardarParteNinera(${argJs(parte)}))">Guardar</button>

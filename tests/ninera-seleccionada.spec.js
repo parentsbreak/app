@@ -75,7 +75,7 @@ test.describe('¡Quedaste seleccionada!', () => {
     await expect(modal(page)).toContainText('Zona: Pocitos');
     await expect(modal(page)).toContainText('Familia U.');
     await expect(modal(page)).not.toContainText('Familia: ');
-    await expect(modal(page)).toContainText('Chicos: 2 chicos (3 y 5 años)');
+    await expect(modal(page)).toContainText('2 chicos (3 y 5 años)');
     await expect(modal(page)).toContainText('Dirección: Calle Falsa 123');
     await expect(modal(page)).toContainText('Indicaciones: Hay un perro. Tocar el timbre 5.');
     await expect(modal(page)).toContainText('Precio por hora: $200');
@@ -262,6 +262,8 @@ test.describe('"Ya se cubrió" y "Se canceló"', () => {
   test('si marcar falla, el aviso se ve igual y vuelve la próxima vez', async ({ page }) => {
     const e = await abrir(page, { datos: datosAvisos('cubierto') });
     await expect.poll(() => rpcs(e, 'ninera_marcar_pedido_visto').length).toBe(1);
+    // Hasta que quedó escrito: si no, el "sin ver" de abajo lo pisaba la respuesta de la primera vez.
+    await expect.poll(() => e.db.solicitud_ninieras.find(x => x.id === SN_CUBIERTO).visto_en).not.toBeNull();
     // Se vuelve a dejar sin ver y la base falla al marcar.
     e.db.solicitud_ninieras.find(x => x.id === SN_CUBIERTO).visto_en = null;
     e.fallar = FALLA_MARCAR;
@@ -280,6 +282,7 @@ test.describe('"Cómo llegar"', () => {
     const e = await abrir(page, { datos: datos({ fam: { direccion: 'Av. Brasil 1234 & Ejido, apto 5' } }) });
     await page.locator('#proximos-sittings .sitting-tarjeta').click();
     await expect(modal(page).getByRole('link')).toHaveCount(0);
+    await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
     await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
     const q = encodeURIComponent('Av. Brasil 1234 & Ejido, apto 5');
     const esperados = [['Google Maps', `https://www.google.com/maps/search/?api=1&query=${q}`], ['Waze', `https://waze.com/ul?q=${q}&navigate=yes`], ['Mapas', `https://maps.apple.com/?q=${q}`]];
@@ -306,6 +309,7 @@ test.describe('"Cómo llegar"', () => {
     const rara = 'Calle "Rara" <img src=x onerror=window.__xss=1> 5';
     const e = await abrir(page, { datos: datos({ fam: { direccion: rara } }) });
     await page.locator('#proximos-sittings .sitting-tarjeta').click();
+    await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
     await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
     await expect(modal(page).getByRole('link', { name: 'Waze', exact: true })).toHaveAttribute('href', `https://waze.com/ul?q=${encodeURIComponent(rara)}&navigate=yes`);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
@@ -344,7 +348,8 @@ test.describe('base sin migrar y pantallas', () => {
       await expect(tarjeta(page)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
       await boton(page, 'Ver los datos').click();
-      await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
+      await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
+    await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
       await expect(modal(page).getByRole('link', { name: 'Mapas', exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
       const caja = await modal(page).locator('.confirmbox').boundingBox();

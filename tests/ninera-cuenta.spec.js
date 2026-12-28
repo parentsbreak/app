@@ -92,7 +92,7 @@ test.describe('puerta de niñeras: simulador', () => {
    ============================================================ */
 const TOKEN = 'c'.repeat(64);
 const EMAIL_LOGIN = '59899000001@ninieras.parentsbreak.invalid';
-const AVISOS_APAGADOS = 'Avisos apagados. No te van a llegar los pedidos. Actívalos en Ajustes.';
+const AVISOS_APAGADOS = 'Avisos apagados. No te van a llegar los pedidos.';
 // Chromium anota en consola toda respuesta 4xx/5xx simulada y todo pedido cortado.
 const RUIDO_4XX = /status of 4\d\d/;
 const RUIDO_RED = /Failed to load resource|ERR_FAILED|Failed to fetch/;
@@ -563,6 +563,7 @@ test.describe('avisos', () => {
     await page.getByRole('button', { name: 'Seguir sin avisos' }).click();
     await expect(page.locator('#app')).toContainText('No tienes pedidos por ahora.');
     await expect(page.locator('#app')).toContainText(AVISOS_APAGADOS);
+    await expect(page.locator('#inicio-avisos')).toContainText('Actívalos en Ajustes.'); // solo si los bloqueó en el celular
     expect(e.escrituras.filter(w => w.tabla === 'push_subscriptions')).toHaveLength(0);
     verificarLimpio(e);
   });

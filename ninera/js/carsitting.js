@@ -102,26 +102,22 @@ async function pantallaCarsitting(volver = '#inicio'){
       <input type="text" id="cs-${k.clave}" maxlength="${LARGO_MAXIMO_CARSITTING}" autocomplete="off"${k.numero ? ' inputmode="numeric"' : ''} value="${escaparHtml(valor)}"></div>`;
   };
   pintar(`<main class="pantalla pantalla-carsitting">
-    <header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>${c.enviado_en ? 'Datos del auto' : 'Datos de carsitting'}</h1>
-    </header>
+    ${htmlArribaNinera(c.enviado_en ? 'Datos del auto' : 'Datos de carsitting', 'irA(volverDeCarsitting)')}
     ${intro}
     ${GRUPOS_CARSITTING.map(([titulo, campos]) => `<fieldset class="grupo">
       <legend>${escaparHtml(titulo)}</legend>
-      ${campos.map(campo).join('')}
+      <div class="campos-dos">${campos.map(campo).join('')}</div>
     </fieldset>`).join('')}
     <fieldset class="grupo">
       <legend>Fotos</legend>
-      ${FOTOS_CARSITTING.map(([clave, etiqueta]) => `<div class="field">
+      <div class="fotos-grilla">${FOTOS_CARSITTING.map(([clave, etiqueta]) => `<div class="field">
         <label for="cs-foto-${clave}">${escaparHtml(etiqueta)}</label>
         ${fotos[clave] ? '<p class="helper cs-foto-ya">Ya la cargaste. Elige otra solo si quieres cambiarla.</p>' : ''}
         ${htmlElegirFoto({ id: `cs-foto-${clave}`, que: etiqueta, alElegir: 'elegirFotoCarsitting', cargada: !!fotos[clave] })}
-      </div>`).join('')}
+      </div>`).join('')}</div>
     </fieldset>
     <p class="error-form" id="cs-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>enviarCarsitting())">Enviar</button>
-    <button type="button" class="link-boton" onclick="irA(volverDeCarsitting)">Volver</button>
   </main>`);
   cuidarLoEscritoNinera('carsitting');
 }
@@ -162,11 +158,11 @@ async function enviarCarsitting(){
   const datos = {};
   for(const c of CAMPOS_CARSITTING){
     datos[c.clave] = (document.getElementById(`cs-${c.clave}`)?.value || '').trim();
-    if(!c.opcional && !datos[c.clave]){ aviso.textContent = `Completa: ${c.etiqueta}.`; return; }
+    if(!c.opcional && !datos[c.clave]){ aviso.textContent = `Completa: ${c.etiqueta}.`; marcarFaltaNinera(document.getElementById(`cs-${c.clave}`), aviso.textContent); return; }
   }
   const yaCargadas = (carsittingNinera && carsittingNinera.fotos) || {};
   const falta = FOTOS_CARSITTING.find(([clave]) => !yaCargadas[clave] && !fotosCarsittingElegidas[clave]);
-  if(falta){ aviso.textContent = `Falta la foto: ${falta[1]}.`; return; }
+  if(falta){ aviso.textContent = `Falta la foto: ${falta[1]}.`; marcarFaltaNinera(document.getElementById(`cs-foto-${falta[0]}`), aviso.textContent); return; }
   const vigente = tomarTurnoNinera();
   const fotos = { ...fotosCarsittingSubidas };
   for(const [clave, archivoOriginal] of Object.entries(fotosCarsittingElegidas)){

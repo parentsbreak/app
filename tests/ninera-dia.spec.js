@@ -53,7 +53,7 @@ async function abrirCierre(page) {
   // Antes de la hora de fin y sin "Ya entré", está en "Algo pasó".
   if (await tarjeta(page).getByRole('button', { name: 'Llegaron los padres' }).count()) await deslizar(botones(page));
   else await algoPaso(page, 'Llegaron los padres');
-  await expect(page.locator('h1')).toHaveText('¿Hasta qué hora estuviste?');
+  await expect(page.locator('h1')).toHaveText('¿Cómo te fue?');
 }
 
 test.describe('la tarjeta del día', () => {
@@ -155,7 +155,7 @@ test.describe('la tarjeta del día', () => {
     await algoPaso(page);
     await expect(opcionesHoja(page)).toHaveText(['Llegaron los padres']);
     await opcionesHoja(page).click();
-    await expect(page.locator('h1')).toHaveText('¿Hasta qué hora estuviste?');
+    await expect(page.locator('h1')).toHaveText('¿Cómo te fue?');
     await expect(hoja(page)).toHaveCount(0);
     verificarLimpio(e);
     verificarLimpio(e2);
@@ -540,7 +540,7 @@ test.describe('el cierre', () => {
 
   test('el link del aviso (#sitting/<id>/cierre) abre el cierre después de entrar; uno cerrado dice "Gracias"', async ({ page }) => {
     const e = await abrir(page, { hora: '22:05', ruta: `/ninera/#sitting/${SID}/cierre` });
-    await expect(page.locator('h1')).toHaveText('¿Hasta qué hora estuviste?');
+    await expect(page.locator('h1')).toHaveText('¿Cómo te fue?');
     await page.locator('input[name="cierre-gasto"][value="no"]').check();
     await page.getByRole('button', { name: 'Enviar' }).click();
     await expect(page.locator('h1')).toHaveText('¡Gracias, Ana!');

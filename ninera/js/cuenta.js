@@ -72,19 +72,12 @@ async function pantallaInvitacion(token){
     : `${nombre ? `${nombre}, desde ahora` : 'Desde ahora'} los pedidos te llegarán por aquí en vez de por WhatsApp.`;
   const celular = r.json.celular_mascarado
     ? `<p class="helper">Entrarás con tu celular ${escaparHtml(r.json.celular_mascarado)} y esta contraseña.</p>` : '';
-  pintar(`<main class="pantalla">
-    <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+  pintar(`<main class="pantalla pantalla-puerta">
+    ${htmlPuertaNinera()}
     <h1>${titulo}</h1>
     <p class="intro">${texto}</p>
-    <div class="field">
-      <label for="inv-pass">Crea una contraseña</label>
-      <input type="password" id="inv-pass" autocomplete="new-password">
-      <div class="helper">Mínimo 8 letras o números.</div>
-    </div>
-    <div class="field">
-      <label for="inv-pass2">Repite la contraseña</label>
-      <input type="password" id="inv-pass2" autocomplete="new-password">
-    </div>
+    ${htmlClaveNinera('inv-pass', 'Crea una contraseña', 'new-password', 'Mínimo 8 letras o números.')}
+    ${htmlClaveNinera('inv-pass2', 'Repite la contraseña', 'new-password')}
     ${celular}
     <div id="inv-error" class="error-form" role="alert"></div>
     <button class="btn primary ancho" id="inv-btn" onclick="conGuardado(this, ()=>crearCuentaDesdeInvitacion(${argJs(token)}, ${!!r.json.es_reset}))">Guardar contraseña</button>
@@ -154,17 +147,14 @@ async function crearCuentaDesdeInvitacion(token, esReset){
 
 function pantallaLogin(){
   marcarRuta('#login');
-  pintar(`<main class="pantalla">
-    <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+  pintar(`<main class="pantalla pantalla-puerta">
+    ${htmlPuertaNinera()}
     <h1>Entra a tu cuenta</h1>
     <div class="field">
       <label for="login-celular">Celular</label>
       <input type="tel" id="login-celular" autocomplete="username" inputmode="tel">
     </div>
-    <div class="field">
-      <label for="login-pass">Contraseña</label>
-      <input type="password" id="login-pass" autocomplete="current-password">
-    </div>
+    ${htmlClaveNinera('login-pass', 'Contraseña', 'current-password')}
     <div id="login-error" class="error-form" role="alert"></div>
     <button class="btn primary ancho" id="login-btn" onclick="entrarNinera()">Entrar</button>
     <button type="button" class="link-boton" onclick="olvideContrasena()">¿Olvidaste tu contraseña?</button>
@@ -291,19 +281,19 @@ function esAppInstalada(){
 // no comparte la sesión con Safari: ahí hay que volver a entrar (27/10/2026).
 function pantallaInstalar(){
   marcarRuta('#instalar');
-  pintar(`<main class="pantalla">
-    <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+  pintar(`<main class="pantalla pantalla-puerta">
+    ${htmlPuertaNinera()}
     <h1>Instala la app para recibir los pedidos</h1>
+    <p class="aviso-info pasos-android">Con Android alcanza con tocar "Instalar" cuando aparezca.</p>
     <ol class="pasos">
       <li>Abre este link en Safari o en tu navegador.</li>
-      <li>Toca Compartir.</li>
+      <li>Toca Compartir.${iconoNinera('<path d="M12 15V4"/><path d="m8 7 4-4 4 4"/><path d="M7 11H5v10h14V11h-2"/>', 'icono pasos-icono')}</li>
       <li>Agregar a pantalla de inicio.</li>
       <li>Abre Parents' Break desde el ícono.</li>
     </ol>
     <p class="intro">Después de instalarla, entra con tu celular y la contraseña que creaste.</p>
-    <button class="btn ghost ancho" onclick="copiarAlPortapapeles(${argJs(NINERA_URL_BASE)}, 'Link copiado.')">Copiar el link</button>
-    <p class="helper">Con Android alcanza con tocar "Instalar" cuando aparezca.</p>
     <button class="btn primary ancho" onclick="continuarDespuesDeInstalar()">Ya la instalé</button>
+    <button class="btn ghost ancho" onclick="copiarAlPortapapeles(${argJs(NINERA_URL_BASE)}, 'Link copiado.')">Copiar el link</button>
   </main>`);
 }
 
@@ -358,8 +348,8 @@ function pantallaAvisos(){
   // Los avisos son obligatorios al entrar (etapa 9, 31/10/2026): sin "Ahora no" ni salida a la vista.
   // El link "Seguir sin avisos" aparece recién si activarlos falló por otra cosa que el permiso
   // (conexión, base, suscripción): así una falla de red nunca la deja atrapada.
-  pintar(`<main class="pantalla">
-    <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+  pintar(`<main class="pantalla pantalla-puerta">
+    ${htmlPuertaNinera()}
     <h1>Activa los avisos</h1>
     <p class="intro">Te avisaremos cuando haya un pedido, cuando quedes seleccionada y antes de tu sitting. Sin avisos te vas a perder pedidos.</p>
     <button class="btn primary ancho" onclick="conGuardado(this, ()=>activarAvisosDesdePantalla())">Activar avisos</button>
@@ -374,8 +364,8 @@ let avisosBloqueadosDesdePerfil = false;
 function pantallaAvisosBloqueados({ desdePerfil = false } = {}){
   avisosBloqueadosDesdePerfil = desdePerfil;
   marcarRuta('#avisos');
-  pintar(`<main class="pantalla">
-    <img src="../logo.png" alt="Parents’ Break" class="pantalla-logo">
+  pintar(`<main class="pantalla pantalla-puerta">
+    ${htmlPuertaNinera()}
     <h1>Los avisos están bloqueados</h1>
     <p class="intro">Para recibir tus pedidos, actívalos desde los Ajustes de tu celular.</p>
     <p class="intro"><strong>iPhone:</strong> Ajustes &gt; Notificaciones &gt; Parents' Break &gt; Permitir notificaciones.</p>

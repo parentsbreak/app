@@ -241,9 +241,8 @@ function pantallaJuegoGuia(nombre, sittingId){
   const j = JUEGOS_GUIA[nombre];
   if(!j) return pantallaParaSitting(sittingId);
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(j.titulo)}
+    ${cabeceraGuia(j.titulo, `pantallaParaSitting(${argJs(sittingId)})`, 'Volver a Para este sitting')}
     <div class="kit" id="juego-kit"></div>
-    <button type="button" class="link-boton" onclick="pantallaParaSitting(${argJs(sittingId)})">Volver a Para este sitting</button>
   </main>`);
   document.getElementById('juego-kit').appendChild(hojaJuego(nombre));
   window.scrollTo(0, 0);

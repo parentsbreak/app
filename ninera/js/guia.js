@@ -165,11 +165,8 @@ async function cargarTarjetaGuia(){
 
 /* ---- Pantallas (todas en #guia) ---- */
 
-function cabeceraGuia(titulo){
-  return `<header class="cabecera">
-      <img src="../logo-simbolo.png" alt="" class="cabecera-simbolo">
-      <h1>${escaparHtml(titulo)}</h1>
-    </header>${vistaPreviaGuia ? `<div class="guia-vista-previa" role="note">
+function cabeceraGuia(titulo, volver, nombre){
+  return `${htmlArribaNinera(titulo, volver, nombre)}${vistaPreviaGuia ? `<div class="guia-vista-previa" role="note">
       <p><b>Así la ve una niñera.</b> Es una prueba: no se guarda nada.</p>
       <a href="../">Volver al panel</a>
     </div>` : ''}`;
@@ -231,7 +228,7 @@ async function pantallaGuiaNinera(){
       <h2>${escaparHtml(g.nombre)}</h2>
       ${g.modulos.map((m, i) => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
           ${g.nombre === GRUPO_EDADES_GUIA ? `<svg class="guia-edad-dibujo" viewBox="0 0 60 90" aria-hidden="true">${personaDia(30, 90, .55 + i * .11, COLORES_EDAD_GUIA[i % COLORES_EDAD_GUIA.length])}</svg>` : ''}<span class="guia-modulo-nombre">${escaparHtml(m.nombre)}${m.obligatorio ? ' <span class="guia-obligatorio">Obligatorio</span>' : ''}</span>
-          <span class="guia-modulo-detalle">${escaparHtml(m.edad)}</span>
+          <span class="guia-modulo-detalle">${escaparHtml(detalleModuloGuia(m))}</span>
           <span class="guia-modulo-avance${moduloTerminadoGuia(m, e) ? ' listo' : ''}">${escaparHtml(avanceModuloGuia(m, e))}</span>
         </button>`).join('')}
     </section>`).join('')}
@@ -244,18 +241,25 @@ async function pantallaGuiaNinera(){
 const GRUPO_EDADES_GUIA = 'Por edad';
 const COLORES_EDAD_GUIA = ['#DF8386', '#757CBB', '#D9964A', '#5E9A75', '#B8555A', '#565DA6'];
 
+// "0 a 3 meses" o, en los obligatorios, de qué trata ("Qué hacer si pasa algo"): ahí adentro ya lo dice la descripción.
+function detalleModuloGuia(m){
+  return m.edad.charAt(0).toUpperCase() + m.edad.slice(1);
+}
+
 // En una emergencia no se busca una lección: primero los teléfonos.
 function htmlUrgenciaGuia(){
   return `<button type="button" class="guia-urgencia" aria-haspopup="dialog" onclick="abrirUrgenciaGuia()">
-      ${iconoNinera('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>')}
+      ${iconoNinera(ICONO_AYUDA_DIA)}
       <span><b>Es una emergencia</b>A quién llamar y en qué orden</span></button>`;
 }
-function abrirUrgenciaGuia(){
-  abrirModalNinera(`<h2 class="modal-titulo">Es una emergencia</h2>
+// conChat: desde la tarjeta del día, con el sitting en curso, también se le puede escribir al equipo.
+function abrirUrgenciaGuia({ conChat = false } = {}){
+  abrirModalNinera(`<h2 class="modal-titulo">${conChat ? 'Necesito ayuda' : 'Es una emergencia'}</h2>
     <div class="hoja-opciones">
       <a class="btn llamar ancho" href="tel:911">Llamar al 911</a>
       <a class="btn llamar-ciat ancho" href="tel:1722">Intoxicaciones, CIAT: 1722</a>
       <button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); pantallaLeccionGuia('auxilios', 'x3')">Qué hacer: a quién avisar y en qué orden</button>
+      ${conChat ? `<button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); irA('#chat')">Escribirle al equipo</button>` : ''}
     </div>
     <p class="helper">Emergencia móvil: la de la familia, anotada en la ficha.</p>`, { hoja: true });
 }
@@ -281,8 +285,8 @@ async function pantallaModuloGuia(moduloId){
   const aprobado = repasoAprobadoGuia(m, e);
   marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(m.nombre)}
-    <p class="helper">${escaparHtml(m.edad)}</p>
+    ${cabeceraGuia(m.nombre, 'pantallaGuiaNinera()', 'Volver a la guía')}
+    ${m.obligatorio && m.intro ? '' : `<p class="helper">${escaparHtml(detalleModuloGuia(m))}</p>`}
     ${m.intro ? `<p>${escaparHtml(m.intro)}</p>` : ''}
     <div class="guia-lecciones">
       ${m.lecciones.map((l, i) => `<button type="button" class="guia-leccion-fila" data-leccion="${escaparHtml(l.id)}" onclick="pantallaLeccionGuia(${argJs(m.id)}, ${argJs(l.id)})">
@@ -291,8 +295,14 @@ async function pantallaModuloGuia(moduloId){
       </button>`).join('')}
     </div>
     ${m.repaso.length ? `<button type="button" class="btn ${aprobado ? 'ghost' : 'primary'} ancho" onclick="pantallaRepasoGuia(${argJs(m.id)})">${aprobado ? '✓ Repaso aprobado (hacerlo de nuevo)' : 'Hacer el repaso'}</button>` : ''}
-    <button type="button" class="link-boton" onclick="pantallaGuiaNinera()">Volver a la guía</button>
   </main>`);
+}
+
+// "Lección 2 de 6" y la barra del repaso: cuánto falta del módulo, a la vista en cada lección.
+function htmlAvanceLeccionGuia(m, l){
+  const i = m.lecciones.indexOf(l);
+  return `<p class="helper guia-repaso-paso">Lección ${i + 1} de ${m.lecciones.length}</p>
+    <div class="guia-progreso" aria-hidden="true">${m.lecciones.map((_, k) => `<i${k <= i ? ' class="ok"' : ''}></i>`).join('')}</div>`;
 }
 
 // El HTML de la lección es contenido del repo (la guía), no datos de nadie: va con innerHTML (decisiones 8). Las de
@@ -313,16 +323,15 @@ async function pantallaLeccionGuia(moduloId, leccionId, { sittingId } = {}){
   marcarRuta(sittingId ? `#sitting/${sittingId}/guia` : '#guia');
   const desde = sittingId ? `, ${argJs(sittingId)}` : '';
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(l.titulo)}
+    ${sittingId ? cabeceraGuia(l.titulo, `pantallaParaSitting(${argJs(sittingId)})`, 'Volver a Para este sitting')
+      : cabeceraGuia(l.titulo, `pantallaModuloGuia(${argJs(m.id)})`, `Volver a ${m.nombre}`)}
+    ${sittingId ? '' : htmlAvanceLeccionGuia(m, l)}
     ${sittingId ? `<p class="helper guia-desde-sitting">${escaparHtml(m.nombre)}, ${escaparHtml(m.edad)}</p>` : ''}
     ${l.subtitulo ? `<p class="helper">${escaparHtml(l.subtitulo)}</p>` : ''}
     <article class="guia-leccion" id="guia-leccion"></article>
     <div id="guia-kit"></div>
     <p class="error-form" id="guia-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>marcarLeidaGuia(${argJs(m.id)}, ${argJs(l.id)}${desde}))">Ya lo leí</button>
-    ${sittingId
-      ? `<button type="button" class="link-boton" onclick="pantallaParaSitting(${argJs(sittingId)})">Volver a Para este sitting</button>`
-      : `<button type="button" class="link-boton" onclick="pantallaModuloGuia(${argJs(m.id)})">Volver a ${escaparHtml(m.nombre)}</button>`}
   </main>`);
   document.getElementById('guia-leccion').innerHTML = l.html;
   montarKitJuegos(document.getElementById('guia-kit'), l.juegos);
@@ -381,7 +390,7 @@ function pintarPreguntaGuia(){
     ? `<button type="button" class="btn primary ancho" id="guia-seguir-repaso" disabled onclick="conGuardado(this, ()=>aprobarRepasoGuia())">Terminar el repaso</button>`
     : '<button type="button" class="btn primary ancho" id="guia-seguir-repaso" disabled onclick="siguientePreguntaGuia()">Siguiente pregunta</button>';
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia(`Repaso: ${m.nombre}`)}
+    ${cabeceraGuia(`Repaso: ${m.nombre}`, `pantallaModuloGuia(${argJs(m.id)})`, `Volver a ${m.nombre}`)}
     <p class="helper guia-repaso-paso">Pregunta ${i + 1} de ${total}</p>
     <div class="guia-progreso" aria-hidden="true">${m.repaso.map((_, k) => `<i${k <= i ? ' class="ok"' : ''}></i>`).join('')}</div>
     <section class="guia-pregunta" data-pregunta="${i}" aria-labelledby="guia-pregunta-titulo">
@@ -391,7 +400,6 @@ function pintarPreguntaGuia(){
     </section>
     <p class="error-form" id="guia-error" role="alert"></p>
     ${seguir}
-    <button type="button" class="link-boton" onclick="pantallaModuloGuia(${argJs(m.id)})">Volver a ${escaparHtml(m.nombre)}</button>
   </main>`);
 }
 
@@ -452,7 +460,7 @@ async function pantallaFirmaGuia(){
   // La firma va sola, sin la barra de abajo (rediseño, 23/11/2026): el lienzo necesita todo el alto.
   ocultarBarraNinera();
   pintar(`<main class="pantalla pantalla-guia">
-    ${cabeceraGuia('Firma de la guía')}
+    ${cabeceraGuia('Firma de la guía', 'pantallaGuiaNinera()', 'Volver a la guía')}
     <p class="helper">Una vez por año confirmas que leíste Protocolos y RCP.</p>
     <label class="chk guia-declaracion"><input type="checkbox" id="firma-declaracion"> ${escaparHtml(DECLARACION_FIRMA)}</label>
     <div class="field">
@@ -466,7 +474,6 @@ async function pantallaFirmaGuia(){
     </div>
     <p class="error-form" id="guia-error" role="alert"></p>
     <button type="button" class="btn primary ancho" onclick="conGuardado(this, ()=>firmarGuia())">Firmar</button>
-    <button type="button" class="link-boton" onclick="pantallaGuiaNinera()">Volver a la guía</button>
   </main>`);
   prepararLienzoFirma();
 }
