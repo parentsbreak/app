@@ -86,12 +86,13 @@ test('la campanita y el push abren la conversación; uno ya leído no aparece', 
 });
 
 test('la ficha ofrece los mensajes solo si la familia ya entra a la app', async ({ page }) => {
-  const cuenta = { id: 'c1', familia_id: ID.fUno, nombre: 'Lucía', activa: true, user_id: 'u1' };
+  const cuenta = { id: 'c1', familia_id: ID.fUno, nombre: 'Lucía', celular: '59899000001', activa: true, user_id: 'u1' };
   const e = await abrir(page, [], { datos: { familia_cuentas: [cuenta, { ...cuenta, id: 'c2', familia_id: ID.fDos, user_id: null }] } });
   await irAModulo(page, 'familias');
   await page.evaluate(id => abrirFichaCuandoCargue('familia', id), ID.fDos);
   await expect(page.locator('#editmodal h2').first()).toBeVisible();
-  await expect(page.locator('#fam-mensajes')).toBeEmpty();
+  await expect(page.locator('#fam-app')).toContainText('Sin invitar');
+  await expect(page.getByRole('button', { name: 'Mensajes de la app' })).toHaveCount(0);
   await page.evaluate(id => verFamilia(id), ID.fUno);
   await page.getByRole('button', { name: 'Mensajes de la app' }).click();
   await expect(page.locator('#fammsj-hilo')).toContainText('Todavía no hay mensajes');
