@@ -1,5 +1,5 @@
 // Arma ninera/guia/contenido.json desde docs/fase1/guia-original.html (la guía de Paulina; desde el 28/12/2026, con
-// los cambios que pidió ella al probar la app: protocolos por categorías, dibujos y sin repasos). Se corre cada
+// los cambios que pidió ella al probar la app: protocolos por categorías, dibujos y repasos sin opción múltiple). Se corre cada
 // vez que cambia la fuente:
 //   node scripts/guia-desde-html.mjs
 // Sin dependencias: el HTML de la guía es nuestro y regular, alcanza con expresiones regulares.
@@ -11,6 +11,7 @@
 //   con el "Para jugar acá" que los anuncia (etapa 12, 03/11/2026; ninera/js/juegos.js).
 // - La lección "Higiene y cambio de pañales" (b2) pasa de Protocolos a Bebés, en segundo lugar.
 // - data-dibujo: el ícono de la lección (ninera/guia/dibujos/i-<nombre>.svg). Un módulo con íconos se muestra en botones.
+// - Repaso: el <dl class="repaso"> del módulo, una tarjeta por situación (<dt>) con qué hacer (<dd>). Sin respuestas para elegir.
 // - Los dibujos de adentro van como <img src="guia/dibujos/..."> con su texto alternativo.
 // - Los links externos se abren aparte (target="_blank" rel="noopener").
 // Si la versión del contenido cambia, también cambia app_config 'guia'.version_vigente (migración).
@@ -68,6 +69,7 @@ for (const bloque of html.split(/(?=<section class="module)/).slice(1)) {
     obligatorio: OBLIGATORIOS.includes(id),
     intro: sinEspacios(intro),
     lecciones,
+    repaso: [...cuerpo.matchAll(/<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>/g)].map(([, situacion, hacer]) => ({ situacion: sinEspacios(situacion), hacer: sinEspacios(hacer) })),
   });
 }
 

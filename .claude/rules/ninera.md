@@ -95,7 +95,7 @@ paths:
   por cuenta: "BROU 001234567 pesos" (la moneda después del número: así `parsearCuentaBancaria` del panel reconoce el banco). Lo que
   `interpretarCuentaNinera` no puede separar queda como texto, y lo que no se toca vuelve a la base igual. Toda foto de la app se elige con
   `htmlElegirFoto` (base.js), nunca con un `input type=file` suelto. Cada parte del Perfil relee la ficha justo antes de guardar.
-- La guía (27/12/2026, rediseño PR 3): sin repasos desde el 28/12/2026 (Paulina: tampoco volver a poner preguntas); Protocolos se elige con botones
+- La guía (27/12/2026, rediseño PR 3): los repasos son tarjetas para dar vuelta (`pantallaRepasoGuia`), nunca opción múltiple ni puntaje, y el texto no opina sobre las familias (Paulina, 28/12/2026); Protocolos se elige con botones
   (`htmlCategoriasGuia`: los módulos con `dibujo` en todas las lecciones). El contenido se cambia en `docs/fase1/guia-original.html` y se rearma con
   `scripts/guia-desde-html.mjs`; los dibujos, `ninera/guia/dibujos/*.svg`, son quietos y con `alt`. Con la firma vigente, Protocolos y RCP figuran leídos con su fecha (`cubiertoPorFirmaGuia`); los otros módulos no los cubre la firma. "Ver la guía como
   niñera" (Niñeras, en el panel) abre `ninera/?vista=guia`, sin cuenta y sin guardar nada de la guía: todo lo que la guía guarda pasa por

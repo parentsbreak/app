@@ -49,6 +49,17 @@ async function dibujarFirma(page) {
   await page.mouse.up();
 }
 
+// Pasa todas las tarjetas del repaso de un módulo, hasta "Listo".
+async function pasarRepaso(page, modulo) {
+  for (const [i, t] of modulo.repaso.entries()) {
+    await expect(page.locator('#repaso-situacion span')).toHaveText(t.situacion);
+    await page.waitForFunction(() => !cambioBajoElDedo);
+    await page.locator('#repaso-seguir').click();
+    await expect(page.locator('.repaso-hacer p')).toHaveText(t.hacer);
+    await page.getByRole('button', { name: i === modulo.repaso.length - 1 ? 'Listo' : 'Siguiente', exact: true }).click();
+  }
+}
+
 test.describe('la tarjeta del inicio', () => {
   test('nueva (sin sittings antes de activar la app): "Guía obligatoria", sin pedidos hasta terminarla', async ({ page }) => {
     const e = await abrir(page);
@@ -264,7 +275,7 @@ test.describe('después de firmar', () => {
     verificarLimpio(e);
   });
 
-  test('Protocolos se elige por situación, con botones y dibujos; las leídas quedan marcadas; sin preguntas', async ({ page }) => {
+  test('Protocolos se elige por situación, con botones y dibujos; las leídas quedan marcadas', async ({ page }) => {
     const e = await abrir(page, { guia: { progreso: leidas(['pr8']) } });
     for (const ancho of [375, 1280]) {
       await page.setViewportSize({ width: ancho, height: 800 });
@@ -276,10 +287,48 @@ test.describe('después de firmar', () => {
       await expect.poll(() => page.locator('.guia-categoria img').evaluateAll(is => is.every(x => x.complete && x.naturalWidth > 0))).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
     }
-    await expect(page.getByRole('button', { name: /repaso/i })).toHaveCount(0);
     await page.getByRole('button', { name: /^Traslados/ }).click();
     await expect(page.locator('h1')).toHaveText('Traslados');
     verificarLimpio(e);
+  });
+
+  test('el repaso: tarjetas para tocar, sin opciones para elegir y sin guardar nada', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const e = await abrir(page);
+    for (const m of CONTENIDO.modulos) {
+      await page.evaluate(id => pantallaModuloGuia(id), m.id);
+      await expect(page.locator('.guia-repaso')).toContainText(m.repaso.length === 1 ? 'Una situación' : `${m.repaso.length} situaciones`);
+    }
+    await page.evaluate(() => pantallaModuloGuia('recien'));
+    await page.locator('.guia-repaso').click();
+    const recien = CONTENIDO.modulos.find(m => m.id === 'recien');
+    await expect(page.locator('.guia-paso')).toHaveText('Recién nacidos, 1 de 5');
+    await expect(page.locator('.repaso-hacer')).toHaveCount(0);
+    // Tocar la tarjeta es lo mismo que el botón; tocarla de nuevo no cambia nada.
+    await page.locator('#repaso-situacion').dblclick();
+    await expect(page.locator('.repaso-hacer p')).toHaveText(recien.repaso[0].hacer);
+    await expect(page.locator('#repaso-situacion')).toHaveAttribute('aria-expanded', 'true');
+    // Un doble toque en "Siguiente" no muestra la respuesta de la que sigue.
+    await page.getByRole('button', { name: 'Siguiente' }).dblclick();
+    await expect(page.locator('.guia-paso')).toHaveText('Recién nacidos, 2 de 5');
+    await expect(page.locator('.repaso-hacer')).toHaveCount(0);
+    expect(await bajosParaElDedo(page, '.pantalla-guia button')).toEqual([]);
+    await page.waitForFunction(() => !cambioBajoElDedo);
+    for (const [i] of recien.repaso.entries()) {
+      await page.evaluate(n => pantallaRepasoGuia('recien', n), i);
+      await page.locator('#repaso-seguir').click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    }
+    await page.getByRole('button', { name: 'Listo' }).click();
+    await expect(page.locator('h1')).toHaveText('Recién nacidos');
+    await expect(page.locator('main input')).toHaveCount(0);
+    expect([rpcs(e, 'ninera_marcar_leida'), rpcs(e, 'ninera_firmar_guia')]).toEqual([[], []]);
+    verificarLimpio(e);
+  });
+
+  test('la guía no opina sobre las familias (Paulina, 28/12/2026)', () => {
+    const texto = JSON.stringify(CONTENIDO);
+    expect(texto).not.toMatch(/alcoholizado|aunque la familia|no a la familia|si la familia te pide algo distinto/i);
   });
 
   test('los dibujos de las lecciones cargan, dicen qué muestran y entran a 375 px', async ({ page }) => {
@@ -366,7 +415,11 @@ test.describe('la firma', () => {
     const e = await abrir(page, { guia: casiTodo });
     await page.evaluate(l => pantallaLeccionGuia('auxilios', l), ULTIMA);
     await page.getByRole('button', { name: 'Ya lo leí' }).click();
+    // Antes de firmar, el repaso del módulo que terminó.
+    await expect(page.locator('h1')).toHaveText('Repaso');
+    await pasarRepaso(page, AUXILIOS);
     await expect(page.locator('h1')).toHaveText('Firma de la guía');
+    await page.waitForFunction(() => !cambioBajoElDedo);
     // Lo que falta, de a uno.
     const firmar = page.getByRole('button', { name: 'Firmar', exact: true });
     await firmar.click();
@@ -394,10 +447,11 @@ test.describe('la firma', () => {
     verificarLimpio(e);
   });
 
-  test('leídas en cualquier orden: la que faltaba lleva a la firma aunque no sea la última del módulo', async ({ page }) => {
+  test('leídas en cualquier orden: la que faltaba lleva al repaso y a la firma aunque no sea la última del módulo', async ({ page }) => {
     const e = await abrir(page, { guia: { progreso: leidas(OBLIGATORIAS.filter(l => l !== 'pr8')) } });
     await page.evaluate(() => pantallaLeccionGuia('protocolos', 'pr8'));
     await page.getByRole('button', { name: 'Ya lo leí' }).click();
+    await pasarRepaso(page, PROTOCOLOS);
     await expect(page.locator('h1')).toHaveText('Firma de la guía');
     verificarLimpio(e);
   });

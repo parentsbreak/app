@@ -380,6 +380,17 @@ button.aviso-item:hover{border-color:var(--accent);}
 .guia-progreso{display:flex;gap:6px;margin:0 0 18px;}
 .guia-progreso i{flex:1;height:5px;border-radius:3px;background:var(--line);}
 .guia-progreso i.ok{background:var(--accent);}
+/* El repaso: la situación en grande y, al tocarla, qué hacer (28/12/2026) */
+.guia-repaso{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin:14px 0;padding:14px 18px;border:none;border-radius:22px;background:var(--accent-soft);color:var(--ink);font:400 14.5px/1.35 'Inter',sans-serif;text-align:left;cursor:pointer;}
+.guia-repaso b{display:block;font:700 19px/1.2 'Baloo 2',sans-serif;}
+.guia-repaso .icono{color:var(--accent-fuerte);}
+.repaso-tarjeta{margin:0 0 18px;border-radius:26px;overflow:hidden;background:var(--clay-soft);}
+.repaso-situacion{display:flex;flex-direction:column;justify-content:center;gap:16px;width:100%;min-height:230px;padding:26px 24px;border:none;border-radius:26px;background:var(--accent-fuerte);color:#fff;text-align:left;cursor:pointer;font:600 23px/1.28 'Baloo 2',sans-serif;overflow-wrap:anywhere;}
+.repaso-situacion small{font:400 14.5px/1.4 'Inter',sans-serif;}
+.repaso-situacion:focus-visible{outline-offset:-5px;outline-color:#fff;}
+.repaso-hacer{padding:20px 24px 24px;font-size:17px;line-height:1.5;animation:fadeIn var(--ease);}
+.repaso-hacer b{color:var(--clay-text);font-size:14.5px;}
+.repaso-hacer p{margin:4px 0 0;}
 /* "Ver la guía como niñera" desde el panel */
 .guia-vista-previa{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 14px;background:var(--warn-soft);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-size:14px;line-height:1.45;}
 .guia-vista-previa p{margin:0;}
