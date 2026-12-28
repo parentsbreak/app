@@ -1,0 +1,52 @@
+// Simulación de las RPC de la app de madres (27/12/2026), con las mismas reglas que supabase/migraciones/20261231_pedidos_familia.sql.
+// abrirAppFamilia las registra en estado.rpc; un test las pisa o las hace fallar con estado.fallar. Datos inventados.
+const { errorRpc, fechaMontevideo, sumarDias } = require('./rpc-ninera');
+
+const CHICOS = [{ id: 'c1000000-0000-4000-8000-000000000001', nombre: 'Juana', edad: 3 }, { id: 'c1000000-0000-4000-8000-000000000002', nombre: 'Tomás', edad: 6 }];
+const CONOCIDAS = [{ id: 'd1000000-0000-4000-8000-000000000001', nombre: 'Ana', veces: 6 }, { id: 'd1000000-0000-4000-8000-000000000002', nombre: 'Martina', veces: 1 }];
+
+// Lo que devuelve familia_inicio(). El reloj de los tests: domingo 04/10/2026, 12:00.
+function inicioFamilia(cambios = {}) {
+  return { hoy: '2026-10-04', chicos: CHICOS, conocidas: CONOCIDAS, proximos: [], pedidos: [], ultimo: null, ...cambios };
+}
+
+function rpcFamilia(estado, { ahora }) {
+  const exigirActiva = () => { if (!estado.familiaActiva) throw errorRpc('no_autorizada'); };
+  return {
+    familia_activar_app: () => estado.familiaActiva ? '2026-10-04T15:00:00+00:00' : null,
+    familia_inicio: () => estado.familiaActiva ? structuredClone(estado.familia) : null,
+    familia_pedir: ({ p_id, p_pedido: p }) => {
+      exigirActiva();
+      const { pedidos, chicos, conocidas } = estado.familia, hoy = fechaMontevideo(ahora);
+      const huella = JSON.stringify(p), previo = estado.enviosFamilia[p_id];
+      if (previo) {
+        if (previo.cancelado) throw errorRpc('cancelado');
+        if (previo.huella !== huella) throw errorRpc('ya_enviado');
+        return p_id;
+      }
+      const hora = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Montevideo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ahora));
+      if (!['puntual', 'fijo', 'traslado'].includes(p.tipo)) throw errorRpc('tipo');
+      if (!p.hora_inicio) throw errorRpc('horario');
+      if (!p.fecha || `${p.fecha} ${p.hora_inicio}` <= `${hoy} ${hora}` || p.fecha > sumarDias(hoy, 180)) throw errorRpc('fecha');
+      if (p.tipo === 'fijo' && !p.dias?.length) throw errorRpc('dias');
+      if (p.tipo === 'traslado' ? !(p.origen?.trim() && p.destino?.trim()) : false) throw errorRpc('ruta');
+      if (p.tipo !== 'traslado' && (!p.hora_fin || p.hora_fin === p.hora_inicio)) throw errorRpc('horario');
+      if ((!p.chicos.length && chicos.length) || p.chicos.some(id => !chicos.some(c => c.id === id))) throw errorRpc('chicos');
+      if (p.preferidas.length > 10 || p.preferidas.some(id => !conocidas.some(n => n.id === id))) throw errorRpc('ninera');
+      estado.enviosFamilia[p_id] = { huella };
+      pedidos.push({ id: p_id, tipo: p.tipo, fecha: p.fecha, dias: p.dias || null, hora_inicio: p.hora_inicio, hora_fin: p.hora_fin || null,
+        origen: p.origen || null, destino: p.destino || null, estado: 'recibido' });
+      return p_id;
+    },
+    familia_cancelar_pedido: ({ p_id }) => {
+      exigirActiva();
+      const i = estado.familia.pedidos.findIndex(x => x.id === p_id);
+      if (i < 0) throw errorRpc('no_existe');
+      estado.familia.pedidos.splice(i, 1);
+      if (estado.enviosFamilia[p_id]) estado.enviosFamilia[p_id].cancelado = true;
+      return null;
+    },
+  };
+}
+
+module.exports = { rpcFamilia, inicioFamilia, CHICOS, CONOCIDAS };

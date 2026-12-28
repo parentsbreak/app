@@ -12,7 +12,7 @@ const PROPIAS = { avisos: 'para_ninera_id', chat_mensajes: 'ninera_id', guia_fir
 // Lo más delicado: tiene que tener filas, para que "no ve nada" quiera decir algo.
 const CON_DATOS = ['familias', 'hijos_familia', 'ninieras', 'sittings_traslados', 'solicitudes', 'asignaciones', 'candidatas', 'gastos_generales',
   'gastos_extra', 'ajustes_saldo', 'precios_ninera_familia', 'app_secrets', 'usuarias_autorizadas', 'chat_mensajes', 'guia_firmas', 'familia_cuentas',
-  'familia_invitaciones'];
+  'familia_invitaciones', 'pedidos_familia'];
 let tablas;
 test.beforeAll(async () => {
   tablas = Object.keys((await exigir(beta, '/rest/v1/')).definitions);
@@ -90,6 +90,23 @@ test('una familia es solo la suya: no ve ninguna tabla, no escribe y no usa lo d
   expect(await rpc(uno, 'ninera_mis_sittings')).toEqual([]);
   for (const quien of [CUENTAS.admin, CUENTAS.carla, CUENTAS.sinAcceso]) expect(await rpc(await como(quien), 'familia_actual')).toBeNull();
   expect((await (await como(null))('/rest/v1/rpc/familia_actual', { metodo: 'POST', cuerpo: {} })).status).toBe(401);
+});
+
+test('una familia pide y cancela solo lo suyo, y su inicio no trae nada de otra ni de más', async () => {
+  const llamar = async (cuenta, nombre, cuerpo = {}) => (await (await como(cuenta))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo })).json;
+  const [ajeno] = await exigir(beta, `/rest/v1/pedidos_familia?familia_id=eq.${ID.fDos}&select=id`);
+  expect((await llamar(CUENTAS.madreUno, 'familia_cancelar_pedido', { p_id: ajeno.id })).message).toBe('no_existe');
+  const inicio = await llamar(CUENTAS.madreUno, 'familia_inicio');
+  expect(Object.keys(inicio).sort()).toEqual(['chicos', 'conocidas', 'hoy', 'pedidos', 'proximos', 'ultimo']);
+  expect(inicio.pedidos).toEqual([]);
+  expect((await llamar(CUENTAS.madreDos, 'familia_inicio')).pedidos.map(p => p.id)).toEqual([ajeno.id]);
+  const p_pedido = { tipo: 'puntual', fecha: '2099-01-01', hora_inicio: '20:00', hora_fin: '23:00', chicos: inicio.chicos.map(c => c.id) };
+  expect((await llamar(CUENTAS.madreUno, 'familia_pedir', { p_id: crypto.randomUUID(), p_pedido })).message).toBe('fecha');
+  for (const quien of [CUENTAS.admin, CUENTAS.carla, CUENTAS.sinAcceso]) {
+    expect(await llamar(quien, 'familia_inicio')).toBeNull();
+    expect((await llamar(quien, 'familia_pedir', { p_id: crypto.randomUUID(), p_pedido })).message).toBe('no_autorizada');
+  }
+  for (const nombre of ['familia_conocidas', 'nombre_de_pila']) expect((await (await como(CUENTAS.madreUno))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo: nombre === 'nombre_de_pila' ? { p_nombre: 'X' } : { p_familia_id: ID.fDos } })).status).toBe(403);
 });
 
 test('dar de baja a un adulto o corregir su celular le corta el acceso con la sesión abierta, y borrarlo borra su cuenta', async () => {

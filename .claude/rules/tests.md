@@ -156,6 +156,8 @@ paths:
   puertas, cuenta inactiva, que no se vean montos, 390 y 1280 px.
 - `tests/madre-cuenta.spec.js` (27/12/2026; los de la app de madres empiezan con `madre-`, así corren también en Safari): app de madres (`familia/`, con `abrirAppFamilia`): el link (crear, cambiar, cada error, falla y
   reintento, doble toque, sin conexión), entrar con el celular, cuenta de baja, cerrar sesión y cuatro medidas.
+- `tests/madre-pedir.spec.js` (27/12/2026): el inicio de la madre, pedir (una vez, todas las semanas, traslado, repetir, cambiar, borrador), enviar
+  con mala conexión y cancelar, en cuatro tamaños. Las RPC, en `tests/support/rpc-familia.js`; sus datos, con `abrirAppFamilia(page, { familia })`.
 - `tests/ninera-temporada.spec.js` (31/10/2026): tarjeta del inicio (sin cargar, al día, fuera de
   setiembre a marzo) y pantalla `#temporada` (precarga, atajo, "Otro" con y sin texto, resto del año, guardar con
   el cuerpo exacto de la RPC, falla, sin conexión, doble toque, `#temporada` desde un push, sin montos, 390 y

@@ -9,7 +9,7 @@ async function bootFamilia(){
     sbf.auth.onAuthStateChange((evento, sesion) => {
       const estabaAdentro = !!sesionFamilia;
       sesionFamilia = sesion;
-      if(evento === 'SIGNED_OUT' && estabaAdentro) pantallaEntrarFamilia();
+      if(evento === 'SIGNED_OUT' && estabaAdentro && !cerrandoFamilia) sesionVencidaFamilia();
     });
     const token = new URLSearchParams(location.search).get('i');
     await (token ? pantallaLinkFamilia(token) : arrancarFamilia());
@@ -33,11 +33,16 @@ async function arrancarFamilia(){
 // familia_activar_app anota el primer ingreso (una sola vez) y da null si la cuenta no es de una familia o está de baja.
 async function seguirConSesionFamilia(){
   mostrarCargaFamilia();
-  let activada, error;
-  try{ ({ data: activada, error } = await sbf.rpc('familia_activar_app')); }catch(e){ error = e; }
-  if(error){ console.error('[familia_activar_app]', error); mostrarErrorFamilia(); return; }
-  if(!activada){ pantallaFamiliaInactiva(); return; }
-  pantallaInicioFamilia();
+  // Juntas: el inicio no espera a que se anote el ingreso.
+  const [activada, inicio] = await Promise.all([rpcFamilia('familia_activar_app'), rpcFamilia('familia_inicio')]);
+  if(activada.error){ mostrarErrorFamilia(); return; }
+  if(!activada.data){ pantallaFamiliaInactiva(); return; }
+  if(inicio.error && inicio.error.code !== 'PGRST202'){ mostrarErrorFamilia(); return; }
+  datosFamilia = inicio.data || null;
+  if(!datosFamilia){ pantallaMuyProntoFamilia(); return; } // la base todavía no tiene los pedidos
+  datosFamiliaEn = Date.now();
+  leerBorradorPedido();
+  pintarVistaFamilia();
 }
 
 bootFamilia();

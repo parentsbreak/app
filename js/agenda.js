@@ -1239,7 +1239,9 @@ function cuerpoModalSolicitud(s){
   const encabezado = `
     <h2>${escaparHtml(s.familia_nombre)}</h2>
     <div class="helper">${s.tipo==='traslado'?'Traslado':'Sitting'} · ${fechaTxt} · ${horario}${s.horario_aproximado ? ' (aproximado)' : ''}${s.zona?escaparHtml(' · '+s.zona):''}</div>
-    ${s.cobro_familia ? `<div class="helper">Cobro a la familia: $${Number(s.cobro_familia).toLocaleString('es-UY')}</div>`:''}`;
+    ${s.cobro_familia ? `<div class="helper">Cobro a la familia: $${Number(s.cobro_familia).toLocaleString('es-UY')}</div>`:''}
+    ${s.origen && s.destino ? `<div class="helper">Desde ${escaparHtml(s.origen)} hasta ${escaparHtml(s.destino)}</div>` : ''}
+    ${/* Lo que escribió la madre en su app (27/12/2026): interno, la niñera no lo ve. */ s.notas ? `<div id="sol-notas" style="white-space:pre-line;margin-top:10px;">${escaparHtml(s.notas)}</div>` : ''}`;
   // Mandado por la app y sin elegida (etapa 6, 01/11/2026): el mismo detalle que "Pedidos en curso" de Hoy, con
   // "Asignar", los mensajes para la madre y "Cancelar el pedido". Las filas del panel (sin origen) van al final de
   // la lista, como siempre (con "Confirmar"). El historial ("Ya fue N veces") llega después: lo pide abrirModalSolicitud.

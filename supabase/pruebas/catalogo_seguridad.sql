@@ -92,6 +92,9 @@ declare
     'ninera_guardar_carsitting(p_datos jsonb, p_fotos jsonb)', -- niñera: raise 'no_autorizada' si ninera_actual() es null; solo su fila y sus fotos
     -- Cuentas de las familias (20261229_cuentas_familias). Las funciones de los triggers de familia_cuentas NO van.
     'crear_invitacion_familia(p_cuenta_id uuid)', -- admin: raise 'no_autorizada' si no es_usuaria_autorizada()
+    'familia_inicio()',                          -- familia: solo lo suyo (familia_actual()); null si no es de una familia
+    'familia_pedir(p_id uuid, p_pedido jsonb)',  -- familia: raise 'no_autorizada' si familia_cuenta_actual() es null; solo sus chicos y conocidas
+    'familia_cancelar_pedido(p_id uuid)',        -- familia: raise 'no_autorizada' si familia_actual() es null; solo un pedido suyo
     'familia_activar_app()',                     -- familia: solo su fila (familia_cuenta_actual()); null si no es de una familia
     'familia_actual()',                          -- solo lee: la familia de la sesión, o null
     'familia_cuenta_actual()',                   -- solo lee: el adulto de la sesión, o null

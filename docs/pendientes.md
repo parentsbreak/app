@@ -23,9 +23,11 @@ descartado (19/10/2026): no proponerlo de nuevo.
   `ninera/`; revisar qué ven si abren el panel).
 
 ## App de madres (27/12/2026)
-Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link y la pantalla de entrar están hechos; falta, en este orden:
-- Las pantallas de la maqueta aprobada (inicio, pedir una niñera, próximos, mensajes, mi familia), con sus funciones en la base. Separar en `js/`
-  lo que terminen compartiendo con la app de niñeras.
+Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio y "Pedir una niñera" están hechos; falta, en este orden:
+- Panel, antes de invitar a la primera familia: ver los fijos que piden (`pedidos_familia`: días, preferidas y nota) y marcarlos resueltos. Hoy solo
+  llega el aviso, y a la madre le queda en "Recibimos tu pedido".
+- Las pantallas de la maqueta que faltan (mensajes, mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
+  funciones en la base. Separar en `js/` lo que terminen compartiendo con la app de niñeras.
 - Instalar la app y avisos en `familia/` (service worker propio).
 - Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
   (ahí hay que mandar un link nuevo).
@@ -33,7 +35,9 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
   sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
 - `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
-- Los avisos de `toast()` (las tres apps) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
+- `descargarCSV` (js/postulantes.js): un texto que empieza con `=`, `+`, `-` o `@` Excel lo toma como fórmula, y ahora la ruta de un traslado la escribe la madre.
+- App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; mirar también `ninera/`).
+- Los avisos de `toast()` (panel y niñeras; en `familia/` ya está) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
 - Inicio nuevo de niñeras (27/12/2026, PR 156 y 157), para probar en el iPhone real: deslizar el botón grande (que no baje la página), los dos toques que preguntan y VoiceOver.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
