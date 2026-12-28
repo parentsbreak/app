@@ -39,3 +39,5 @@ Reglas del negocio: `docs/fase1/reglas-del-negocio.md`, sección 8.
   queda en `localStorage` (`pb-familia-pedido`), solo para esa cuenta, y se borra al enviar o al cerrar sesión.
 - Lo que la madre nunca ve: lo que cobra la niñera, márgenes, notas internas, teléfono, apellido, cuenta bancaria y salud de la niñera, lo que
   las niñeras escriben de su casa, quién dijo que no, y nada de otra familia.
+- Quién entra se maneja en la ficha de la familia del panel (`pintarAppFamilia`, `js/familias.js`). El link nunca sale solo: se copia o se abre WhatsApp. Un celular entra a una
+  sola familia; corregirlo borra la cuenta que tenía (lo hace la base) y pide un link nuevo.

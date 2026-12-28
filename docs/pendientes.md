@@ -27,8 +27,6 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
 - Las pantallas de la maqueta que faltan (mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
   funciones en la base. Separar en `js/` lo que terminen compartiendo con la app de niñeras.
 - Instalar la app y avisos en `familia/` (service worker propio). Sin eso, la madre ve lo que contesta el equipo recién al abrir la app (el panel lo dice).
-- Panel: en la ficha de la familia, cargar adultos e invitar; y avisar que la cuenta se borra al eliminar una familia o al corregir un celular
-  (ahí hay que mandar un link nuevo).
 - Antes de invitar a la primera familia: revisar en Supabase (Authentication, Email) que cambiar el mail pida confirmación. Sin eso, una cuenta con
   sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
 - `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
