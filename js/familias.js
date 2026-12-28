@@ -413,6 +413,9 @@ let mensajesFamAbiertos = null;  // { familiaId, filas } de la conversación a l
 /* ---- La app de una familia en su ficha (28/12/2026) ----
    Los adultos que entran (familia_cuentas): sumarlos, mandarles el link, corregirlos y cortarles el acceso. El link lo crea la
    base (crear_invitacion_familia) y nunca sale solo: la admin lo copia o abre WhatsApp. Sin la tabla no se muestra nada. */
+// Apagado hasta que salga la app de madres (28/12/2026): puede faltar meses y nadie tiene que invitar antes. Para abrirla, en true.
+// Con alguien ya sumado se muestra igual, para poder cortarle el acceso.
+let APP_FAMILIAS_ABIERTA = false;
 let adultosFicha = [];
 let adultoEnEdicion = null; // { familiaId, id, nombre, celular } del formulario a la vista
 
@@ -430,6 +433,7 @@ async function pintarAppFamilia(familiaId){
     .eq('familia_id', familiaId).order('creada_en');
   const caja = () => { const c = document.getElementById('fam-app'); return c?.dataset.familia === familiaId ? c : null; };
   if(!caja()) return;
+  if(!APP_FAMILIAS_ABIERTA && !error && !data.length){ caja().innerHTML = ''; return; }
   const titulo = '<div class="card-section-title">App de la familia</div>';
   if(error){
     if(!esFaltaTabla(error)) caja().innerHTML = `${titulo}<div class="helper">No se pudo leer quién entra a la app. <button class="btn ghost" style="min-height:44px;" onclick="pintarAppFamilia(${argJs(familiaId)})">Reintentar</button></div>`;
