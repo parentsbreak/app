@@ -405,8 +405,9 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .spinner.dark{border-color:var(--line);border-top-color:var(--accent);}
 @keyframes spin{to{transform:rotate(360deg);}}
 @media (max-width:760px){.loginstage{grid-template-columns:1fr;grid-template-rows:auto 1fr;}.loginbrand{padding:36px 28px;min-height:180px;}.loginbrand h1{font-size:22px;}.loginbrand p{display:none;}.loginformside{padding:28px;}.loginwrap{margin:0;}}
-/* Por encima de las ventanas (.confirmoverlay, 300): el aviso de un error al guardar quedaba tapado (28/12/2026). */
-.toaststack{position:fixed;top:18px;right:18px;z-index:400;display:flex;flex-direction:column;gap:10px;}
+/* Por encima de los modales (28/12/2026): el aviso de lo que se hizo en una ficha quedaba tapado por ella. */
+.toaststack{position:fixed;top:18px;right:18px;z-index:310;pointer-events:none;display:flex;flex-direction:column;gap:10px;}
+.toaststack>*{pointer-events:auto;}
 #aviso-volviste{position:fixed;top:0;left:0;right:0;z-index:210;background:var(--accent);color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.15);}
 #aviso-volviste button{background:#fff;color:var(--accent);border:none;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;font-size:12.5px;}
 #aviso-volviste .aviso-volviste-cerrar{background:none;color:#fff;font-weight:400;padding:2px 6px;font-size:15px;}
@@ -518,7 +519,7 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 @media (max-width:540px){.agendarow{flex-wrap:wrap;row-gap:4px;}}
 .confirmbox.wide{max-width:640px;max-height:88vh;overflow-y:auto;}
 /* Nombres muy largos sin espacios (05/10/2026): que corten la línea en vez de estirar la ficha. */
-.confirmbox h2,.confirmbox .helper,.confirmbox td,.person-list .name,.agendarow{overflow-wrap:anywhere;}
+.confirmbox h2,.confirmbox .helper,.confirmmsg,.confirmbox td,.person-list .name,.agendarow{overflow-wrap:anywhere;}
 .pago-fila{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;}
 .pago-fila .pago-monto{font-family:'IBM Plex Mono',monospace;white-space:nowrap;}
 /* Intermediaciones en una sola pantalla (23/10/2026): chips para filtrar, "+ Nueva", la lista y
@@ -711,8 +712,8 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 <script src="js/contratos.js?v=4d34018b"></script>
 <script src="js/marketing.js?v=7098be02"></script>
 <script src="js/postulantes.js?v=4eeae887"></script>
-<script src="js/ninieras.js?v=755b33d8"></script>
-<script src="js/familias.js?v=8334480c"></script>
+<script src="js/ninieras.js?v=e5b62ef0"></script>
+<script src="js/familias.js?v=9e908f5a"></script>
 <script src="js/sittings.js?v=7286832f"></script>
 <script src="js/intermediaciones.js?v=494f2b8b"></script>
 <script src="js/pedidos.js?v=79ac58cc"></script>

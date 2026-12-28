@@ -5,7 +5,7 @@ const path = require('path');
 const { RAIZ, leer, ORDEN_SCRIPTS, ORDEN_SCRIPTS_NINERA, ORDEN_SCRIPTS_FAMILIA, TODOS_LOS_SCRIPTS, scriptsDeIndex, scriptsDeIndexPuerta, declaracionesTopLevel, funcionesLlamadasPorHandlers, emojisPorArchivo } = require('./support/fuentes');
 
 test.describe('estático', () => {
-  for (const archivo of [...TODOS_LOS_SCRIPTS, 'sw.js', 'ninera/sw.js']) {
+  for (const archivo of [...TODOS_LOS_SCRIPTS, 'sw.js', 'ninera/sw.js', 'familia/sw.js']) {
     test(`node --check ${archivo}`, () => {
       execFileSync(process.execPath, ['--check', path.join(RAIZ, archivo)], { stdio: 'pipe' });
     });

@@ -77,7 +77,7 @@ function htmlInicioFamilia(){
     </div></section>
     <div class="col">
       ${avisoFamilia ? `<p class="nota">${escaparHtml(avisoFamilia)}</p>` : ''}
-      ${htmlFilaMensajesFamilia()}
+      ${hayMensajesFamilia ? `<div class="fila-mensajes">${htmlFilaMensajesFamilia()}${htmlFilaAvisosFamilia()}</div>` : ''}
       ${deHoy.length ? `<h2>Hoy</h2>${deHoy.map(s => filaFamilia(caraFamilia(s.ninera), quienVaFamilia(s), s.hora_inicio ? horarioFamilia(s) : '')).join('')}` : ''}
       <h2>Lo que viene</h2>
       <div class="lo-que-viene">${visibles.map(x => x.html).join('') || '<p class="sub">Todavía no hay nada. Lo que pidas aparece acá.</p>'}</div>
@@ -97,7 +97,7 @@ function verTodoLoQueViene(){
 
 // false si no se pudo leer: quedan los datos de antes.
 async function actualizarDatosFamilia(){
-  const [{ data, error }] = await Promise.all([rpcFamilia('familia_inicio'), hayMensajesFamilia ? contarMensajesFamilia() : null]);
+  const [{ data, error }] = await Promise.all([rpcFamilia('familia_inicio'), hayMensajesFamilia ? contarMensajesFamilia() : null, mirarAvisosFamilia()]);
   if(error || !data) return false;
   datosFamilia = data;
   datosFamiliaEn = Date.now();
@@ -107,7 +107,7 @@ async function actualizarDatosFamilia(){
 }
 // Al volver a la app se actualiza sola, pero solo en las pantallas donde no se escribe nada.
 document.addEventListener('visibilitychange', async () => {
-  const seLee = () => sesionFamilia && datosFamilia && !['pedir', 'mensajes'].includes(history.state?.vista) && !document.querySelector('#app [data-ocupada]');
+  const seLee = () => sesionFamilia && datosFamilia && !['pedir', 'mensajes', 'avisos'].includes(history.state?.vista) && !document.querySelector('#app [data-ocupada]');
   if(document.hidden || !seLee() || Date.now() - datosFamiliaEn < 60000) return;
   if(!await actualizarDatosFamilia() || !seLee()) return;
   // Aunque los datos sean los mismos, "Va Ana" puede ser ya "Fue Ana". Si no cambió nada, no se mueve.

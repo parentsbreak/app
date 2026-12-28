@@ -21,7 +21,7 @@ const ORDEN_SCRIPTS_NINERA = [
   'ninera/js/juegos.js', 'ninera/js/para-sitting.js', 'ninera/js/arranque.js',
 ];
 // La app de madres (familia/, 27/12/2026).
-const ORDEN_SCRIPTS_FAMILIA = ['js/comun.js', 'familia/js/base.js', 'familia/js/cuenta.js', 'familia/js/inicio.js', 'familia/js/pedir.js', 'familia/js/mensajes.js', 'familia/js/arranque.js'];
+const ORDEN_SCRIPTS_FAMILIA = ['js/comun.js', 'familia/js/base.js', 'familia/js/cuenta.js', 'familia/js/inicio.js', 'familia/js/pedir.js', 'familia/js/mensajes.js', 'familia/js/avisos.js', 'familia/js/arranque.js'];
 // Todos los archivos de las tres puertas, sin repetir (comun.js una sola vez).
 const TODOS_LOS_SCRIPTS = [...new Set([...ORDEN_SCRIPTS, ...ORDEN_SCRIPTS_NINERA, ...ORDEN_SCRIPTS_FAMILIA])];
 
@@ -119,7 +119,7 @@ const RE_EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{2B50}
 const PERMITIDOS = new Set(['✕', '✓', '★']); // ✕ ✓ ★
 function emojisPorArchivo() {
   const archivos = [...TODOS_LOS_SCRIPTS, 'index.html', 'sw.js', 'manifest.json', 'temporada.html',
-    'ninera/index.html', 'ninera/sw.js', 'ninera/manifest.json', 'ninera/guia/contenido.json',
+    'ninera/index.html', 'ninera/sw.js', 'familia/sw.js', 'ninera/manifest.json', 'ninera/guia/contenido.json',
     'familia/index.html', 'familia/manifest.json'];
   const out = {};
   for (const a of archivos) {

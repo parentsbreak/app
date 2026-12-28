@@ -1022,7 +1022,20 @@ const ERRORES_INVITACION = {
   celular_invalido: 'el celular no es válido',
   no_autorizada: 'tu cuenta no tiene permiso',
   ninera_no_encontrada: 'no se encontró la niñera',
+  // De una familia (28/12/2026).
+  cuenta_inactiva: 'ya no puede entrar a la app. Dale acceso de nuevo.',
+  cuenta_no_encontrada: 'ya no está en la app de esta familia.',
 };
+// Sin respuesta de la base (status 0) es la conexión: no se muestra el "TypeError: Failed to fetch".
+function motivoInvitacion(error, status){
+  return !error ? 'la base no devolvió el link'
+    : !status ? 'revisá la conexión e intentá de nuevo.'
+    : (ERRORES_INVITACION[error.message] || motivoError(error));
+}
+function valeInvitacion(venceEn){
+  const dias = Math.max(1, Math.round((new Date(venceEn).getTime() - Date.now()) / 86400000)) || 7;
+  return `Vale por ${dias} ${dias===1 ? 'día' : 'días'}.`;
+}
 let invitacionAppMensaje = '';
 // Celular repetido (26/10/2026): la cuenta es una por celular (el mail sintético sale de él), así que
 // una segunda ficha con el mismo celular no puede tener cuenta: Auth la rechaza con email_exists y la
@@ -1057,22 +1070,22 @@ async function abrirInvitacionApp(id, linkVigente=false){
   const { data, error, status } = await sb.rpc('crear_invitacion_ninera', { p_ninera_id: id });
   const fila = Array.isArray(data) ? data[0] : data;
   if(error || !fila || !fila.token){
-    // Sin respuesta de la base (status 0) es la conexión: no se muestra el "TypeError: Failed to fetch".
-    const msg = !error ? 'la base no devolvió el link'
-      : !status ? 'revisá la conexión e intentá de nuevo.'
-      : (ERRORES_INVITACION[error.message] || motivoError(error));
-    toast('No se pudo crear el link: ' + msg, 'bad');
+    toast('No se pudo crear el link: ' + motivoInvitacion(error, status), 'bad');
     return;
   }
   const link = `${new URL('ninera/', location.href).href}?i=${encodeURIComponent(fila.token)}`;
   const nombre = (n.nombre||'').trim().split(/\s+/)[0];
-  const dias = Math.max(1, Math.round((new Date(fila.vence_en).getTime() - Date.now()) / 86400000)) || 7;
-  const vale = `Vale por ${dias} ${dias===1 ? 'día' : 'días'}.`;
+  const vale = valeInvitacion(fila.vence_en);
   // Textos de docs/fase1/textos.md, sección 2 (a la niñera, en "tú").
   invitacionAppMensaje = fila.es_reset
     ? `¡Hola ${nombre}! Con este link puedes crear una contraseña nueva: ${link}. ${vale}`
     : `¡Hola ${nombre}! Desde ahora los pedidos de Parents' Break te van a llegar por nuestra app. Haz click aquí para crear tu usuario y contraseña: ${link}. ${vale}`;
-  const titulo = fila.es_reset ? 'Link para cambiar la contraseña' : 'Invitar a la app';
+  mostrarInvitacionApp(fila.es_reset, nombre, n.telefono);
+  cargarEstadoAppNinera(id);
+}
+// Muestra invitacionAppMensaje para mandarlo, a una niñera o a una familia (familias.js).
+function mostrarInvitacionApp(esReset, nombre, telefono){
+  const titulo = esReset ? 'Link para cambiar la contraseña' : 'Invitar a la app';
   cerrarInvitacionApp();
   // Va en un modal aparte, encima de la ficha: al cerrarlo la ficha sigue ahí, con la fila "App" al día.
   const overlay = document.createElement('div');
@@ -1083,16 +1096,15 @@ async function abrirInvitacionApp(id, linkVigente=false){
       <h2 style="margin:0 0 4px;">${titulo}</h2>
       <div class="helper" style="margin:0 0 12px;">Mandale este mensaje a ${escaparHtml(nombre)} por WhatsApp. El link sirve una sola vez.</div>
       <div id="invitar-mensaje" style="white-space:pre-wrap;overflow-wrap:anywhere;background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;">${escaparHtml(invitacionAppMensaje)}</div>
-      <div class="confirmbtns" style="flex-wrap:wrap;">
+      <div class="confirmbtns" style="flex-wrap:wrap;margin-top:14px;">
         <button class="btn ghost" onclick="cerrarInvitacionApp()">Cerrar</button>
         <button class="btn" onclick="copiarMensajeInvitacion()">Copiar mensaje</button>
-        <a class="btn primary" href="${urlSegura(waLink(n.telefono, invitacionAppMensaje))}" target="_blank" rel="noopener">Abrir WhatsApp</a>
+        <a class="btn primary" href="${urlSegura(waLink(telefono, invitacionAppMensaje))}" target="_blank" rel="noopener">Abrir WhatsApp</a>
       </div>
     </div>`;
   overlay.addEventListener('click', e=>{ if(e.target===overlay) cerrarInvitacionApp(); });
   document.body.appendChild(overlay);
   requestAnimationFrame(()=>overlay.classList.add('show'));
-  cargarEstadoAppNinera(id);
 }
 async function copiarMensajeInvitacion(){
   await copiarAlPortapapeles(invitacionAppMensaje, 'Mensaje copiado. Pegalo en WhatsApp.');

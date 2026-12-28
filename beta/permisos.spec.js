@@ -109,6 +109,21 @@ test('una familia pide y cancela solo lo suyo, y su inicio no trae nada de otra 
   for (const nombre of ['familia_conocidas', 'nombre_de_pila']) expect((await (await como(CUENTAS.madreUno))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo: nombre === 'nombre_de_pila' ? { p_nombre: 'X' } : { p_familia_id: ID.fDos } })).status).toBe(403);
 });
 
+test('una madre guarda y ve solo los avisos de su celular, y lo que escribe el equipo le encola uno', async () => {
+  const uno = await como(CUENTAS.madreUno), cabeceras = { Prefer: 'return=minimal' }, ruta = '/rest/v1/push_subscriptions';
+  const cuerpo = { usuario: 'x', endpoint: 'https://push.invalid/madre', p256dh: 'x', auth_key: 'x', user_id: CUENTAS.madreUno.id };
+  expect((await uno(ruta, { metodo: 'POST', cuerpo, cabeceras })).status).toBe(201);
+  // Ni como si fuera de una admin (sin cuenta de niñera ni de familia) ni a nombre de otra familia.
+  for (const user_id of [null, CUENTAS.madreDos.id]) expect((await uno(ruta, { metodo: 'POST', cuerpo: { ...cuerpo, endpoint: 'https://push.invalid/otro', user_id }, cabeceras })).status).toBe(403);
+  expect((await uno(`${ruta}?select=endpoint`)).json).toEqual([{ endpoint: cuerpo.endpoint }]);
+  expect((await (await como(CUENTAS.madreDos))(`${ruta}?select=endpoint`)).json).toEqual([]);
+  expect((await uno(`${ruta}?endpoint=eq.${encodeURIComponent(cuerpo.endpoint)}`, { metodo: 'DELETE', cabeceras })).status).toBe(204);
+  expect((await (await como(CUENTAS.admin))('/rest/v1/familia_mensajes', { metodo: 'POST', cuerpo: { familia_id: ID.fDos, autor: 'Admin', texto: 'Para la Dos' }, cabeceras })).status).toBe(201);
+  expect(await exigir(beta, `/rest/v1/avisos?para_familia_id=eq.${ID.fDos}&select=tipo,cuerpo,url&order=creado_en.desc&limit=1`)).toEqual([{ tipo: 'chat', cuerpo: 'Admin: Para la Dos', url: '?ir=mensajes' }]);
+  for (const quien of [CUENTAS.madreDos, CUENTAS.admin, CUENTAS.carla]) expect((await (await como(quien))('/rest/v1/avisos?para_familia_id=not.is.null&select=id')).json).toEqual([]);
+  await exigir(beta, `/rest/v1/familia_mensajes?texto=eq.${encodeURIComponent('Para la Dos')}`, { metodo: 'DELETE' });
+});
+
 test('cada familia tiene su conversación con el equipo, y la admin contesta sin tocar lo que escribió la madre', async () => {
   const llamar = async (cuenta, nombre, cuerpo = {}) => (await (await como(cuenta))(`/rest/v1/rpc/${nombre}`, { metodo: 'POST', cuerpo })).json;
   const p_id = crypto.randomUUID();
