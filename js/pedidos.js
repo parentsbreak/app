@@ -1920,7 +1920,7 @@ async function abrirAsignarPedido(solicitudId, snId){
   const [sol, filas, cfg] = await Promise.all([
     // Todo: un traslado necesita su recorrido y lo ofrecido por viaje (etapa 11; con la base sin migrar no están).
     sb.from('solicitudes').select('*,familias(id,nombre,direccion)').eq('id', solicitudId).maybeSingle(),
-    sb.from('solicitud_ninieras').select('*,ninieras(id,nombre,user_id)').eq('solicitud_id', solicitudId),
+    sb.from('solicitud_ninieras').select('*,ninieras(id,nombre,user_id,activa)').eq('solicitud_id', solicitudId),
     sb.from('app_config').select('valor').eq('id', 'pedidos_app').maybeSingle(),
   ]);
   if(token !== modalToken) return;
@@ -1932,6 +1932,11 @@ async function abrirAsignarPedido(solicitudId, snId){
   const familia = s.familias || null;
   const nombre = sn.ninera_nombre || sn.ninieras?.nombre || '';
   const abierto = ['sin_asignar', 'pendiente_confirmar'].includes(s.estado);
+  // Dijo "Puedo" y después se la dio de baja (27/12/2026): quedaría asignada sin enterarse.
+  if(abierto && sn.ninieras?.activa === false){
+    abrirModal(`<div class="asignar-pedido"><h2>Asignar</h2><div class="warnbox">${escaparHtml(`${nombre} está inactiva. Elegí a otra o, si vuelve a trabajar, activala de nuevo en Niñeras, abajo de todo.`)}</div></div>`);
+    return;
+  }
   const pideDireccion = s.tipo === 'sitting' && !!familia && !String(familia.direccion || '').trim();
   // El pago: lo que se le ofreció por hora, por las horas reales (las que se le pagan).
   const horas = s.tipo === 'sitting' ? horasSitting(s.hora_inicio, s.hora_fin, !!s.termina_dia_siguiente, null, s.fecha) : null;

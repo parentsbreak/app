@@ -32,7 +32,8 @@ function monthLabel(mesStr){
 }
 function findFamilia(nombre){ const n = normaliza(nombre); return sitFamilias.find(f=>normaliza(f.nombre)===n) || null; }
 // La niñera del registro que se está editando, si ya no está activa: sitNinieras trae solo las activas, y
-// sin esto cualquier edición (una nota) guardaba el registro sin su ninera_id (27/12/2026).
+// sin esto cualquier edición (una nota) guardaba el registro sin su ninera_id (27/12/2026). También la del día que se
+// carga desde "Sin registrar".
 let sitNineraDeBaja = null;
 // El registro que se edita, si salió de un pedido que todavía no pasó: cambiar la niñera va por "Cambiar de niñera"
 // (27/12/2026). Desde acá, la fila de la anterior en el pedido seguía confirmada y en su app le quedaba "¡Quedaste
@@ -753,8 +754,9 @@ async function abrirModalSitForm(id=null){
   sitAsignacionVariantes = r?.asignacion_id || sitAsignacionId;
   sitTipo = r ? r.tipo : (sitPrefill?.tipo==='traslado' ? 'traslado' : 'sitting');
   sitFamiliaSel = r ? (sitFamilias.find(f=>f.id===r.familia_id) || findFamilia(r.familia_nombre)) : (sitPrefill ? findFamilia(sitPrefill.familiaNombre||'') : null);
-  const activa = r && sitNinieras.find(n=>n.id===r.ninera_id);
-  sitNineraDeBaja = r?.ninera_id && !activa ? { id: r.ninera_id, nombre: r.ninera_nombre } : null;
+  const deQuien = r ? { id: r.ninera_id, nombre: r.ninera_nombre } : { id: sitPrefill?.nineraId, nombre: sitPrefill?.nineraNombre };
+  const activa = deQuien.id && sitNinieras.find(n=>n.id===deQuien.id);
+  sitNineraDeBaja = deQuien.id && deQuien.nombre && !activa ? deQuien : null;
   sitNineraSel = r ? (activa || findNinera(r.ninera_nombre)) : null;
   // Precio por niñera (01/11/2026): antes de abrir, los precios de esa familia y el precio propio del
   // fijo, así el pago sale con el de esa niñera y un registro hecho con ese precio no se toma como
