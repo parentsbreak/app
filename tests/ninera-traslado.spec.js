@@ -97,6 +97,7 @@ test.describe('"¡Quedaste seleccionada!" en un traslado', () => {
     await expect(modal(page)).toContainText('Precio: $350 por viaje');
     await expect(modal(page)).not.toContainText('Precio por hora');
     await expect(modal(page).locator('#detalle-ficha')).toHaveCount(0); // la ficha de la familia es de los sittings
+    await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
     await boton(page, 'Cómo llegar al origen').click();
     await expect(modal(page).locator('#como-llegar-origen').getByRole('link', { name: 'Google Maps', exact: true }))
       .toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(ORIGEN));

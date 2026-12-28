@@ -28,7 +28,7 @@ async function renderInicio(){
       ${htmlCampanitaNinera()}
     </header>
     <div id="inicio-sin-conexion" class="aviso-apagado" role="alert" hidden>
-      <p>No pudimos cargar tu inicio. Revisa tu conexión a internet y vuelve a intentar.</p>
+      <p>No pudimos cargar todo. Revisa tu conexión a internet y vuelve a intentar.</p>
       <button type="button" class="btn primary ancho" onclick="renderInicio()">Reintentar</button>
     </div>
     <div id="inicio-avisos"></div>
@@ -76,7 +76,7 @@ async function renderInicio(){
   // Se pinta primero y el aviso se suma después: mirar la suscripción puede tardar un momento.
   if(avisosSoportados() && !(await avisosActivados())){
     if(cont.isConnected) cont.innerHTML = `<div class="aviso-apagado" role="alert">
-      <p>Avisos apagados. No te van a llegar los pedidos. Actívalos en Ajustes.</p>
+      <p>Avisos apagados. No te van a llegar los pedidos.${Notification.permission === 'denied' ? ' Actívalos en Ajustes.' : ''}</p>
       <button class="btn primary ancho" onclick="conGuardado(this, ()=>activarAvisosNinera('#inicio'))">Activar avisos</button>
     </div>`;
   }

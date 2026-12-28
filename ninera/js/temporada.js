@@ -171,9 +171,9 @@ async function pantallaTemporadaNinera(){
   </main>`);
 }
 
-// Cuántas de las 8 del verano van marcadas: a la vista mientras baja, junto a "Guardar".
+// Cuántas de las 8 del verano van marcadas (un "Otro" sin escribir dónde no cuenta: así no se puede guardar): a la vista mientras baja, junto a "Guardar".
 function textoCuentaTemporada(){
-  const faltan = QUINCENAS_VERANO_NINERA.filter(q => !temporadaMarcada[q]).length;
+  const faltan = QUINCENAS_VERANO_NINERA.filter(q => !temporadaMarcada[q] || (temporadaMarcada[q] === 'otro' && !(temporadaOtros[q] || '').trim())).length;
   return faltan ? `${QUINCENAS_VERANO_NINERA.length - faltan} de ${QUINCENAS_VERANO_NINERA.length} quincenas marcadas` : '✓ Marcaste todo el verano';
 }
 
@@ -211,6 +211,8 @@ function escribirOtroTemporada(q, valor){
   cuidarTemporadaNinera();
   const f = document.querySelector(`.temp-fila[data-q="${q}"]`);
   if(f) f.classList.remove('falta');
+  const cuenta = document.getElementById('temporada-cuenta');
+  if(cuenta) cuenta.textContent = textoCuentaTemporada();
 }
 
 // Marca Punta de la 2da de diciembre a la 2da de febrero y deja el resto como estaba.

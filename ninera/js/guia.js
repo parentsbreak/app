@@ -228,7 +228,7 @@ async function pantallaGuiaNinera(){
       <h2>${escaparHtml(g.nombre)}</h2>
       ${g.modulos.map((m, i) => `<button type="button" class="guia-modulo" data-modulo="${escaparHtml(m.id)}" onclick="pantallaModuloGuia(${argJs(m.id)})">
           ${g.nombre === GRUPO_EDADES_GUIA ? `<svg class="guia-edad-dibujo" viewBox="0 0 60 90" aria-hidden="true">${personaDia(30, 90, .55 + i * .11, COLORES_EDAD_GUIA[i % COLORES_EDAD_GUIA.length])}</svg>` : ''}<span class="guia-modulo-nombre">${escaparHtml(m.nombre)}${m.obligatorio ? ' <span class="guia-obligatorio">Obligatorio</span>' : ''}</span>
-          <span class="guia-modulo-detalle">${escaparHtml(m.edad)}</span>
+          <span class="guia-modulo-detalle">${escaparHtml(detalleModuloGuia(m))}</span>
           <span class="guia-modulo-avance${moduloTerminadoGuia(m, e) ? ' listo' : ''}">${escaparHtml(avanceModuloGuia(m, e))}</span>
         </button>`).join('')}
     </section>`).join('')}
@@ -241,18 +241,25 @@ async function pantallaGuiaNinera(){
 const GRUPO_EDADES_GUIA = 'Por edad';
 const COLORES_EDAD_GUIA = ['#DF8386', '#757CBB', '#D9964A', '#5E9A75', '#B8555A', '#565DA6'];
 
+// "0 a 3 meses" o, en los obligatorios, de qué trata ("Qué hacer si pasa algo"): ahí adentro ya lo dice la descripción.
+function detalleModuloGuia(m){
+  return m.edad.charAt(0).toUpperCase() + m.edad.slice(1);
+}
+
 // En una emergencia no se busca una lección: primero los teléfonos.
 function htmlUrgenciaGuia(){
   return `<button type="button" class="guia-urgencia" aria-haspopup="dialog" onclick="abrirUrgenciaGuia()">
-      ${iconoNinera('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>')}
+      ${iconoNinera(ICONO_AYUDA_DIA)}
       <span><b>Es una emergencia</b>A quién llamar y en qué orden</span></button>`;
 }
-function abrirUrgenciaGuia(){
-  abrirModalNinera(`<h2 class="modal-titulo">Es una emergencia</h2>
+// conChat: desde la tarjeta del día, con el sitting en curso, también se le puede escribir al equipo.
+function abrirUrgenciaGuia({ conChat = false } = {}){
+  abrirModalNinera(`<h2 class="modal-titulo">${conChat ? 'Necesito ayuda' : 'Es una emergencia'}</h2>
     <div class="hoja-opciones">
       <a class="btn llamar ancho" href="tel:911">Llamar al 911</a>
       <a class="btn llamar-ciat ancho" href="tel:1722">Intoxicaciones, CIAT: 1722</a>
       <button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); pantallaLeccionGuia('auxilios', 'x3')">Qué hacer: a quién avisar y en qué orden</button>
+      ${conChat ? `<button type="button" class="btn ghost ancho" onclick="cerrarModalNinera(); irA('#chat')">Escribirle al equipo</button>` : ''}
     </div>
     <p class="helper">Emergencia móvil: la de la familia, anotada en la ficha.</p>`, { hoja: true });
 }
@@ -279,7 +286,7 @@ async function pantallaModuloGuia(moduloId){
   marcarRuta('#guia');
   pintar(`<main class="pantalla pantalla-guia">
     ${cabeceraGuia(m.nombre, 'pantallaGuiaNinera()', 'Volver a la guía')}
-    <p class="helper">${escaparHtml(m.edad)}</p>
+    ${m.obligatorio && m.intro ? '' : `<p class="helper">${escaparHtml(detalleModuloGuia(m))}</p>`}
     ${m.intro ? `<p>${escaparHtml(m.intro)}</p>` : ''}
     <div class="guia-lecciones">
       ${m.lecciones.map((l, i) => `<button type="button" class="guia-leccion-fila" data-leccion="${escaparHtml(l.id)}" onclick="pantallaLeccionGuia(${argJs(m.id)}, ${argJs(l.id)})">

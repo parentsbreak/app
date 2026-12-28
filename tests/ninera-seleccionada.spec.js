@@ -282,6 +282,7 @@ test.describe('"Cómo llegar"', () => {
     const e = await abrir(page, { datos: datos({ fam: { direccion: 'Av. Brasil 1234 & Ejido, apto 5' } }) });
     await page.locator('#proximos-sittings .sitting-tarjeta').click();
     await expect(modal(page).getByRole('link')).toHaveCount(0);
+    await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
     await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
     const q = encodeURIComponent('Av. Brasil 1234 & Ejido, apto 5');
     const esperados = [['Google Maps', `https://www.google.com/maps/search/?api=1&query=${q}`], ['Waze', `https://waze.com/ul?q=${q}&navigate=yes`], ['Mapas', `https://maps.apple.com/?q=${q}`]];
@@ -308,6 +309,7 @@ test.describe('"Cómo llegar"', () => {
     const rara = 'Calle "Rara" <img src=x onerror=window.__xss=1> 5';
     const e = await abrir(page, { datos: datos({ fam: { direccion: rara } }) });
     await page.locator('#proximos-sittings .sitting-tarjeta').click();
+    await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
     await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
     await expect(modal(page).getByRole('link', { name: 'Waze', exact: true })).toHaveAttribute('href', `https://waze.com/ul?q=${encodeURIComponent(rara)}&navigate=yes`);
     expect(await page.evaluate(() => window.__xss)).toBeUndefined();
@@ -346,7 +348,8 @@ test.describe('base sin migrar y pantallas', () => {
       await expect(tarjeta(page)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
       await boton(page, 'Ver los datos').click();
-      await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
+      await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque: el detalle sube bajo el dedo
+    await modal(page).getByRole('button', { name: 'Cómo llegar' }).click();
       await expect(modal(page).getByRole('link', { name: 'Mapas', exact: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
       const caja = await modal(page).locator('.confirmbox').boundingBox();

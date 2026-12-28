@@ -37,6 +37,12 @@ test('temporada: dice cuántas van marcadas mientras marca', async ({ page }) =>
   await expect(cuenta).toHaveText('0 de 8 quincenas marcadas');
   await page.locator('.temp-fila').first().getByRole('button', { name: 'Montevideo' }).click();
   await expect(cuenta).toHaveText('1 de 8 quincenas marcadas');
+  // "Otro" cuenta recién con el lugar escrito: sin eso no se puede guardar.
+  const segunda = page.locator('.temp-fila').nth(1);
+  await segunda.getByRole('button', { name: 'Otro' }).click();
+  await expect(cuenta).toHaveText('1 de 8 quincenas marcadas');
+  await segunda.getByLabel('¿Dónde?').fill('Lugar Inventado');
+  await expect(cuenta).toHaveText('2 de 8 quincenas marcadas');
   for (const fila of await page.locator('.temp-filas').first().locator('.temp-fila').all()) await fila.getByRole('button', { name: 'Montevideo' }).click();
   await expect(cuenta).toHaveText('✓ Marcaste todo el verano');
   verificarLimpio(e);
@@ -77,6 +83,31 @@ test('si falla una sola parte del inicio, se ve su aviso y lo demás', async ({ 
   await expect(page.locator('#pedidos-lista .falla-inicio')).toBeVisible();
   await expect(page.locator('#inicio-sin-conexion')).toBeHidden();
   await expect(page.locator('.sitting-tarjeta').first()).toBeVisible();
+  verificarLimpio(e, RUIDO);
+});
+
+test('si fallan dos partes del inicio, un solo aviso y lo que sí cargó se sigue viendo', async ({ page }) => {
+  const e = await abrir(page);
+  e.fallar = p => (['rpc/ninera_mi_dia', 'rpc/ninera_mis_pedidos'].includes(p.tabla) ? 'red' : undefined);
+  await ir(page, 'renderInicio()');
+  await expect(page.locator('#inicio-sin-conexion')).toContainText('No pudimos cargar todo.');
+  await expect(page.locator('.falla-inicio:visible')).toHaveCount(0);
+  await expect(page.locator('.sitting-tarjeta').first()).toBeVisible();
+  verificarLimpio(e, RUIDO);
+});
+
+test('adentro de la casa: "Necesito ayuda" con los teléfonos y el chat del equipo', async ({ page }) => {
+  const e = await abrir(page, { ahora: '2026-10-04T20:30' });
+  const ayuda = page.locator('.dia-atajo', { hasText: 'Necesito ayuda' });
+  await expect(ayuda).toHaveCount(0);
+  await ir(page, `diaNinera[0].eventos = [...(diaNinera[0].eventos || []), { tipo: 'entre', en: '2026-10-04T23:05:00Z' }]; pintarTarjetasDia()`);
+  await ayuda.click();
+  const hoja = page.locator('#modal-ninera');
+  await expect(hoja.locator('.modal-titulo')).toHaveText('Necesito ayuda');
+  await expect(hoja.getByRole('link', { name: 'Llamar al 911' })).toHaveAttribute('href', 'tel:911');
+  await page.waitForFunction(() => !cambioBajoElDedo); // la pausa del doble toque
+  await hoja.getByRole('button', { name: 'Escribirle al equipo' }).click();
+  await expect(page.locator('h1')).toHaveText("Equipo de Parents' Break");
   verificarLimpio(e, RUIDO);
 });
 

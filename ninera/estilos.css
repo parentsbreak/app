@@ -597,7 +597,7 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 .pie-cuenta{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--ink-soft);text-align:center;}
 /* Lo que falta, marcado en su lugar (marcarFaltaNinera). */
 [data-falta]{border-radius:14px;outline:2px solid var(--bad);outline-offset:8px;}
-[data-falta]::after{content:attr(data-falta) / "";display:block;margin-top:8px;color:var(--bad);font-size:14px;font-weight:600;line-height:1.4;}
+[data-falta]::after{content:attr(data-falta);content:attr(data-falta) / "";display:block;margin-top:8px;color:var(--bad);font-size:14px;font-weight:600;line-height:1.4;}
 
 /* Las pantallas que van solas: un bloque de color de lado a lado con el logo y el dibujo. */
 .pantalla-puerta{padding-top:0;}
@@ -636,7 +636,8 @@ body.con-barra.escribiendo #app{padding-bottom:0;}
 /* El inicio sin internet: un solo aviso (juntarFallasInicio). */
 .sin-conexion .falla-inicio{display:none;}
 .bloque-hoy #inicio-sin-conexion:not([hidden]){margin:16px 0 0;}
-.sin-conexion :is(#proximos-sittings,#inicio-pedidos){display:none;}
+.sin-conexion :is(#proximos-sittings,#inicio-pedidos):has(.falla-inicio){display:none;}
+.pantalla-guia .vacio + .btn{margin-top:12px;}
 .guia-leccion-fila small::first-letter,.pantalla-guia > .helper::first-letter{text-transform:uppercase;}
 .pedidos + .vacio,#pedidos-lista > .vacio:last-child{margin-bottom:12px;}
 .pantalla .cuenta-texto{min-height:74px;}

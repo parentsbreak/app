@@ -38,7 +38,7 @@ Primera línea = título; segunda = cuerpo.
 - Link vencido: Este link venció. Solicítale uno nuevo al equipo por WhatsApp.
 - Instalar: Instala la app para recibir los pedidos. 1) Abre este link en Safari o en tu navegador. 2) Toca Compartir. 3) Agregar a pantalla de inicio. 4) Abre Parents' Break desde el ícono. Con Android alcanza con tocar "Instalar" cuando aparezca.
 - Activar avisos: Activa los avisos. Te avisaremos cuando haya un pedido, cuando quedes seleccionada y antes de tu sitting. Sin avisos te vas a perder pedidos.
-- Avisos apagados: Avisos apagados. No te van a llegar los pedidos. Actívalos en Ajustes.
+- Avisos apagados: Avisos apagados. No te van a llegar los pedidos. (Solo si los bloqueó en el celular: "Actívalos en Ajustes.")
 - Perfil: Completa esto una sola vez. ¿Qué servicios realizas? Sittings / Traslados / Ambos. Zonas donde puedes tomar servicios. Datos bancarios para pagarte. (Sin "cuánto tardas en llegar".)
 - Inicio sin pedidos: Borrado como mensaje. La pantalla de inicio sin pedidos muestra solo "No tienes pedidos por ahora." Sin montos ni fechas de pago.
 - Sin conexión: No pudimos cargar tus pedidos. Revisa tu conexión a internet y vuelve a intentar.
@@ -58,8 +58,9 @@ Primera línea = título; segunda = cuerpo.
 - Antes del sitting: Estoy saliendo / Voy a llegar tarde.
 - Voy a llegar tarde: ¿Cuánta demora aproximada tienes? 10 min / 20 min / 30 min o más. Le avisamos al equipo.
 - Al llegar: Ya entré / Estoy afuera y no me abren / No encuentro la casa. (Las dos últimas avisan al instante a las admins.)
+- Con los chicos a cargo: Necesito ayuda (911, CIAT, qué hacer, escribirle al equipo).
 - Ficha de la familia: Repásala con los padres antes de que se vayan.
-- Llegaron los padres: ¿Hasta qué hora estuviste? [diferencia con lo previsto]. (Sin montos.)
+- Llegaron los padres (título ¿Cómo te fue?, 28/12/2026): ¿Hasta qué hora estuviste? [diferencia con lo previsto]. (Sin montos.)
 - Gasto extra: ¿Hubo algún gasto extra? Monto. Foto del comprobante. Te lo reintegramos junto al pago.
 - Comentarios extras (reemplaza "¿Pasó algo?"): campo libre; llega al instante a las admins.
 - Calificación: ¿Cómo te fue con la familia? (1 a 5 estrellas). ¿Te gustaría volver a esa casa? Sí / Prefiero otros perfiles. ¿A qué jugaron? Deja feedback de juguetes si corresponde. Comentarios para el equipo (no lo ve la familia).

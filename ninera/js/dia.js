@@ -228,7 +228,9 @@ function htmlTarjetaDia(s, ahora = Date.now()){
   const direccion = !traslado && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
   const atajos = (direccion ? htmlAtajoDia(ICONO_LLEGAR_DIA, 'Cómo llegar', `abrirComoLlegarNinera(${argJs(s.id)})`) : '')
     + (traslado ? '' : htmlBotonFichaDia(s) + htmlBotonParaSittingDia(s))
-    + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '');
+    + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
+    // Con los chicos a cargo (en la casa o en el auto), los teléfonos a un toque.
+    + ((entro || eventoDiaNinera(s, 'busque')) && !eventoDiaNinera(s, 'deje') ? htmlAtajoDia(ICONO_AYUDA_DIA, 'Necesito ayuda', 'abrirUrgenciaGuia({ conChat: true })', ' aria-haspopup="dialog"') : '');
   const horario = ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando;
   const titulo = ayer ? '' : tituloDiaNinera(s);
   return `<section class="dia-hoy" data-sitting="${escaparHtml(s.id)}">
@@ -256,6 +258,7 @@ function tituloDiaNinera(s){
 }
 
 const ICONO_LLEGAR_DIA = '<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>';
+const ICONO_AYUDA_DIA = '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z"/>';
 const ICONO_ALGO_DIA = '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4M12 17v.01"/>';
 
 // El botón grande se desliza (maqueta aprobada por Diego, 27/12/2026): un toque sin querer no avisa nada. El nombre para el
@@ -431,10 +434,10 @@ async function pantallaCierreSitting(id){
   const radios = (nombre, opciones, onchange = '') => opciones.map(([valor, texto]) =>
     `<label class="radio"><input type="radio" name="${nombre}" value="${escaparHtml(valor)}"${onchange ? ` onchange="${onchange}"` : ''}> ${escaparHtml(texto)}</label>`).join('');
   pintar(`<main class="pantalla pantalla-cierre">
-    ${htmlArribaNinera('¿Hasta qué hora estuviste?', 'renderInicio()')}
+    ${htmlArribaNinera('¿Cómo te fue?', 'renderInicio()')}
     <p class="helper">${escaparHtml(s.fecha < todayISO() ? 'Sitting de ayer' : 'Sitting de hoy')}${s.hora_inicio ? `, desde las ${escaparHtml(horaCortaNinera(s.hora_inicio))}` : ''}${s.zona ? `, en ${escaparHtml(s.zona)}` : ''}.</p>
     <div class="field">
-      <label for="cierre-hora">Hora en que te fuiste</label>
+      <label for="cierre-hora">¿Hasta qué hora estuviste?</label>
       <div class="cierre-hora">
         <button type="button" aria-label="5 minutos menos" onclick="moverHoraCierre(-5)">−</button>
         <input type="time" id="cierre-hora" value="${escaparHtml(horaInicialCierre(s))}" oninput="pintarDiferenciaCierre(${argJs(id)})">
