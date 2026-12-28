@@ -530,7 +530,7 @@ test.describe('el cierre', () => {
   test('pasada la medianoche: "Terminó al día siguiente" y se manda con la marca', async ({ page }) => {
     const e = await abrir(page, { hora: '2026-10-05T00:30' });
     await expect(tarjeta(page).locator('.dia-donde')).toHaveText('18:00 a 22:00. Empezó ayer. Sitting en Pocitos, con 2 chicos (3 y 5 años). Familia U.');
-    await expect(tarjeta(page).locator('h2')).toHaveText('18:00 a 22:00');
+    await expect(tarjeta(page).locator('h2')).toHaveText('¿Ya te fuiste o se extiende?');
     await abrirCierre(page);
     await page.locator('#cierre-hora').fill('00:15');
     await expect(page.locator('#cierre-diferencia')).toHaveText('2 h 15 min más de lo previsto (22:00). Terminó al día siguiente.');
