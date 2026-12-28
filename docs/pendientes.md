@@ -26,6 +26,7 @@ descartado (19/10/2026): no proponerlo de nuevo.
 Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el link, entrar, el inicio, "Pedir una niñera", los mensajes con el equipo y los avisos al celular están hechos; falta, en este orden:
 - Las pantallas de la maqueta que faltan (mi familia, elegir entre las que pueden, el CV sin apellido, traslado en curso), con sus
   funciones en la base. Separar en `js/` lo que terminen compartiendo con la app de niñeras.
+- Cuando salga la app: `APP_FAMILIAS_ABIERTA` en true (js/familias.js). Mientras tanto la ficha de la familia no ofrece invitar (28/12/2026).
 - Avisos de la madre (28/12/2026), para probar en el iPhone real: agregarla a la pantalla de inicio, activar los avisos y tocar uno. Faltan los de un traslado en curso (los buscó, llegaron).
 - `push_subscriptions` acepta cualquier dirección y sin tope: `enviar-avisos` le manda a lo que haya guardado una niñera o una madre. Limitarlo en la base
   (https, servicios de avisos conocidos, tope por cuenta).
