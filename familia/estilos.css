@@ -76,6 +76,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 .pasos li::before{content:"";position:absolute;inset:0 0 auto;height:6px;border-radius:3px;background:var(--line)}
 .pasos .l{color:var(--ink)}
 .pasos .l::before{background:var(--main)}
+.pasos-lista{margin:18px 0;padding-left:26px}
+.pasos-lista li{margin:10px 0;padding-left:4px}
 .nota{margin-top:20px;padding:16px 18px;border-radius:16px;background:var(--tint)}
 #pedido-cancelar{margin-top:26px;padding-bottom:calc(24px + var(--sa-bottom))}
 #pedido-cancelar h2:focus{outline:0}

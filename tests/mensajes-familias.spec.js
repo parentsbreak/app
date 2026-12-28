@@ -104,3 +104,10 @@ test('con la base sin la tabla, Hoy anda igual', async ({ page }) => {
   await expect(hoy(page)).toBeEmpty();
   verificarLimpio(e, RUIDO);
 });
+
+for (const [caso, subs, texto] of [['con los avisos', [{ id: 's1', user_id: 'u-madre' }], 'Le llega un aviso al celular'], ['sin los avisos', [], 'No tiene los avisos activados']]) test(`dice si a la familia le llega: ${caso}`, async ({ page }) => {
+  const e = await abrir(page, [m('m1')], { datos: { familia_cuentas: [{ id: 'c1', familia_id: ID.fUno, activa: true, user_id: 'u-madre' }], push_subscriptions: subs } });
+  await hoy(page).getByRole('button').click();
+  await expect(page.locator('#fammsj-avisos')).toContainText(texto);
+  verificarLimpio(e);
+});

@@ -7,6 +7,7 @@
 // veces lo mismo (migración 20261029_avisos_chat). Después se reparte:
 //   - a una niñera: los dispositivos de su cuenta (push_subscriptions.user_id = ninieras.user_id),
 //     solo si está activa (a una dada de baja no le llega nada, aunque tenga la app instalada);
+//   - a una familia (28/12/2026): los dispositivos de sus adultos activos;
 //   - a 'todas' o al mail de una admin: los dispositivos de admins (user_id vacío) de las cuentas
 //     activas (admins_activas_mails), sin la de datos.excepto (la que escribió no se avisa a sí
 //     misma) y solo si no apagó ese tipo en notif_push_preferencias (sin fila: prendido).
@@ -41,6 +42,7 @@ export type Aviso = {
   clave: string;
   para_ninera_id: string | null;
   para_admin: string | null;
+  para_familia_id?: string | null; // falta en la base sin 20270102_avisos_familia
   tipo: string;
   titulo: string;
   cuerpo: string | null;
@@ -58,12 +60,16 @@ export type Aviso = {
 export type Suscripcion = { id: string; usuario: string; endpoint: string; p256dh: string; auth_key: string };
 // La de un dispositivo de niñera, con su ficha: ninera_id y si está activa.
 export type SuscripcionNinera = Suscripcion & { ninera_id: string; ninera_activa: boolean };
+// La de un dispositivo de un adulto activo de una familia.
+export type SuscripcionFamilia = Suscripcion & { familia_id: string };
 export type Preferencia = { usuario: string; tipo: string; activado: boolean };
 
 export type Deps = {
   reclamar(max: number): Promise<Aviso[]>;
   // Los dispositivos de esas niñeras que tienen cuenta (ninieras.user_id), con si están activas.
   suscripcionesNineraPorId(nineraIds: string[]): Promise<SuscripcionNinera[]>;
+  // Los dispositivos de los adultos activos de esas familias (familia_cuentas.user_id).
+  suscripcionesFamiliaPorId(familiaIds: string[]): Promise<SuscripcionFamilia[]>;
   // Los dispositivos de admins (push_subscriptions.user_id vacío).
   suscripcionesAdmins(): Promise<Suscripcion[]>;
   mailsAdminsActivas(): Promise<string[]>;
@@ -141,6 +147,7 @@ export async function procesarAvisos(deps: Deps, ahora: Date): Promise<Resultado
   };
 
   const deNinieras = avisos.filter((a) => a.para_ninera_id);
+  const deFamilias = avisos.filter((a) => a.para_familia_id);
   const deAdmins = avisos.filter((a) => !a.para_ninera_id && a.para_admin);
 
   // ---- A quién: una búsqueda por tanda, nunca una por aviso. Si falla, esos avisos vuelven a la
@@ -155,6 +162,15 @@ export async function procesarAvisos(deps: Deps, ahora: Date): Promise<Resultado
       for (const a of deNinieras) destinos.set(a.id, subs.filter((s) => s.ninera_id === a.para_ninera_id));
     } catch (e) {
       for (const a of deNinieras) sinBuscar.set(a.id, "buscar dispositivos de la niñera: " + textoError(e));
+    }
+  }
+
+  if (deFamilias.length) {
+    try {
+      const subs = await deps.suscripcionesFamiliaPorId([...new Set(deFamilias.map((a) => a.para_familia_id as string))]);
+      for (const a of deFamilias) destinos.set(a.id, subs.filter((s) => s.familia_id === a.para_familia_id));
+    } catch (e) {
+      for (const a of deFamilias) sinBuscar.set(a.id, "buscar dispositivos de la familia: " + textoError(e));
     }
   }
 

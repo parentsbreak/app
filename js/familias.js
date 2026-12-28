@@ -424,7 +424,7 @@ async function abrirMensajesFamilia(familiaId){
       <textarea id="fammsj-texto" rows="2" maxlength="2000" oninput="guardarBorradorMensajeFam(${argJs(familiaId)}, this)" placeholder="Escribile a la familia" aria-label="Escribile a la familia"></textarea>
       <button class="btn primary" onclick="conGuardado(this, ()=>enviarMensajeFam(${argJs(familiaId)}))">Enviar</button>
     </div>
-    <div class="helper" style="margin-top:8px;">Lo ve cuando abre la app: todavía no le llega un aviso al celular. Si es urgente, WhatsApp.</div>`);
+    <div class="helper" id="fammsj-avisos" style="margin-top:8px;">Lo ve cuando abre la app. Si es urgente, WhatsApp.</div>`);
   const conversacion = mensajesFamAbiertos = { familiaId, filas: [] };
   document.getElementById('fammsj-texto').value = leerBorrador('mensajefam:'+familiaId)?.texto || '';
   // El canal antes que la lectura: lo que llegue mientras carga no se pierde (se suma por id).
@@ -436,7 +436,15 @@ async function abrirMensajesFamilia(familiaId){
     if(mensajesFamAbiertos === conversacion) mensajesFamAbiertos = null;
     sb.removeChannel(canal).catch(e=>console.error('[mensajes] al quitar el canal', e));
   });
-  await cargarMensajesFam(conversacion);
+  await Promise.all([cargarMensajesFam(conversacion), decirSiLeLleganAvisosFam(conversacion)]);
+}
+// Si algún adulto tiene los avisos prendidos en su celular. Si no se puede saber, queda el texto de siempre.
+async function decirSiLeLleganAvisosFam(conversacion){
+  const cuentas = await sb.from('familia_cuentas').select('user_id').eq('familia_id', conversacion.familiaId).eq('activa', true).not('user_id', 'is', null);
+  if(cuentas.error || !cuentas.data.length) return;
+  const { data, error } = await sb.from('push_subscriptions').select('id').in('user_id', cuentas.data.map(c=>c.user_id)).limit(1);
+  if(error || mensajesFamAbiertos !== conversacion) return;
+  document.getElementById('fammsj-avisos').textContent = data.length ? 'Le llega un aviso al celular. Si es urgente, WhatsApp.' : 'No tiene los avisos activados: lo ve cuando abre la app. Si es urgente, WhatsApp.';
 }
 async function cargarMensajesFam(conversacion){
   const [mensajes, familia] = await Promise.all([

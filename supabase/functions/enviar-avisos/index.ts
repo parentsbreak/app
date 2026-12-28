@@ -1,5 +1,5 @@
 // Edge Function enviar-avisos (29/10/2026, fase 1, etapa 3): manda por push los avisos de la cola
-// (tabla avisos) a niñeras y a admins. La lógica está en envio.ts; acá solo se conecta la base
+// (tabla avisos) a niñeras, a admins y a familias. La lógica está en envio.ts; acá solo se conecta la base
 // (con la clave de servicio) y web-push.
 //
 // La llaman la base y nadie más: el trigger avisos_enviar_ya (un aviso para ya, por ejemplo un
@@ -10,7 +10,7 @@
 // (app_secrets), así los dispositivos ya suscriptos sirven para las dos funciones.
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { type Deps, procesarAvisos, type Suscripcion, type SuscripcionNinera } from "./envio.ts";
+import { type Deps, procesarAvisos, type Suscripcion, type SuscripcionFamilia, type SuscripcionNinera } from "./envio.ts";
 
 // Comparación en tiempo constante, igual que enviar-push-urgentes.
 function mismoSecreto(recibido: string | null, esperado: string | undefined): boolean {
@@ -69,6 +69,20 @@ Deno.serve(async (req: Request) => {
             ninera_id: ficha.id, ninera_activa: ficha.activa === true,
           };
         });
+      },
+      suscripcionesFamiliaPorId: async (familiaIds) => {
+        const { data: cuentas, error } = await sb.from("familia_cuentas").select("familia_id, user_id")
+          .in("familia_id", familiaIds).eq("activa", true).not("user_id", "is", null);
+        if (error) throw error;
+        if (!cuentas?.length) return [];
+        const porUsuario = new Map(cuentas.map((c: { familia_id: string; user_id: string }) => [c.user_id, c.familia_id]));
+        const { data: subs, error: errSubs } = await sb.from("push_subscriptions")
+          .select(COLUMNAS_SUB + ", user_id").in("user_id", [...porUsuario.keys()]);
+        if (errSubs) throw errSubs;
+        return ((subs || []) as unknown as (Suscripcion & { user_id: string })[]).map((sub): SuscripcionFamilia => ({
+          id: sub.id, usuario: sub.usuario, endpoint: sub.endpoint, p256dh: sub.p256dh, auth_key: sub.auth_key,
+          familia_id: porUsuario.get(sub.user_id)!,
+        }));
       },
       suscripcionesAdmins: async () => {
         const { data, error } = await sb.from("push_subscriptions").select(COLUMNAS_SUB).is("user_id", null);

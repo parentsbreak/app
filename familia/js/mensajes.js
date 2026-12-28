@@ -34,9 +34,8 @@ function olvidarMensajesFamilia(){
 }
 
 function htmlFilaMensajesFamilia(){
-  if(!hayMensajesFamilia) return '';
   const nuevos = sinLeerFamilia ? `${sinLeerFamilia} ${sinLeerFamilia === 1 ? 'mensaje nuevo' : 'mensajes nuevos'}` : 'Paulina, Delfina y Fede';
-  return `<div class="fila-mensajes">${filaFamilia(icoFamilia('msj'), 'Mensajes con el equipo', nuevos, "irFamilia('mensajes')", sinLeerFamilia ? `<i class="punto" aria-hidden="true">${sinLeerFamilia}</i>` : undefined)}</div>`;
+  return filaFamilia(icoFamilia('msj'), 'Mensajes con el equipo', nuevos, "irFamilia('mensajes')", sinLeerFamilia ? `<i class="punto" aria-hidden="true">${sinLeerFamilia}</i>` : undefined);
 }
 
 function pantallaMensajesFamilia(){
