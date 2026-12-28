@@ -85,7 +85,8 @@ async function elegirNinera(page, texto, nombre) {
   await page.locator('#pnf-ninera-dropdown .autocomplete-item', { hasText: nombre }).click();
 }
 const guardar = page => page.locator('#pnf-guardar').click();
-// El pago se precarga con una lectura: sin esperarla, "Guardar" puede llegar antes y avisa que falta (CI, 27/12/2026).
+// El pago se precarga con una lectura: sin esperarla, "Guardar" puede llegar antes y avisa que falta, o
+// lo precargado se junta con lo que se escribe ("250270", CI, 28/12/2026).
 const pagoPrecargado = page => expect(page.locator('#pnf-pago')).not.toHaveValue('');
 
 /* ---------------- Ficha de la familia: la lista ---------------- */
@@ -283,6 +284,7 @@ test.describe('ficha de la familia: "+ Agregar"', () => {
     await abrirFicha(page);
     await agregar(page);
     await elegirNinera(page, 'carla', 'Carla Ejemplo');
+    await pagoPrecargado(page);
     await page.fill('#pnf-pago', '330');
     await page.fill('#pnf-nota', 'fuera de Montevideo');
     e.fallar = ({ tabla }) => tabla === 'precios_ninera_familia' ? { status: 500, message: 'falla simulada' } : undefined;
@@ -441,6 +443,7 @@ test.describe('ficha de la familia: los días previstos del fijo', () => {
     await abrirFicha(page);
     await agregar(page);
     await elegirNinera(page, 'ana', 'Ana Ficticia');
+    await pagoPrecargado(page);
     await page.fill('#pnf-pago', '270');
     await guardar(page);
     await expect(modal(page)).toHaveCount(0);
@@ -494,6 +497,7 @@ test.describe('ficha de la familia: los días previstos del fijo', () => {
     await abrirFicha(page);
     await agregar(page);
     await elegirNinera(page, 'ana', 'Ana Ficticia');
+    await pagoPrecargado(page);
     await page.fill('#pnf-pago', '270');
     e.demoraEscrituras = 600;
     await guardar(page);
