@@ -555,7 +555,7 @@ Avísame cuál preferís y te la confirmo." Cada plantilla se guarda en `app_con
 - Si a los 15 minutos del inicio previsto (puntuales, configurable) no marcó "Ya llegué": aviso a
   admins "no marcó que llegó" con "Contactarla". Los fijos no disparan este aviso (4.10).
 - Desde el 28/12/2026 (Paulina, `20270106_sitting_se_extiende`) el aviso de fin pregunta "¿Ya te fuiste o se extiende?" y abre
-  `#sitting/<id>/fin`. "Se extiende" (30 minutos, 1 o 2 horas; también en la tarjeta) les avisa a las admins, corre las 3 horas de
+  `#sitting/<id>/fin`. "Se extiende" (30 minutos, 1 o 2 horas, hasta 12 horas después del fin previsto; también en la tarjeta) les avisa a las admins, corre las 3 horas de
   dirección y datos a la hora nueva y a esa hora pregunta de nuevo. No cambia el registro: la hora real sale del cierre.
 - A la hora de fin prevista: push "¿Ya te retiraste del hogar?"; a los 30 min sin cierre, "Te
   falta cerrar el sitting" con "Se extendió el sitting" (abre el cierre con la hora actual).

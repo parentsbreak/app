@@ -27,7 +27,8 @@ as $function$
   select not exists (select 1 from public.sitting_cierres c where c.sitting_id = p_s.id)
      and now() < greatest(coalesce((p_s.fecha + case when p_s.termina_dia_siguiente then 1 else 0 end) + p_s.hora_fin,
                                    (p_s.fecha + 1) + time '03:00') at time zone 'America/Montevideo',
-                          (select e.hasta from public.sitting_eventos e where e.sitting_id = p_s.id and e.tipo = 'extiende')) + interval '3 hours'
+                          (select e.hasta from public.sitting_eventos e
+                            where e.sitting_id = p_s.id and e.tipo = 'extiende' and e.ninera_id = p_s.ninera_id)) + interval '3 hours'
 $function$;
 
 create or replace function public.ninera_mi_dia()
@@ -87,7 +88,8 @@ begin
            exists (select 1 from public.sitting_eventos e where e.sitting_id = s.id and e.tipo = 'entre') as entro,
            exists (select 1 from public.sitting_eventos e where e.sitting_id = s.id) as marco_algo,
            (select e.creado_en from public.sitting_eventos e where e.sitting_id = s.id and e.tipo = 'deje') as dejo_en,
-           (select e.hasta from public.sitting_eventos e where e.sitting_id = s.id and e.tipo = 'extiende') as hasta,
+           (select e.hasta from public.sitting_eventos e
+             where e.sitting_id = s.id and e.tipo = 'extiende' and e.ninera_id = s.ninera_id) as hasta,
            exists (select 1 from public.sitting_cierres c where c.sitting_id = s.id) as cerro
       from public.sittings_traslados s
       join public.ninieras n on n.id = s.ninera_id
@@ -175,7 +177,7 @@ $function$;
 
 -- "Se extiende" (Paulina, 28/12/2026): el sitting sigue p_minutos (30, 60 o 120) más allá de ahora o del fin previsto, lo que sea más
 -- tarde, a los 5 minutos de arriba. Vale lo último que dijo: un segundo toque igual no suma, y puede corregirlo o volver a
--- extender. Solo un sitting suyo, empezado, sin cerrar ni revisar y con los datos todavía a la vista (si no, 3 horas después
+-- extender, hasta 12 horas después del fin previsto (sin hora de fin, de las 3 de la mañana). Solo un sitting suyo, empezado, sin cerrar ni revisar y con los datos todavía a la vista (si no, 3 horas después
 -- del fin podría volver a abrir la dirección). Avisa a las admins. No toca el registro ni la plata: la hora real sale del cierre.
 create or replace function public.ninera_extender_sitting(p_sitting_id uuid, p_minutos integer)
 returns timestamp with time zone
@@ -203,10 +205,15 @@ begin
 
   v_fin := ((v_s.fecha + case when v_s.termina_dia_siguiente then 1 else 0 end) + v_s.hora_fin) at time zone 'America/Montevideo';
   v_hasta := to_timestamp(ceil(extract(epoch from greatest(now(), v_fin)) / 300) * 300) + make_interval(mins => p_minutos);
+  if v_hasta > coalesce(v_fin, ((v_s.fecha + 1) + time '03:00') at time zone 'America/Montevideo') + interval '12 hours' then
+    raise exception 'muy_largo';
+  end if;
   insert into public.sitting_eventos (sitting_id, ninera_id, tipo, hasta) values (v_s.id, v_yo, 'extiende', v_hasta)
-  on conflict (sitting_id, tipo) do update set hasta = excluded.hasta, ninera_id = excluded.ninera_id, creado_en = now();
+  on conflict (sitting_id, tipo) do update set hasta = excluded.hasta, ninera_id = excluded.ninera_id, creado_en = clock_timestamp()
+    where public.sitting_eventos.hasta is distinct from excluded.hasta or public.sitting_eventos.ninera_id is distinct from excluded.ninera_id;
+  if not found then return v_hasta; end if; -- el mismo toque otra vez: no vuelve a avisar
 
-  perform public.encolar_aviso('admin:sitting:' || v_s.id || ':extiende:' || to_char(v_hasta at time zone 'America/Montevideo', 'DDHH24MI'),
+  perform public.encolar_aviso('admin:sitting:' || v_s.id || ':extiende:' || extract(epoch from clock_timestamp()),
     null, 'todas', 'el_dia',
     (select nombre from public.ninieras where id = v_yo) || ' se queda hasta las ' || to_char(v_hasta at time zone 'America/Montevideo', 'HH24:MI'),
     'Se extiende el sitting con ' || coalesce((select f.nombre from public.familias f where f.id = v_s.familia_id), v_s.familia_nombre)

@@ -50,6 +50,8 @@ function finPrevistoDiaNinera(s){
 }
 // Hasta cuándo dijo que se extiende (0: no se extendió), y a qué hora termina entonces (null: sin hora de fin).
 function hastaExtendidoDia(s){ return Date.parse(eventoDiaNinera(s, 'extiende')?.hasta) || 0; }
+// Ya está en la casa: marcó "Ya llegué" o, si se lo salteó (en un fijo es opcional), dijo que se extiende.
+function llegoDiaNinera(s){ return eventoDiaNinera(s, 'entre') || eventoDiaNinera(s, 'extiende'); }
 function finDiaNinera(s){ return Math.max(finPrevistoDiaNinera(s) || 0, hastaExtendidoDia(s)) || null; }
 // "HH:MM" de un momento, en Montevideo.
 function horaMvdNinera(ms){
@@ -181,7 +183,7 @@ function pasosDiaNinera(s, ahora = Date.now()){
       ...(s.es_fijo ? [] : [paso('saliendo', 'Salí', 'Salir', 'saliendo')]),
       paso('busque', 'Los busqué', 'Buscarlos', 'busque'), paso('deje', 'Los dejé', 'Dejarlos', 'deje')] };
   }
-  const entre = marco('entre');
+  const entre = llegoDiaNinera(s);
   principal = entre ? (empezo ? 'padres' : null) : termino ? 'padres' : salir ? 'saliendo' : 'entre';
   if(!entre){
     if(!s.es_fijo) problemas = ['tarde', 'no_abren', 'no_encuentro'].filter(t => t === 'tarde' || !marco(t));
@@ -227,7 +229,7 @@ function htmlTarjetaDia(s, ahora = Date.now()){
     : s.hora_fin ? `${horaCortaNinera(s.hora_inicio)} a ${horaCortaNinera(s.hora_fin)}` : `Desde las ${horaCortaNinera(s.hora_inicio)}`;
   const ayer = s.fecha < todayISO() && !sigueDeAyerNinera(s, ahora);
   // Lo que ya avisó, mientras no haya llegado.
-  const llego = ['entre', 'busque', 'deje'].some(t => eventoDiaNinera(s, t));
+  const llego = ['entre', 'extiende', 'busque', 'deje'].some(t => eventoDiaNinera(s, t));
   const tarde = eventoDiaNinera(s, 'tarde');
   const avisado = llego ? [] : [
     tarde && `Avisaste que llegas ${tarde.minutos === 30 ? '30 min o más' : `${tarde.minutos} min`} tarde.`,
@@ -235,13 +237,13 @@ function htmlTarjetaDia(s, ahora = Date.now()){
     eventoDiaNinera(s, 'no_encuentro') && 'Avisaste que no encuentras la casa.',
     eventoDiaNinera(s, 'no_estan') && 'Avisaste que no están los chicos.',
   ].filter(Boolean);
-  const entro = eventoDiaNinera(s, 'entre');
+  const entro = llegoDiaNinera(s);
   const hasta = hastaExtendidoDia(s);
-  const direccion = !traslado && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
+  const direccion = !traslado && principal !== 'padres' && !entro && sittingsNineraCargados.find(x => x.id === s.id)?.direccion;
   const atajos = (direccion ? htmlAtajoDia(ICONO_LLEGAR_DIA, 'Cómo llegar', `abrirComoLlegarNinera(${argJs(s.id)})`) : '')
     + (traslado ? '' : (sittingALaVistaNinera(s, ahora) ? htmlBotonFichaDia(s) : '') + htmlBotonParaSittingDia(s))
     + (problemas.length || olvidos.length ? htmlAtajoDia(ICONO_ALGO_DIA, 'Algo pasó', `abrirAlgoPasoDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
-    + (!traslado && entro && principal === 'padres' && sittingALaVistaNinera(s, ahora) ? htmlAtajoDia(ICONO_EXTIENDE_DIA, 'Se extiende', `abrirExtenderDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
+    + (!traslado && principal === 'padres' && sittingALaVistaNinera(s, ahora) ? htmlAtajoDia(ICONO_EXTIENDE_DIA, 'Se extiende', `abrirExtenderDia(${argJs(s.id)})`, ' aria-haspopup="dialog"') : '')
     // Con los chicos a cargo (en la casa o en el auto), los teléfonos a un toque.
     + ((entro || eventoDiaNinera(s, 'busque')) && !eventoDiaNinera(s, 'deje') ? htmlAtajoDia(ICONO_AYUDA_DIA, 'Necesito ayuda', 'abrirUrgenciaGuia({ conChat: true })', ' aria-haspopup="dialog"') : '');
   const horario = ayer ? `Ayer, ${cuando.charAt(0).toLowerCase()}${cuando.slice(1)}` : cuando;
@@ -267,7 +269,8 @@ function tituloDiaNinera(s, ahora = Date.now()){
   const marco = tipo => eventoDiaNinera(s, tipo);
   if(marco('deje')) return 'Ya los dejaste';
   if(marco('busque')) return 'Los chicos van contigo';
-  if(marco('entre')) return finDiaNinera(s) && ahora >= finDiaNinera(s) ? '¿Ya te fuiste o se extiende?' : 'Ya llegaste';
+  if(s.tipo !== 'traslado' && finDiaNinera(s) && ahora >= finDiaNinera(s)) return '¿Ya te fuiste o se extiende?';
+  if(llegoDiaNinera(s)) return 'Ya llegaste';
   return marco('saliendo') ? 'Vas en camino' : '';
 }
 
@@ -291,11 +294,11 @@ function htmlDeslizaDia(s, accion, ayer){
 function lugarEscenaDia(s){
   const marco = tipo => eventoDiaNinera(s, tipo);
   if(s.tipo === 'traslado') return marco('deje') ? 262 : marco('busque') ? 176 : marco('saliendo') ? 92 : 40;
-  return marco('entre') ? 254 : marco('saliendo') ? 176 : 52;
+  return llegoDiaNinera(s) ? 254 : marco('saliendo') ? 176 : 52;
 }
 const personaDia = (x, y, escala, color) => `<g transform="translate(${x} ${y}) scale(${escala})"><path d="M-17 0C-19-30-9-42 0-42S19-30 17 0Z" fill="${color}"/><circle cy="-57" r="13" fill="${color}"/></g>`;
 function htmlEscenaDia(s){
-  const traslado = s.tipo === 'traslado', adentro = !!eventoDiaNinera(s, 'entre');
+  const traslado = s.tipo === 'traslado', adentro = !!llegoDiaNinera(s);
   const auto = '<g transform="translate(-34 112)"><path d="M4 30c0-9 5-13 13-14l10-13c2-2 4-3 7-3h17c4 0 6 1 8 4l8 12c7 1 9 4 9 10v6c0 3-2 5-5 5H9c-3 0-5-2-5-7Z" fill="#F2A5A7"/><path d="M26 15l7-9h8v9zM46 6h7l6 9H46z" fill="#4A5196"/><g fill="#312F45"><circle cx="22" cy="37" r="7"/><circle cx="59" cy="37" r="7"/></g></g>';
   return `<svg class="escena" viewBox="0 0 390 176" aria-hidden="true" focusable="false">
     <circle cx="66" cy="42" r="19" fill="#F6C9A9"/>
@@ -422,6 +425,7 @@ function mensajeErrorDia(err, que = 'sitting'){
   const motivo = err?.message || '';
   if(/no_autorizada/.test(motivo)) return CUENTA_NO_ACTIVA;
   if(/no_empezo/.test(motivo)) return `Este ${que} todavía no empezó.`;
+  if(/muy_largo/.test(motivo)) return 'Es mucho más de lo previsto. Escríbenos por el chat y lo vemos.';
   if(/ya_paso/.test(motivo)) return 'Ya pasaron más de 3 horas del final. Si sigues ahí, escríbenos por el chat.';
   if(/ya_cerrado/.test(motivo)) return `Este ${que} ya está cerrado.`;
   if(/ya_revisado/.test(motivo)) return `El equipo ya revisó este ${que}. Si algo no está bien, escríbenos por el chat.`;

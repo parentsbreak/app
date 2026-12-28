@@ -3,7 +3,9 @@
 begin;
 
 create table if not exists public.respaldo_sitting_extiende_20270106 as
-  select e.*, now() as respaldado_en from public.sitting_eventos e where e.tipo = 'extiende';
+  select e.*, now() as respaldado_en from public.sitting_eventos e where false;
+insert into public.respaldo_sitting_extiende_20270106
+  select e.*, now() from public.sitting_eventos e where e.tipo = 'extiende';
 alter table public.respaldo_sitting_extiende_20270106 enable row level security;
 revoke all on public.respaldo_sitting_extiende_20270106 from anon, authenticated;
 

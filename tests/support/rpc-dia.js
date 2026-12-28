@@ -117,13 +117,15 @@ function rpcDiaNinera(db, nineraId, ahora = null, { sinEtapa11b = false } = {}) 
       if (!sittingALaVista(db, s, ahoraMs)) throw errorRpc('ya_paso');
       const fin = s.hora_fin ? momento(s.termina_dia_siguiente ? sumarDias(s.fecha, 1) : s.fecha, s.hora_fin) : 0;
       const hasta = new Date(Math.ceil(Math.max(ahoraMs, fin) / 300000) * 300000 + p_minutos * 60000).toISOString();
+      if (Date.parse(hasta) > (fin || momento(sumarDias(s.fecha, 1), '03:00')) + 12 * 3600000) throw errorRpc('muy_largo');
       const lista = db.sitting_eventos = db.sitting_eventos || [];
       const ya = lista.find(e => e.sitting_id === s.id && e.tipo === 'extiende');
-      if (ya) Object.assign(ya, { hasta, creado_en: ahoraISO });
+      if (ya && ya.hasta === hasta && ya.ninera_id === nineraId) return hasta;
+      if (ya) Object.assign(ya, { hasta, ninera_id: nineraId, creado_en: ahoraISO });
       else lista.push({ id: randomUUID(), sitting_id: s.id, ninera_id: nineraId, tipo: 'extiende', minutos: null, hasta, creado_en: ahoraISO });
       const hora = new Date(Date.parse(hasta) - 3 * 3600000).toISOString().slice(11, 16);
       encolarAviso(db, ahoraISO, { para_admin: 'todas', tipo: 'el_dia', url: '?ir=hoy', datos: { sitting_id: s.id, ninera_id: nineraId },
-        clave: `admin:sitting:${s.id}:extiende:${hasta}`, titulo: `${nombreNinera()} se queda hasta las ${hora}`,
+        clave: `admin:sitting:${s.id}:extiende:${randomUUID()}`, titulo: `${nombreNinera()} se queda hasta las ${hora}`,
         cuerpo: `Se extiende el sitting con ${nombreFamilia(db, s)}.${s.hora_fin ? ` Era hasta las ${hhmm(s.hora_fin)}.` : ''}` });
       return hasta;
     },

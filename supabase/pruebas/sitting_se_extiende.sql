@@ -64,10 +64,11 @@ select pg_temp.verificar('desde el fin previsto: 1 hora más, a los 5 minutos de
 select pg_temp.verificar('otra vez lo mismo no suma; corregir a media hora, vale lo último',
   public.ninera_extender_sitting(pg_temp.id('01'), 60) = (public.hoy_mvd() + 1 + time '01:00') at time zone 'America/Montevideo'
   and public.ninera_extender_sitting(pg_temp.id('01'), 30) = (public.hoy_mvd() + 1 + time '00:30') at time zone 'America/Montevideo');
+select pg_temp.verificar('volver a 1 hora también', public.ninera_extender_sitting(pg_temp.id('01'), 60) is not null);
 select pg_temp.verificar('sin hora de fin: desde ahora',
   public.ninera_extender_sitting(pg_temp.id('06'), 30) between now() + interval '30 minutes' and now() + interval '35 minutes');
 select pg_temp.verificar('ninera_mi_dia trae hasta cuándo, y los demás eventos siguen sin esa clave',
-  (select e ->> 'tipo' = 'extiende' and (e ->> 'hasta')::timestamptz = (public.hoy_mvd() + 1 + time '00:30') at time zone 'America/Montevideo'
+  (select e ->> 'tipo' = 'extiende' and (e ->> 'hasta')::timestamptz = (public.hoy_mvd() + 1 + time '01:00') at time zone 'America/Montevideo'
      from public.ninera_mi_dia() d, jsonb_array_elements(d.eventos) e where d.id = pg_temp.id('01')));
 select pg_temp.verificar('no se puede: cerrado, pasadas las 3 horas, de otra, revisado, traslado, de mañana u otros minutos',
   pg_temp.extiende('02', 30) = 'ya_cerrado' and pg_temp.extiende('03', 30) = 'ya_paso' and pg_temp.extiende('04', 30) = 'no_existe'
@@ -87,7 +88,12 @@ select pg_temp.verificar('extendido: la dirección y la ficha siguen',
   and exists (select 1 from public.ninera_ficha_familia(pg_temp.id('03')))
   and pg_temp.extiende('03', 30) is null);
 reset role;
-update sitting_eventos set hasta = now() - interval '3 hours 1 minute' where sitting_id = pg_temp.id('03');
+update sitting_eventos set hasta = now() + interval '1 hour', ninera_id = 'f2000000-0000-4000-8000-000000000002' where sitting_id = pg_temp.id('03');
+set local role authenticated;
+select pg_temp.verificar('lo que extendió otra niñera antes de que se lo pasaran no cuenta',
+  not exists (select 1 from public.ninera_mis_sittings() where id = pg_temp.id('03')));
+reset role;
+update sitting_eventos set hasta = now() - interval '3 hours 1 minute', ninera_id = 'f2000000-0000-4000-8000-000000000001' where sitting_id = pg_temp.id('03');
 set local role authenticated;
 select pg_temp.verificar('3 horas después de la hora extendida, ya no',
   not exists (select 1 from public.ninera_mis_sittings() where id = pg_temp.id('03')) and pg_temp.extiende('03', 30) = 'ya_paso');
@@ -95,12 +101,22 @@ set local request.jwt.claims = '{}';
 select pg_temp.verificar('sin ser niñera, no', pg_temp.extiende('01', 30) = 'no_autorizada');
 reset role;
 
-select pg_temp.verificar('a las admins: hasta cuándo se queda, una vez por hora distinta',
-  (select count(*) = 2 from avisos where clave like 'admin:sitting:' || pg_temp.id('01') || ':extiende:%' and para_admin = 'todas' and para_ninera_id is null)
+select pg_temp.verificar('a las admins: hasta cuándo se queda, una vez por cambio (1 h, media hora, 1 h), sin repetir el toque igual',
+  (select count(*) = 3 from avisos where clave like 'admin:sitting:' || pg_temp.id('01') || ':extiende:%' and para_admin = 'todas' and para_ninera_id is null)
   and exists (select 1 from avisos where titulo = 'Ana Ficticia se queda hasta las 01:00'
                 and cuerpo = 'Se extiende el sitting con Familia Prueba. Era hasta las 23:59.' and url = '?ir=hoy' and tipo = 'el_dia'));
 select pg_temp.verificar('no toca la hora del registro',
   (select hora_fin = '23:59' and not termina_dia_siguiente from sittings_traslados where id = pg_temp.id('01')));
+
+-- El tope: terminó hace 11 horas y media, viene extendido hasta hace un rato. Media hora más, sí (llega a 12); dos, no.
+create temp table viejo as select date_bin('5 minutes', now(), timestamptz '2000-01-01') - interval '11 hours 20 minutes' as fin;
+grant select on viejo to authenticated;
+select pg_temp.sit('11', (select (fin at time zone 'America/Montevideo')::date from viejo), (select (fin at time zone 'America/Montevideo')::time from viejo));
+insert into sitting_eventos (sitting_id, ninera_id, tipo, hasta) values (pg_temp.id('11'), 'f2000000-0000-4000-8000-000000000001', 'extiende', now() - interval '10 minutes');
+set local role authenticated;
+set local request.jwt.claims = '{"sub": "f1000000-0000-4000-8000-000000000001", "email": "59899000001@ninieras.parentsbreak.invalid"}';
+select pg_temp.verificar('no más de 12 horas después del fin previsto', pg_temp.extiende('11', 120) = 'muy_largo' and pg_temp.extiende('11', 30) is null);
+reset role;
 
 -- Los avisos de tiempo, sobre una fecha fija: de 16 a 19, extendido hasta las 20:30.
 delete from sittings_traslados;

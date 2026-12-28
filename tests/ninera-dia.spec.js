@@ -529,7 +529,7 @@ test.describe('el cierre', () => {
 
   test('pasada la medianoche: "Terminó al día siguiente" y se manda con la marca', async ({ page }) => {
     const e = await abrir(page, { hora: '2026-10-05T00:30' });
-    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('Empezó ayer. Sitting en Pocitos, con 2 chicos (3 y 5 años). Familia U.');
+    await expect(tarjeta(page).locator('.dia-donde')).toHaveText('18:00 a 22:00. Empezó ayer. Sitting en Pocitos, con 2 chicos (3 y 5 años). Familia U.');
     await expect(tarjeta(page).locator('h2')).toHaveText('18:00 a 22:00');
     await abrirCierre(page);
     await page.locator('#cierre-hora').fill('00:15');
@@ -641,6 +641,18 @@ test.describe('"Se extiende"', () => {
     await boton(page, '30 minutos más, hasta las 22:30').click();
     await expect(hoja(page).locator('h2')).toHaveCount(0);
     await expect(tarjeta(page).locator('.dia-estado')).toContainText('Se extiende hasta las 22:30');
+    verificarLimpio(e);
+  });
+
+  test('sin haber marcado "Ya llegué" (en un fijo es opcional): a la hora de fin también, y la tarjeta no vuelve para atrás', async ({ page }) => {
+    const e = await abrir(page, { hora: '22:05' });
+    await expect(tarjeta(page).locator('h2')).toHaveText('¿Ya te fuiste o se extiende?');
+    await tarjeta(page).getByRole('button', { name: 'Se extiende' }).click();
+    await boton(page, '1 hora más').click();
+    await expect(tarjeta(page).locator('.dia-estado')).toContainText('Se extiende hasta las 23:05');
+    await verAcciones(page, ['Ya me voy']);
+    await expect(tarjeta(page).locator('h2')).toHaveText('Ya llegaste');
+    await expect(tarjeta(page).getByRole('button', { name: 'Necesito ayuda' })).toBeVisible();
     verificarLimpio(e);
   });
 
