@@ -102,7 +102,8 @@ function renderInterPool(){
 async function abrirModalInterPoolNinera(poolId){
   const p = interNinierasPool.find(x=>x.id===poolId);
   if(!p) return;
-  const { data: colocaciones } = await sb.from('intermediaciones_enrique').select('*').eq('ninera_id', p.ninera_id).order('fecha', {ascending:false});
+  const { data: colocaciones, error } = await sb.from('intermediaciones_enrique').select('*').eq('ninera_id', p.ninera_id).order('fecha', {ascending:false});
+  if(error){ toast('No se pudo abrir: '+motivoError(error), 'bad'); return; }
   const historialHtml = (colocaciones||[]).map(c=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:4px 0;">
     <span>${new Date(c.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'short',year:'numeric'})}</span>
     <span style="font-family:'IBM Plex Mono',monospace;font-weight:600;">$${Number(c.monto||0).toLocaleString('es-UY')}</span>
@@ -226,8 +227,8 @@ async function guardarIntermediacionEnrique(){
   renderModulo();
 }
 async function abrirModalInterEnriqueDetalle(id){
-  const { data: it } = await sb.from('intermediaciones_enrique').select('*').eq('id', id).single();
-  if(!it) return;
+  const { data: it, error } = await sb.from('intermediaciones_enrique').select('*').eq('id', id).single();
+  if(!it){ toast('No se pudo abrir: '+motivoError(error), 'bad'); return; }
   const fechaFmt = new Date(it.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'long',year:'numeric'});
   abrirModal(`
     <h2>${escaparHtml(it.ninera_nombre)}</h2>
@@ -337,8 +338,8 @@ async function guardarIntermediacionEvento(){
   renderModulo();
 }
 async function abrirModalInterEventoDetalle(id){
-  const { data: it } = await sb.from('intermediaciones_eventos').select('*, intermediaciones_eventos_ninieras(*)').eq('id', id).single();
-  if(!it) return;
+  const { data: it, error } = await sb.from('intermediaciones_eventos').select('*, intermediaciones_eventos_ninieras(*)').eq('id', id).single();
+  if(!it){ toast('No se pudo abrir: '+motivoError(error), 'bad'); return; }
   const fechaFmt = new Date(it.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'long',year:'numeric'});
   const filasHtml = (it.intermediaciones_eventos_ninieras||[]).map(n=>`<tr><td>${escaparHtml(n.ninera_nombre)}</td><td>${n.hora_inicio?n.hora_inicio.slice(0,5):'—'}${n.hora_fin?'–'+n.hora_fin.slice(0,5):''}</td><td>$${Number(n.pago||0).toLocaleString('es-UY')}</td></tr>`).join('');
   abrirModal(`

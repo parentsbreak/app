@@ -73,7 +73,8 @@ function cambiarAgendaRango(delta){
 }
 function waLink(telefono, mensaje){
   let tel = (telefono||'').replace(/[^0-9]/g,'');
-  if(!tel) return '#';
+  // Sin celular cargado, WhatsApp deja elegir el contacto (28/12/2026): antes el botón abría el panel de nuevo en otra pestaña.
+  if(!tel) return `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
   if(!tel.startsWith('598')) tel = '598'+tel.replace(/^0+/,'');
   return `https://wa.me/${tel}?text=${encodeURIComponent(mensaje)}`;
 }
@@ -223,13 +224,15 @@ async function cargarAgendaSolicitudes(){
   const desde = agendaAncla, hasta = sumarDiasISO(agendaAncla, n-1);
 
   await esperarConfigFijos();
-  const [{data:sols, error}, {data:asigs}, {data:registros}, pausas] = await Promise.all([
+  const [{data:sols, error: e1}, {data:asigs, error: e2}, {data:registros, error: e3}, pausas] = await Promise.all([
     sb.from('solicitudes').select('*, solicitud_ninieras(*)').gte('fecha', desde).lte('fecha', hasta).order('hora_inicio', {ascending:true}),
     sb.from('asignaciones').select('*, familias(nombre)'),
     sb.from('sittings_traslados').select('*').gte('fecha', desde).lte('fecha', hasta),
     cargarPausasFijos(),
   ]);
-  if(error){ if(wrap) wrap.innerHTML = errBox(error); return; }
+  // Las tres lecturas (28/12/2026): sin los fijos la semana parecía libre y sin los registros se ofrecía cargar de nuevo un día ya cargado.
+  const error = e1 || e2 || e3;
+  if(error){ if(wrap) wrap.innerHTML = errBox(error) + '<button class="btn" onclick="cargarAgendaSolicitudes()">Probar de nuevo</button>'; return; }
   agendaPausas = pausas;
   // Fijos automáticos (06/10/2026): el día de un fijo ya cargado como "previsto" se sigue
   // dibujando como la tarjeta del fijo (con lo previsto adentro), no como un registro.
@@ -401,15 +404,14 @@ function renderAgendaFilaMobile(s){
       <div style="flex:1;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escaparHtml(s.familia_nombre)}</div>
       ${s.cancelado
         ? `<span class="badge warn" style="font-size:10px;padding:2px 7px;flex-shrink:0;">Cancelado</span>`
-        : esRegistro
-          ? (s.zona ? `<span class="badge accent" style="font-size:10px;padding:2px 7px;flex-shrink:0;">${escaparHtml(s.zona)}</span>` : '')
-          : `<div style="font-size:11px;font-weight:700;color:${sinAsignar?'var(--warn)':'var(--good)'};flex-shrink:0;">${sinAsignar ? 'Sin asignar' : escaparHtml(ninTxt)}</div>`}
+        : `<div style="font-size:11px;font-weight:700;color:${sinAsignar?'var(--warn)':'var(--good)'};flex-shrink:0;">${sinAsignar ? 'Sin asignar' : escaparHtml(ninTxt)}</div>`}
       ${previsto ? `<span class="agenda-previsto">Previsto</span>` : ''}
       ${s.horario_aproximado && !s.cancelado && !esRegistro ? `<span class="badge warn" style="font-size:10px;padding:2px 7px;flex-shrink:0;">aproximado</span>` : ''}
     </div>
     ${esRegistro ? `<div style="display:flex;gap:14px;margin-top:4px;padding-left:46px;font-size:11px;color:var(--ink-soft);">
       <span>Cobro <b style="color:var(--ink);font-family:'IBM Plex Mono',monospace;">$${Number(s.cobro_familia||0).toLocaleString('es-UY')}</b></span>
       <span>Pago <b style="color:var(--ink);font-family:'IBM Plex Mono',monospace;">${textoPagoAgenda(s)}</b></span>
+      ${s.zona ? `<span style="margin-left:auto;text-align:right;">${escaparHtml(s.zona)}</span>` : ''}
     </div>` : ''}
   </div>`;
 }
@@ -426,7 +428,8 @@ function renderAgendaTarjetaDia(s){
       ? `<span class="badge warn" style="font-size:10.5px;padding:3px 8px;">Cancelado</span>`
       : esRegistro
         ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-bottom:1px;"><span>Cobro</span><span style="font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600;">$${Number(s.cobro_familia||0).toLocaleString('es-UY')}</span></div>
-           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-bottom:${s.zona?'6px':'0'};"><span>Pago</span><span style="font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600;">${textoPagoAgenda(s)}</span></div>
+           <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--ink-soft);margin-bottom:6px;"><span>Pago</span><span style="font-family:'IBM Plex Mono',monospace;color:var(--ink);font-weight:600;">${textoPagoAgenda(s)}</span></div>
+           ${ninTxt ? `<span class="badge good" style="font-size:10.5px;padding:3px 8px;">${escaparHtml(ninTxt)}</span>` : ''}
            ${s.zona ? `<span class="badge accent" style="font-size:10.5px;padding:3px 8px;">${escaparHtml(s.zona)}</span>` : ''}`
         : `<span class="badge ${sinAsignar?'warn':'good'}" style="font-size:10.5px;padding:3px 8px;">${sinAsignar ? 'Sin asignar' : escaparHtml(ninTxt)}</span>`}
   </div>`;
@@ -929,6 +932,10 @@ async function guardarSolicitudPuntual(){
       const horas = horaFin ? horasSitting(horaInicio, horaFin, cruza, fam, fecha) : null;
       pago = horas && pagoHora ? redondearPago(pagoHora*horas.real) : 0; // sin hora de fin va en $0, como el registro
     }
+    // Sin tarifa el campo queda vacío: se pide, así no se guarda en $0 sin que nadie lo vea (28/12/2026).
+    if((tipo==='traslado' || horaFin) && !document.getElementById(tipo==='traslado' ? 'agenda-pago-traslado' : 'agenda-pago-hora')?.value.trim()){
+      warn.innerHTML = '<div class="warnbox">Falta el pago a la niñera. Si no se le paga, escribí 0.</div>'; return;
+    }
     // Pasa por "Asignar" (etapa 8, 02/11/2026; decisiones 6.5): la dirección es obligatoria en un sitting, como al
     // asignar desde la tarjeta. Se pide antes de crear nada, así no queda un pedido a medias.
     if(tipo==='sitting' && fam){
@@ -1167,7 +1174,7 @@ function onAgendaNineraSel(pagoSugerido){
   const pagoInput = document.getElementById('agenda-asignar-pago');
   if(!wrap || !pagoInput) return;
   wrap.style.display = '';
-  if(!pagoInput.dataset.tocadoManual){ pagoInput.value = pagoSugerido; marcarCampoSugerido('agenda-asignar-pago'); }
+  if(!pagoInput.dataset.tocadoManual){ pagoInput.value = pagoSugerido || ''; marcarCampoSugerido('agenda-asignar-pago'); }
   // Si no se pudieron leer los precios, el sugerido va con la tarifa: a la vista, con el nombre de la elegida.
   const aviso = document.getElementById('agenda-asignar-precio-aviso');
   const sel = document.querySelector('input[name="agenda-asignar-ninera"]:checked');
@@ -1222,6 +1229,8 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   const campoDireccion = document.getElementById('agenda-asignar-direccion');
   const direccion = campoDireccion ? campoDireccion.value.trim() : null;
   if(campoDireccion && !direccion){ aviso('<div class="warnbox">Falta la dirección de la familia. Escribila para asignar: la niñera la ve cuando queda confirmada.</div>'); return false; }
+  // Sin tarifa ni precio ofrecido el campo arranca vacío (28/12/2026): antes decía 0 y se guardaba un sitting sin pago sin que nadie lo viera.
+  if(document.getElementById('agenda-asignar-pago')?.value.trim() === '' && (s.tipo==='traslado' || s.hora_fin)){ aviso('<div class="warnbox">Falta el pago a la niñera. Si no se le paga, escribí 0.</div>'); return false; }
   // La doble reserva se mira en la base, no en lo que tiene cargado la Agenda: "Asignar" también se abre desde
   // Hoy (Pedidos en curso), donde la Agenda no está cargada y el chequeo pasaba sin mirar nada (revisión de la
   // tarea 6.4, 01/11/2026). Además ve los registros y los fijos de ese día, no solo los pedidos confirmados.
@@ -1678,12 +1687,18 @@ async function registrarSittingFijoDeHoy(id){
   if(prev){
     // Día ya previsto: se corrige esa misma fila y deja de ser automática (el proceso no
     // la vuelve a recalcular). Sigue "prevista" hasta que llegue el día.
-    const { error } = await sb.from('sittings_traslados').update({
+    // Los campos de un traslado ya traen el total con sus variantes: si no cambió queda todo igual, y si se escribió
+    // otro monto vale ese, sin variantes. En un sitting el precio sale de las horas y se vuelven a aplicar.
+    const mismoTotal = cobro===Number(prev.cobro_familia) && pago===Number(prev.pago_ninera);
+    const precio = tipo!=='traslado' ? precioDiaConVariantes(prev, cobro, pago)
+      : { cobro_familia: cobro, pago_ninera: pago, ...(prev.precio_variantes && !mismoTotal ? { precio_variantes: null } : {}) };
+    const { data: hechas, error } = await sb.from('sittings_traslados').update({
       hora_inicio: horaIni, hora_fin: horaFin, termina_dia_siguiente: cruza,
-      cobro_familia: cobro, pago_ninera: pago, generado_automatico: false,
+      ...precio, generado_automatico: false,
       registrado_por: registradoPorUsuario(),
-    }).eq('id', prev.id);
+    }).eq('id', prev.id).eq('cobrado', false).eq('pagado', false).select('id');
     if(error){ if(warn) warn.innerHTML = errBox(error); return; }
+    if(!hechas?.length){ if(warn) warn.innerHTML = '<div class="warnbox">No se guardó: ese día ya está marcado como cobrado o pagado, o alguien lo borró. Miralo en Sittings &amp; traslados.</div>'; return; }
     cerrarModal();
     await cargarAgendaSolicitudes();
     toast('Listo: ese día queda con el horario nuevo.');
@@ -2267,11 +2282,13 @@ async function alinearRegistroDeHoy(asigId, aHoy, motivoCancelado, {noCancelar=f
 async function revisarPrevistosEditadosFueraDelFijo(asigIds){
   if(!fijosAutomaticosActivos || !asigIds || !asigIds.length) return;
   const hoy = todayISO();
-  const [{data:filas}, {data:asigs}, pausas] = await Promise.all([
+  const [{data:filas, error: e1}, {data:asigs, error: e2}, pausas] = await Promise.all([
     sb.from('sittings_traslados').select('*').in('asignacion_id', asigIds).eq('estado', 'previsto').eq('generado_automatico', false).gt('fecha', hoy).order('fecha'),
     sb.from('asignaciones').select('*').in('id', asigIds),
     cargarPausasFijos(),
   ]);
+  // Sin los fijos, todos los días parecían sobrar y se ofrecía borrarlos (28/12/2026).
+  if(e1 || e2){ toast('El fijo se guardó, pero no se pudo revisar si quedaron días cambiados a mano. Miralos en la Agenda.', 'bad'); return; }
   const fuera = (filas||[]).filter(r=>{
     const a = (asigs||[]).find(x=>x.id===r.asignacion_id);
     return !a || !asignacionVigenteEn(a, r.fecha) || !(a.dias||[]).includes(diaSemanaDeISO(r.fecha)) || fijoPausadoEn(pausas, a.id, r.fecha);

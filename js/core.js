@@ -1263,6 +1263,23 @@ function aplicarVariantes(baseCobro, basePago, aplicadas){
   const lado = k => (aplicadas||[]).map(a=>a && a[k]).filter(e=>e && e.modo);
   return { cobro: redondearCobro(efectoVariantes(baseCobro, lado('cobro'))), pago: redondearPago(efectoVariantes(basePago, lado('pago'))) };
 }
+/* Un día ya cargado que cambia de horario (28/12/2026): el precio nuevo es la base y las variantes que tenía se
+   vuelven a aplicar. Antes el precio quedaba sin ellas, pero el registro seguía diciendo que las tenía. cobro y
+   pago: los nuevos, o null si no hay tarifa (queda el que estaba). */
+function precioDiaConVariantes(r, cobro, pago){
+  const aplicadas = r.precio_variantes?.aplicadas;
+  const cambios = {};
+  if(!aplicadas?.length){
+    if(cobro!=null) cambios.cobro_familia = cobro;
+    if(pago!=null) cambios.pago_ninera = pago;
+    return cambios;
+  }
+  if(cobro==null && pago==null) return cambios;
+  const antes = r.precio_variantes.base || {};
+  const base = { cobro: cobro ?? antes.cobro ?? (Number(r.cobro_familia)||0), pago: pago ?? antes.pago ?? (Number(r.pago_ninera)||0) };
+  const total = aplicarVariantes(base.cobro, base.pago, aplicadas);
+  return { cobro_familia: total.cobro, pago_ninera: total.pago, precio_variantes: { base, aplicadas } };
+}
 /* Pago por hora de una niñera con una familia (31/10/2026, regla 2 de docs/fase1/reglas-del-negocio.md
    y docs/precio-ninera-familia.md). Lo que cobra la niñera cambia según la familia (cantidad de chicos,
    antigüedad, fuera de Montevideo) y se guarda por par en precios_ninera_familia. El orden: el precio
@@ -1488,7 +1505,8 @@ function problemaFijoNuevo(f){
 // día igual (fijo duplicado de Paula, 13/10/2026), se pregunta. true = seguir.
 async function avisarSiFijoDuplicado(f){
   if(!f.familia_id) return true;
-  const { data } = await sb.from('asignaciones').select('*').eq('familia_id', f.familia_id);
+  const { data, error } = await sb.from('asignaciones').select('*').eq('familia_id', f.familia_id);
+  if(error) return confirmarAccion('No se pudo revisar si ya hay un fijo igual con esta familia. ¿Crearlo igual?', 'Crear igual');
   const desde = f.vigente_desde || todayISO();
   const igual = (data||[]).find(a=>!asignacionTerminada(a, desde) && normaliza(a.ninera_nombre||'')===normaliza(f.ninera_nombre||'')
     && Array.isArray(a.dias) && a.dias.some(d=>(f.dias||[]).includes(d)));
@@ -1600,11 +1618,13 @@ async function avisarSiFamiliaYaCubierta(match, familiaNombre, textoBoton){
    nuevo por al lado. No bloquea -- puede ser un segundo turno real
    el mismo día (ej. mañana y noche).
    ============================================================ */
+// null si no se pudo leer (28/12/2026: antes daba lo mismo que "no hay ninguno").
 async function chequearRegistroExistenteMismoDia(nineraNombre, familiaId, fecha, excluirId){
   if(!familiaId || !fecha) return [];
-  const { data } = await sb.from('sittings_traslados')
+  const { data, error } = await sb.from('sittings_traslados')
     .select('id,hora_inicio,hora_fin,cobro_familia,pago_ninera,ninera_nombre')
     .eq('familia_id', familiaId).eq('fecha', fecha);
+  if(error) return null;
   const key = normaliza(nineraNombre);
   return (data||[]).filter(r=> r.id!==excluirId && normaliza(r.ninera_nombre||'')===key);
 }

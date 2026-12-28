@@ -924,8 +924,15 @@ async function eliminarCandidata(candidataId){
   cerrarModal();
   cargarGuardadas();
 }
+// Un texto que empieza con = + - @ Excel lo corre como fórmula, y la ruta de un traslado la escribe la madre: va con
+// un ' adelante (28/12/2026). Los números quedan como están.
+function celdaCSV(v){
+  let t = String(v??'');
+  if(typeof v==='string' && /^[=+\-@\t\r]/.test(t) && !/^[+-]?\d+([.,]\d+)?$/.test(t)) t = "'"+t;
+  return `"${t.replace(/"/g,'""')}"`;
+}
 function descargarCSV(headers, rows, filename){
-  const csv = [headers, ...rows].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const csv = [headers, ...rows].map(r=>r.map(celdaCSV).join(',')).join('\n');
   const blob = new Blob(["\uFEFF"+csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url);

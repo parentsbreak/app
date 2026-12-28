@@ -324,6 +324,10 @@ paths:
 - `tests/pdf-detalle.spec.js` (03/11/2026): el Detalle del PDF de la familia sin las notas del sistema (cada una sola y con
   texto después), notas de las chicas, motivos de cancelado y variantes intactos, el Detalle editable en la vista previa
   (lo que va a autoTable, sin tocar el registro, se conserva al volver a "Ver vista previa"), escape y 390 px.
+- `tests/panel-celular-fichas.spec.js` (28/12/2026): en el celular y la tablet, Sittings en fichas (`.asigtable.fichas`, index.html), botones chicos de
+  40 px y Hoy con los números en un renglón y el gráfico al final.
+- `tests/panel-lecturas.spec.js` (28/12/2026): el panel cuando falla una lectura (Agenda, Familias, Hoy, fichas: nunca vacío ni 0), y
+  cambios de un día (variantes al cambiar la hora, "Fue otra" ya pagado, pago vacío al asignar, fijo con una inactiva, avisos sobre ventanas).
 - `tests/errores-claros.spec.js` (27/12/2026): cada error posible (base, ingreso, archivos, navegador) sale en palabras simples, y una falla
   del código que se atajó queda anotada. Que nadie muestre `error.message` lo controla `estatico.spec.js`.
 - `tests/registro-errores.spec.js` (27/12/2026): qué se anota y qué no (rechazo de la base, JavaScript, sin conexión, P0001, sesión

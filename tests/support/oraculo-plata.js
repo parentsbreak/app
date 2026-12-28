@@ -1,5 +1,5 @@
 // Oráculo de plata: copia EXACTA de las funciones que calculan plata en js/, tal como estaban el
-// 05/11/2026 (commit fa1216a). La generó scripts/congelar-oraculo-plata.js: no se edita a mano.
+// 28/12/2026 (commit b08065f). La generó scripts/congelar-oraculo-plata.js: no se edita a mano.
 // tests/red-plata.spec.js compara la app con esta copia en miles de casos (docs/rediseno-panel.md,
 // 4.10). Si una regla cambia a propósito, se vuelve a generar en el mismo PR y el PR lo dice.
 // Lo que no es plata (supabase, normaliza, todayISO, sumarDiasISO...) es el de la app.
@@ -70,6 +70,20 @@ function crearOraculoPlata(){
   function aplicarVariantes(baseCobro, basePago, aplicadas){
     const lado = k => (aplicadas||[]).map(a=>a && a[k]).filter(e=>e && e.modo);
     return { cobro: redondearCobro(efectoVariantes(baseCobro, lado('cobro'))), pago: redondearPago(efectoVariantes(basePago, lado('pago'))) };
+  }
+  function precioDiaConVariantes(r, cobro, pago){
+    const aplicadas = r.precio_variantes?.aplicadas;
+    const cambios = {};
+    if(!aplicadas?.length){
+      if(cobro!=null) cambios.cobro_familia = cobro;
+      if(pago!=null) cambios.pago_ninera = pago;
+      return cambios;
+    }
+    if(cobro==null && pago==null) return cambios;
+    const antes = r.precio_variantes.base || {};
+    const base = { cobro: cobro ?? antes.cobro ?? (Number(r.cobro_familia)||0), pago: pago ?? antes.pago ?? (Number(r.pago_ninera)||0) };
+    const total = aplicarVariantes(base.cobro, base.pago, aplicadas);
+    return { cobro_familia: total.cobro, pago_ninera: total.pago, precio_variantes: { base, aplicadas } };
   }
   function precioHoraNinera(familia, nineraId, precios, pagoFijo){
     // Number(null) y Number('') dan 0: un campo vacío o en 0 es "no cargado".
@@ -165,7 +179,7 @@ function crearOraculoPlata(){
       error = res.error;
       eventosDePagos = res.data||[];
     }
-    if(error){ toast('No se pudieron leer las intermediaciones pendientes: '+error.message, 'bad'); return { cobrar:[], pagar:[] }; }
+    if(error) return { cobrar:[], pagar:[], error };
     const cobrar = [
       ...(enrique||[]).map(r=>({nombre:'Agencia Enrique', detalle:`Colocación de ${r.ninera_nombre}`, bucket:r.fecha, total:Number(r.monto)||0, inter:{tabla:'intermediaciones_enrique', id:r.id}})),
       ...(eventos||[]).map(r=>({nombre:r.empresa, detalle:'Evento', bucket:r.fecha, total:Number(r.cobro_total)||0, inter:{tabla:'intermediaciones_eventos', id:r.id}})),
@@ -257,8 +271,8 @@ function crearOraculoPlata(){
     const { data, error } = await q;
     if(error){
       if(error.code==='PGRST205' || error.code==='42P01'){ ajustesSaldoDisponible = false; return []; }
-      if(estricto) throw new Error(error.message);
-      toast('No se pudieron leer los saldos a favor: '+error.message, 'bad');
+      if(estricto) throw error;
+      toast('No se pudieron leer los saldos a favor: '+motivoError(error), 'bad');
       return [];
     }
     return data||[];
@@ -291,7 +305,7 @@ function crearOraculoPlata(){
   }
   async function calcularPendientesAgrupados(){
     await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
-    const [{data:pendCobrar, error:e1}, {data:pendPagar, error:e2}, {data:fams}, {data:nins}, {data:asigs}] = await Promise.all([
+    const [{data:pendCobrar, error:e1}, {data:pendPagar, error:e2}, {data:fams, error:e3}, {data:nins, error:e4}, {data:asigs, error:e5}] = await Promise.all([
       sinPrevistos(sb.from('sittings_traslados').select('id,familia_id,familia_nombre,fecha,cobro_familia')).eq('cobrado', false).gt('cobro_familia', 0),
       // Por pagar solo muestra lo que ya pasó (05/10/2026, E7): un sitting cargado por
       // adelantado aparecía como para pagar y se le pagó a una niñera antes de que ocurriera.
@@ -334,7 +348,7 @@ function crearOraculoPlata(){
     // Gastos extra que pagó la niñera (08/10/2026): se le cobran a la familia tal cual y se le
     // reintegran a la niñera, en el mismo grupo que el sitting (o en uno propio si ese sitting
     // ya estaba cobrado/pagado). No suman al facturado ni al margen.
-    const { gastos, sits: sitsGastos } = await cargarGastosExtraPendientes();
+    const { gastos, sits: sitsGastos, error: eGastos } = await cargarGastosExtraPendientes();
     const hoyG = todayISO();
     gastos.forEach(gx=>{
       const r = sitsGastos.find(x=>x.id===gx.sitting_id);
@@ -368,7 +382,10 @@ function crearOraculoPlata(){
       g.hasta = dia;
       g.cierre = cierreSemanaFijo(g.bucket, Math.max(finUltimoFijo(g.ninera_id, g.nombre, dia) ?? 0, g.finesPorDia?.[dia] ?? 0));
     });
-    return { gruposCobrar:Object.values(gruposCobrar), gruposPagar:Object.values(gruposPagar), fams:fams||[], nins:nins||[], error:e1||e2 };
+    return { gruposCobrar:Object.values(gruposCobrar), gruposPagar:Object.values(gruposPagar), fams:fams||[], nins:nins||[],
+      // Cualquiera de estas lecturas que falle da totales o períodos equivocados (26/12/2026): sin los gastos
+      // extra faltaba plata, y sin familias o fijos lo semanal salía como mensual o diario.
+      error: e1||e2||e3||e4||e5||eGastos };
   }
   function armarTarjetasPendientes(grupos, sujeto){
     const campoId = sujeto==='familia' ? 'familia_id' : 'ninera_id';
@@ -402,14 +419,13 @@ function crearOraculoPlata(){
     if(!gastosExtraDisponible) return { gastos:[], sits:[] };
     const { data, error } = await sb.from('gastos_extra').select('*').eq('pagado_por', 'ninera').or('cobrado.eq.false,reintegrado.eq.false');
     if(error){
-      if(esFaltaTabla(error)) gastosExtraDisponible = false;
-      else toast('No se pudieron leer los gastos extra: '+error.message, 'bad');
-      return { gastos:[], sits:[] };
+      if(esFaltaTabla(error)) gastosExtraDisponible = false; // base sin migrar: no hay gastos
+      return { gastos:[], sits:[], error: gastosExtraDisponible ? error : null };
     }
     if(!data || !data.length) return { gastos:[], sits:[] };
-    const { data: sits } = await sb.from('sittings_traslados').select('id,fecha,familia_id,familia_nombre,ninera_id,ninera_nombre,asignacion_id')
+    const { data: sits, error: eSits } = await sb.from('sittings_traslados').select('id,fecha,familia_id,familia_nombre,ninera_id,ninera_nombre,asignacion_id')
       .in('id', [...new Set(data.map(g=>g.sitting_id))]);
-    return { gastos: data, sits: sits||[] };
+    return { gastos: data, sits: sits||[], error: eSits || null };
   }
   function montoGrupo(g, sujeto){
     const n = g.totalNeto ?? g.total;
@@ -455,7 +471,7 @@ function crearOraculoPlata(){
     });
     return mejor;
   }
-  return { agendaMinutos, gastoACargoFamilia, redondearMonto, redondearPago, redondearCobro, asignacionVigenteEn, asignacionTerminada, redondearMinutosCobro, familiaRedondeaFin, cruceMedianocheMalMarcado, horasSitting, efectoVariantes, aplicarVariantes, precioHoraNinera, precioSegunHorario, construirEsTrabajoFijo, filtrarFijosSemanaIncompleta, resumenFinancieroMes, resumenIntermediaciones, intermediacionesPendientes, lunesDeSemana, inicioSemanaPago, finSemanaPago, finEnMinutos, construirFinUltimoFijo, cierreSemanaFijo, semanaFijoCerrada, construirEsEnCurso, finDeSemanaDesde, bucketKeyFecha, bucketPagoFecha, cargarAjustesSaldo, pendienteAjuste, aplicarAjustesAGrupos, calcularPendientesAgrupados, armarTarjetasPendientes, esFaltaTabla, cargarGastosExtraPendientes, montoGrupo, cuentasDeFicha, montoParaCopiar, totalParcial, combinacionExacta };
+  return { agendaMinutos, gastoACargoFamilia, redondearMonto, redondearPago, redondearCobro, asignacionVigenteEn, asignacionTerminada, redondearMinutosCobro, familiaRedondeaFin, cruceMedianocheMalMarcado, horasSitting, efectoVariantes, aplicarVariantes, precioDiaConVariantes, precioHoraNinera, precioSegunHorario, construirEsTrabajoFijo, filtrarFijosSemanaIncompleta, resumenFinancieroMes, resumenIntermediaciones, intermediacionesPendientes, lunesDeSemana, inicioSemanaPago, finSemanaPago, finEnMinutos, construirFinUltimoFijo, cierreSemanaFijo, semanaFijoCerrada, construirEsEnCurso, finDeSemanaDesde, bucketKeyFecha, bucketPagoFecha, cargarAjustesSaldo, pendienteAjuste, aplicarAjustesAGrupos, calcularPendientesAgrupados, armarTarjetasPendientes, esFaltaTabla, cargarGastosExtraPendientes, montoGrupo, cuentasDeFicha, montoParaCopiar, totalParcial, combinacionExacta };
 }
-const ORACULO_PLATA_CONGELADO = { fecha: "05/11/2026", commit: "fa1216a" };
+const ORACULO_PLATA_CONGELADO = { fecha: "28/12/2026", commit: "b08065f" };
 if (typeof module !== 'undefined') module.exports = { crearOraculoPlata, ORACULO_PLATA_CONGELADO };

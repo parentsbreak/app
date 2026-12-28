@@ -198,7 +198,7 @@ function calcularEdad(fechaNacISO, fechaRefISO){
 // volver atrás algo reversible (marcar cobrado / pagado) sin un diálogo previo.
 function toast(msg, type='good', opciones={}){
   let stack = document.querySelector('.toaststack');
-  if(!stack){ stack = document.createElement('div'); stack.className='toaststack'; document.body.appendChild(stack); }
+  if(!stack){ stack = document.createElement('div'); stack.className='toaststack'; stack.setAttribute('role','status'); document.body.appendChild(stack); }
   const el = document.createElement('div');
   el.className = `toast ${type}`;
   el.textContent = msg;

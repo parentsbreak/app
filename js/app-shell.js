@@ -184,7 +184,7 @@ async function renderDashboard(cont){
       <div class="statcard" style="cursor:pointer;" onclick="setModulo('ninieras')"><div class="statnum">—</div><div class="statlabel">Niñeras activas</div><div class="statnum-trend" id="trend-ninieras"></div></div>
       <div class="statcard" style="cursor:pointer;" onclick="setModulo('familias')"><div class="statnum">—</div><div class="statlabel">Familias</div><div class="statnum-trend" id="trend-familias"></div></div>
     </div>
-    <div class="chartcard">
+    <div class="chartcard dash-grafico">
       <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
         <h2 style="margin:0;">Facturado y costos por mes</h2>
         <div class="chartlegend"><span><span class="chartdot" style="background:var(--accent);"></span>Facturado</span><span><span class="chartdot" style="background:var(--clay);"></span>Costos</span></div>
@@ -253,26 +253,31 @@ async function loadDashboardData(){
   // ---- Stat cards ----
   try{
     const nums = document.querySelectorAll('#statrow .statnum');
+    // Una lectura que falló no es un cero (28/12/2026).
+    const fallo = r => r.status!=='fulfilled' || !!r.value.error;
     const pipeline = okData(pipelineR);
     const sinEntrevistar = pipeline.filter(r=>r.estado==='intake').length;
     const entrevistadas = pipeline.filter(r=>r.estado==='entrevistada').length;
-    if(nums[0]) nums[0].textContent = pipeline.length;
+    if(nums[0]) nums[0].textContent = fallo(pipelineR) ? '?' : pipeline.length;
     const tProceso = document.getElementById('trend-proceso');
-    if(tProceso) tProceso.textContent = pipeline.length ? `${sinEntrevistar} sin entrevistar · ${entrevistadas} entrevistada${entrevistadas===1?'':'s'}` : 'Nadie en el pipeline ahora';
+    if(tProceso) tProceso.classList.toggle('sin-leer', fallo(pipelineR));
+    if(tProceso) tProceso.textContent = fallo(pipelineR) ? 'No se pudo leer' : pipeline.length ? `${sinEntrevistar} sin entrevistar · ${entrevistadas} entrevistada${entrevistadas===1?'':'s'}` : 'Nadie en el pipeline ahora';
 
     const ninierasActivas = okData(ninierasR).filter(n=>n.activa===true);
-    if(nums[1]) nums[1].textContent = ninierasActivas.length;
+    if(nums[1]) nums[1].textContent = fallo(ninierasR) ? '?' : ninierasActivas.length;
     const soloNinera = ninierasActivas.filter(n=>(n.tipo||'Niñera')==='Niñera').length;
     const traslados = ninierasActivas.filter(n=>n.tipo==='Traslados').length;
     const ambas = ninierasActivas.filter(n=>n.tipo==='Ambas').length;
     const tNin = document.getElementById('trend-ninieras');
-    if(tNin) tNin.textContent = `${soloNinera} niñera · ${traslados} traslados · ${ambas} ambas`;
+    if(tNin) tNin.classList.toggle('sin-leer', fallo(ninierasR));
+    if(tNin) tNin.textContent = fallo(ninierasR) ? 'No se pudo leer' : `${soloNinera} niñera · ${traslados} traslados · ${ambas} ambas`;
 
     const familias = okData(familiasR);
-    if(nums[2]) nums[2].textContent = familias.length;
+    if(nums[2]) nums[2].textContent = fallo(familiasR) ? '?' : familias.length;
     const conTarifa = familias.filter(f=>f.cobro_hora!==null && f.cobro_hora!=='').length;
     const tFam = document.getElementById('trend-familias');
-    if(tFam) tFam.textContent = `${conTarifa} con tarifa fija cargada`;
+    if(tFam) tFam.classList.toggle('sin-leer', fallo(familiasR));
+    if(tFam) tFam.textContent = fallo(familiasR) ? 'No se pudo leer' : `${conTarifa} con tarifa fija cargada`;
   }catch(e){}
 
   // ---- Gráfico ingresos/gastos por mes ----
@@ -297,9 +302,14 @@ async function loadDashboardData(){
     });
     const meses = Object.keys(porMes).sort().slice(-6);
     const wrap = document.getElementById('finmesChartWrap');
+    // Con una lectura fallida, las barras saldrían de menos: queda el gráfico que estaba o se dice (28/12/2026).
+    const incompleto = [sitsR, gastosR].some(r => r.status!=='fulfilled' || r.value.error);
+    if(!incompleto && wrap && meses.length && !document.getElementById('finmesChart')) wrap.innerHTML = '<canvas id="finmesChart"></canvas>';
     const canvas = document.getElementById('finmesChart');
     await chartReady;
-    if(canvas && meses.length && window.Chart){
+    if(incompleto){
+      if(wrap && !(canvas && dashChart?.canvas===canvas)) wrap.innerHTML = '<div class="empty">No se pudo leer. Volvé a entrar a Hoy en un rato.</div>';
+    } else if(canvas && meses.length && window.Chart){
       const labels = meses.map(m=>{
         const [y,mm] = m.split('-').map(Number);
         const f = new Intl.DateTimeFormat('es-UY', {month:'short'}).format(new Date(y, mm-1, 1));
@@ -328,6 +338,8 @@ async function loadDashboardData(){
   try{
     if(!box) return;
     // Lo que ya está en "Pedidos en curso" (mandado por la app y sin elegida) no se repite acá (Diego, 01/11/2026).
+    if(solSinResolverR.status!=='fulfilled') throw solSinResolverR.reason;
+    if(solSinResolverR.value.error) throw solSinResolverR.value.error;
     const sinResolver = okData(solSinResolverR).filter(s=>!esPedidoEnCurso(s));
     if(!sinResolver.length){
       box.innerHTML = '<div class="empty">Todo lo de hoy y mañana ya tiene niñera confirmada.</div>';
@@ -339,7 +351,7 @@ async function loadDashboardData(){
         const estadoTxt = s.estado==='pendiente_confirmar' ? 'Invitación enviada, sin confirmar' : 'Sin niñera asignada';
         return `
         <div class="agendarow" style="cursor:pointer;" onclick="setModulo('agenda')">
-          <div class="agendatime">${esHoy?'Hoy':'Mañana'} · ${horario}</div>
+          <div class="agendatime">${esHoy?'Hoy':'Mañana'}<br>${horario}</div>
           <div class="agendaicon ${s.tipo==='traslado'?'traslado':'sitting'}">${s.tipo==='traslado'?ICONS.sittings:ICONS.ninieras}</div>
           <div class="agendabody">
             <div><b>${escaparHtml(s.familia_nombre)}</b></div>
@@ -362,14 +374,17 @@ async function loadDashboardData(){
   revisarCorridaFijos();
   cargarDatosQueFaltan();
   try{
-    const registros = okData(hoyR);
-    const solicitudesConfirmadas = okData(solR);
+    // Si falta una de estas lecturas no se cuenta (28/12/2026): sin los registros, todo lo ya cargado aparecía como "sin registrar".
+    const leido = r => { if(r.error) throw r.error; return r.data || []; };
+    const deTanda = r => { if(r.status!=='fulfilled') throw r.reason; return leido(r.value); };
+    const registros = deTanda(hoyR);
+    const solicitudesConfirmadas = deTanda(solR);
     const registradosSet = new Set((registros||[]).map(r=>r.fecha+'|'+normaliza(r.ninera_nombre||'')+'|'+normaliza(r.familia_nombre||'')));
 
     const previstos = [];
 
     if(solicitudesConfirmadas.length){
-      const { data: snRango } = await sb.from('solicitud_ninieras').select('*').in('solicitud_id', solicitudesConfirmadas.map(s=>s.id)).eq('estado','confirmada');
+      const snRango = leido(await sb.from('solicitud_ninieras').select('*').in('solicitud_id', solicitudesConfirmadas.map(s=>s.id)).eq('estado','confirmada'));
       const porSol = {};
       (snRango||[]).forEach(r=>{ (porSol[r.solicitud_id] ||= []).push(r); });
       solicitudesConfirmadas.forEach(s=>{
@@ -381,11 +396,12 @@ async function loadDashboardData(){
 
     if(fijosAutomaticosActivos){
       const desde = diasAtras(PENDIENTE_DIAS_ATRAS), hasta = todayISO();
-      const [{data:asigs}, {data:filasFijos}, pausas] = await Promise.all([
+      const [asigsR, filasFijosR, pausas] = await Promise.all([
         sb.from('asignaciones').select('*, familias(nombre)'),
         sb.from('sittings_traslados').select('asignacion_id,fecha').not('asignacion_id', 'is', null).gte('fecha', desde).lte('fecha', hasta),
         cargarPausasFijos(),
       ]);
+      const asigs = leido(asigsR), filasFijos = leido(filasFijosR);
       const cubiertos = new Set((filasFijos||[]).map(r=>r.asignacion_id+'|'+r.fecha));
       rangoFechas(desde, hasta).forEach(fecha=>{
         const dia = diaSemanaDeISO(fecha);
@@ -405,7 +421,11 @@ async function loadDashboardData(){
 
     const el = document.getElementById('dash-pend-num');
     if(el) el.textContent = dashPendientesHoy.length;
-  }catch(e){}
+  }catch(e){
+    dashPendientesHoy = null; // no se sabe: "Ver" lo dice en vez de "Está todo registrado"
+    const el = document.getElementById('dash-pend-num');
+    if(el) el.textContent = '?';
+  }
 }
 
 /* Aviso si la carga automática de las 03:00 no anduvo (mejora 7, 06/10/2026). Antes solo se
@@ -913,8 +933,7 @@ function otraHoraAutoElegida(r){
   if(cruceMedianocheMalMarcado(hi, hf, cruza)) return { error: AVISO_CRUCE_MEDIANOCHE };
   const cambios = { hora_inicio: hi, hora_fin: hf, termina_dia_siguiente: cruza };
   const calc = dashOtraHoraFamilia ? precioSegunHorario(dashOtraHoraFamilia, hi, hf, cruza, r.fecha) : {};
-  if(calc.cobro!=null) cambios.cobro_familia = calc.cobro;
-  if(calc.pago!=null) cambios.pago_ninera = calc.pago;
+  Object.assign(cambios, precioDiaConVariantes(r, calc.cobro ?? null, calc.pago ?? null));
   return { cambios };
 }
 function pintarPrecioOtraHoraAuto(r){
@@ -924,7 +943,7 @@ function pintarPrecioOtraHoraAuto(r){
   if(error || r.tipo==='traslado'){ box.textContent = ''; return; }
   const plata = n => '$'+Number(n||0).toLocaleString('es-UY');
   box.textContent = cambios.cobro_familia!=null || cambios.pago_ninera!=null
-    ? `Queda: cobro ${plata(cambios.cobro_familia ?? r.cobro_familia)} · pago ${plata(cambios.pago_ninera ?? r.pago_ninera)}.`
+    ? `Queda: cobro ${plata(cambios.cobro_familia ?? r.cobro_familia)} · pago ${plata(cambios.pago_ninera ?? r.pago_ninera)}${cambios.precio_variantes ? ', con sus variantes' : ''}.`
     : 'La familia no tiene tarifa por hora: el precio queda como estaba.';
 }
 async function guardarOtraHoraAuto(id){
@@ -1002,7 +1021,8 @@ async function abrirReemplazoAuto(id){
   dashReemplazoSel = null;
   // La lista se trae ANTES de abrir el modal: si se conectaba después, quien escribía rápido
   // no veía ninguna opción (el autocompletar todavía no estaba enganchado).
-  const { data: ninieras } = await sb.from('ninieras').select('id,nombre').eq('activa', true).order('nombre');
+  const { data: ninieras, error } = await sb.from('ninieras').select('id,nombre').eq('activa', true).order('nombre');
+  if(error){ toast('No se pudo abrir: '+motivoError(error), 'bad'); return; }
   dashReemplazoLista = ninieras || [];
   abrirModal(`
     <h2 style="margin:0 0 4px;">¿Quién fue en lugar de ${escaparHtml(r.ninera_nombre)}?</h2>
@@ -1059,8 +1079,10 @@ async function guardarReemplazoAuto(id){
       } else cambios.pago_ninera = pago;
     }
   }
-  const { error } = await sb.from('sittings_traslados').update(cambios).eq('id', id);
+  // Solo si sigue sin pagar: si no, el pago ya hecho a una quedaba a nombre de la otra (28/12/2026).
+  const { data: hechas, error } = await sb.from('sittings_traslados').update(cambios).eq('id', id).eq('pagado', false).select('id');
   if(error){ warn.innerHTML = errBox(error); return; }
+  if(!hechas?.length){ warn.innerHTML = '<div class="warnbox">No se guardó: mientras tanto alguien lo marcó como pagado. Corregilo desde Sittings &amp; traslados.</div>'; return; }
   cerrarModal();
   toast(`Listo: ese día figura ${nombreFue}.`);
   await cargarConfirmadosAutomaticos();
@@ -1072,7 +1094,7 @@ function renderPendHoy(cont){
     <h1 class="modtitle">Sittings/traslados sin registrar</h1>
     <div class="helper">Comparando lo previsto de los últimos ${PENDIENTE_DIAS_ATRAS} días (pedidos puntuales confirmados${fijosAutomaticosActivos ? ' y días de los fijos' : ''}) contra lo que ya cargaste en Sittings &amp; traslados.${fijosAutomaticosActivos ? ' Los fijos se cargan solos: si aparece uno acá, es que algo falló y conviene cargarlo.' : ' Los horarios fijos no entran acá — esos se registran aparte.'}</div>
     <div class="card">
-      ${dashPendientesHoy.length ? dashPendientesHoy.map(a=>{
+      ${!dashPendientesHoy ? '<div class="warnbox">No se pudo leer qué falta registrar. Volvé a Hoy y entrá de nuevo.</div>' : dashPendientesHoy.length ? dashPendientesHoy.map(a=>{
         const fechaFmt = new Date(a.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'short'});
         const esHoy = a.fecha===todayISO();
         return `

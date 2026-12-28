@@ -375,6 +375,26 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .asigtable th,.asigtable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;}
 .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
 .tablewrap .asigtable{min-width:480px;}
+/* Sittings en celular y tablet (28/12/2026): cada fila es una ficha que entra entera. La tabla era más ancha que la
+   pantalla y la niñera, los montos y los botones quedaban fuera de la vista. */
+.asigtable.fichas .f-fam,.asigtable.fichas .f-nin{white-space:normal;} /* en compu, un nombre largo no empuja los botones afuera */
+@media (max-width:1100px){
+  .tablewrap .asigtable.fichas{display:block;min-width:0;}
+  .fichas thead{display:none;}
+  .fichas tbody{display:block;}
+  .fichas tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 10px;padding:12px 0;border-bottom:1px solid var(--line);}
+  .fichas tr:last-child{border-bottom:none;}
+  .asigtable.fichas td{display:block;padding:0;border:none;white-space:normal;overflow-wrap:anywhere;max-width:none;}
+  .fichas .f-fam{grid-area:1/1/2/3;font-weight:600;font-size:14.5px;}
+  .fichas .f-fecha{grid-area:1/3;text-align:right;color:var(--ink-soft);}
+  .fichas .f-nin{grid-area:2/1/3/3;color:var(--ink-soft);}
+  .fichas .f-der{grid-area:2/3;text-align:right;}
+  .fichas .f-dato{margin-top:6px;font-weight:600;}
+  .fichas .f-dato::before{content:attr(data-rotulo);display:block;font-size:11.5px;font-weight:400;color:var(--ink-soft);}
+  .asigtable.fichas .f-todo{grid-column:1/-1;margin-top:8px;}
+  .asigtable.fichas .f-vacio{display:none;}
+  .fichas .f-todo[data-rotulo]::before{content:attr(data-rotulo) ' ';font-size:11.5px;color:var(--ink-soft);}
+}
 .hist-detalle{max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .tablecell-btns{display:inline-flex;gap:6px;}
 .margenpos{color:var(--good);font-weight:600;}
@@ -497,6 +517,7 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .statlabel{font-size:12px;color:var(--ink-soft);margin-top:2px;}
 .statnum-trend{font-size:11px;color:var(--ink-soft);margin-top:6px;line-height:1.4;}
 .chartcard{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow-sm);}
+.dash-grafico h2{font-size:16.5px;font-weight:600;}
 .chartlegend{display:flex;gap:14px;font-size:11.5px;color:var(--ink-soft);}
 .chartlegend span{display:flex;align-items:center;gap:4px;}
 .chartdot{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
@@ -621,8 +642,9 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .agendabody{flex:1;min-width:0;}
 .agendatype{font-size:11px;color:var(--ink-soft);margin-top:1px;}
 .timeline{position:relative;}
-.timeline::before{content:'';position:absolute;top:14px;bottom:14px;left:108px;width:2px;background:var(--line);}
-.timeline .agendarow{border-bottom:none;padding:8px 0;}
+.timeline::before{content:'';position:absolute;top:14px;bottom:14px;left:121px;width:2px;background:var(--line);}
+.timeline .agendarow{border-bottom:none;padding:8px 0;flex-wrap:nowrap;}
+.timeline .agendatime{width:96px;}
 .timeline .agendarow.pasado{opacity:.5;}
 .timeline .agendarow.pasado .agendaicon{background:var(--bg);color:var(--ink-soft);}
 .timeline-now{display:flex;align-items:center;gap:12px;padding:2px 0;}
@@ -658,12 +680,49 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
   .notif-panel{top:58px;left:auto;right:8px;width:300px;max-width:calc(100vw - 16px);}
   .notif-btn.desktop{display:none;}
   .mainarea{height:auto;overflow-y:visible;}
-  #modcontent{padding:20px 16px 100px;}
+  #modcontent{padding:20px 16px 100px;width:100%;}
   .statrow{grid-template-columns:1fr 1fr;}
   .pendbanner{flex-wrap:wrap;}
   #aviso-volviste{top:52px;}
 }
-@media (max-width:480px){.statrow{grid-template-columns:1fr;}}
+/* Hoy en el celular (28/12/2026): los tres números en un renglón y el gráfico al final, así lo que hay que resolver se ve
+   sin bajar. Ocupaban toda la primera pantalla. */
+@media (max-width:760px){
+  #modcontent:has(>.statrow){display:flex;flex-direction:column;}
+  #modcontent>.dash-grafico{order:2;margin:14px 0 0;}
+  #modcontent:has(>.statrow) .homeintro{margin-bottom:16px;}
+  .statrow{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  .statcard{padding:10px 12px;}
+  .statnum{font-size:22px;}
+  .statnum-trend:not(.sin-leer){display:none;}
+}
+/* Botones chicos con el tamaño de un dedo (28/12/2026): medían 26 a 29 px de alto, al lado de "Eliminar". */
+@media (max-width:760px){
+  :where(.smallbtn,.pillbtn){min-height:40px;} /* sin peso: donde ya se pidió un alto propio (44 px), manda ese */
+  .smallbtn,.pillbtn{padding:8px 13px;font-size:13.5px;}
+  a.smallbtn{display:inline-flex;align-items:center;}
+  .smallbtn[style*="min-height:36px"]{min-height:40px !important;}
+  .pedido-acciones .smallbtn,.pedido-marcar .smallbtn,.pedido-duda .smallbtn,.agenda-acciones .smallbtn,.pedido-fam-acc .smallbtn,
+  .pedido-botones .smallbtn,.pedido-hijo-form .smallbtn,#pedido-chicos .smallbtn,.mensaje-madre-plantilla,.pedido-proximo .smallbtn,
+  .sit-precio-botones .smallbtn{min-height:40px;}
+  .confirmbox .modal-close ~ h2{padding-right:36px;}
+  .mes-chips .mes-chip{min-height:38px;min-width:48px;}
+  .modal-close{width:40px;height:40px;top:8px;right:8px;}
+  .pcard-delete{width:40px;height:40px;opacity:.75;}
+  .pcard-delete svg{width:16px;height:16px;}
+  .mesnav button{width:40px;height:40px;}
+  .person-row .rowbtns{gap:7px;}
+  .person-row .rowbtns .smallbtn{padding-left:10px;padding-right:10px;} /* los cuatro de Niñeras entran en un renglón a 375 */
+  /* El tacho, arriba a la derecha: lejos de los otros botones y sin sumar un renglón. */
+  .person-row{position:relative;}
+  .person-row .pcard-delete{position:absolute !important;top:9px;right:8px;}
+  .person-row:has(.pcard-delete) .info{padding-right:36px;}
+  .tablecell-btns{flex-wrap:wrap;gap:8px;}
+  .jug-filtros{display:flex;flex-direction:column;}
+  .jug-filtros>div:first-child{display:contents !important;}
+  .jug-filtros .grid3{flex:none !important;margin-bottom:10px;}
+  .jug-agregar{order:2;margin-top:12px;}
+}
 @media (max-width:760px){
   #modcontent, .card, .person-list{max-width:100%;overflow-x:hidden;}
   input[type=text],input[type=tel],input[type=date],input[type=number],input[type=email],input[type=password],select,textarea{
@@ -679,6 +738,7 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 @media print{.subnav,.actions,.backbtn,button{display:none !important;}}
 @media (max-width:540px){
   .toaststack{top:auto;bottom:14px;right:14px;left:14px;}
+  body:has(.confirmoverlay.show) .toaststack{top:max(14px, env(safe-area-inset-top));bottom:auto;} /* abajo taparía los botones de la ventana */
   .toast{max-width:none;font-size:16px;padding:16px 18px;}
 }
 </style>
@@ -701,21 +761,21 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
      el orden de los scripts es el mismo de siempre: primero esta librería, después comun.js
      (26/10/2026: helpers que comparte con la app de niñeras, ninera/index.html) y core.js. -->
 <script src="vendor/supabase-js-2.117.2.umd.js"></script>
-<script src="js/comun.js?v=d6488810"></script>
-<script src="js/core.js?v=1ab6799e"></script>
-<script src="js/auth.js?v=2eebf6b9"></script>
-<script src="js/app-shell.js?v=7111118c"></script>
-<script src="js/finanzas.js?v=11692a65"></script>
-<script src="js/juguetes.js?v=99e5d9a0"></script>
-<script src="js/agenda.js?v=319711e4"></script>
+<script src="js/comun.js?v=5eae16be"></script>
+<script src="js/core.js?v=272a46da"></script>
+<script src="js/auth.js?v=7decbe77"></script>
+<script src="js/app-shell.js?v=44280451"></script>
+<script src="js/finanzas.js?v=b8b04824"></script>
+<script src="js/juguetes.js?v=5ba1ce1e"></script>
+<script src="js/agenda.js?v=ff6516d4"></script>
 <script src="js/contratos.js?v=4d34018b"></script>
 <script src="js/marketing.js?v=7098be02"></script>
-<script src="js/postulantes.js?v=d6a64e93"></script>
-<script src="js/ninieras.js?v=9c72eacc"></script>
-<script src="js/familias.js?v=3c8974e1"></script>
-<script src="js/sittings.js?v=014cbd3f"></script>
-<script src="js/intermediaciones.js?v=a7b066c7"></script>
-<script src="js/pedidos.js?v=d70cb2cc"></script>
+<script src="js/postulantes.js?v=4eeae887"></script>
+<script src="js/ninieras.js?v=e5b62ef0"></script>
+<script src="js/familias.js?v=fc24ac68"></script>
+<script src="js/sittings.js?v=2f7cf8ab"></script>
+<script src="js/intermediaciones.js?v=494f2b8b"></script>
+<script src="js/pedidos.js?v=79ac58cc"></script>
 <script src="js/bootstrap.js?v=0ad33953"></script>
 </body>
 </html>

@@ -197,16 +197,18 @@ function horasEfectuadasTexto(r){
 // justo donde se ve, sin tener que ir a buscarlo a la lista de arriba).
 function filaHistorialTr(r){
   const fechaFmt = r.fecha ? new Date(r.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+  // Las clases f-... y data-rotulo acomodan cada fila como una ficha en el celular (index.html, 28/12/2026).
+  const resena = resenaBadge(r.ninera_nombre), detalle = detalleRegistro(r);
   return `<tr style="cursor:pointer;" onclick="abrirModalSitForm(${argJs(r.id)})" title="Tocar para editar">
-    <td>${fechaFmt}</td>
-    <td>${escaparHtml(r.ninera_nombre)}</td>
-    <td>${escaparHtml(r.familia_nombre)}${r.cancelado?' <span class="badge warn" style="font-size:9.5px;padding:2px 6px;">Cancelado</span>':''}</td>
-    <td>${horarioEfectuadoTexto(r)}</td>
-    <td>${horasEfectuadasTexto(r)}</td>
-    <td>${plataFin(r.cobro_familia)}</td>
-    <td>${plataFin(r.pago_ninera)}</td>
-    <td class="hist-detalle" title="${escaparHtml(detalleRegistro(r))}">${escaparHtml(detalleRegistro(r)||'—')}</td>
-    <td>${resenaBadge(r.ninera_nombre)}</td>
+    <td class="f-fecha">${fechaFmt}</td>
+    <td class="f-nin">${escaparHtml(r.ninera_nombre)}</td>
+    <td class="f-fam">${escaparHtml(r.familia_nombre)}${r.cancelado?' <span class="badge warn" style="font-size:9.5px;padding:2px 6px;">Cancelado</span>':''}</td>
+    <td class="f-der">${horarioEfectuadoTexto(r)}</td>
+    <td class="f-dato" data-rotulo="Horas">${horasEfectuadasTexto(r)}</td>
+    <td class="f-dato" data-rotulo="Cobro">${plataFin(r.cobro_familia)}</td>
+    <td class="f-dato" data-rotulo="Pago">${plataFin(r.pago_ninera)}</td>
+    <td class="hist-detalle f-todo${detalle ? '' : ' f-vacio'}" title="${escaparHtml(detalle)}">${escaparHtml(detalle||'—')}</td>
+    <td class="f-todo${sitHistResenas[normaliza(r.ninera_nombre||'')] ? '' : ' f-vacio'}" data-rotulo="Reseñas de la niñera">${resena}</td>
   </tr>`;
 }
 const HIST_THEAD = `<tr><th>Fecha</th><th>Niñera</th><th>Familia</th><th>Horario</th><th>Horas</th><th>Cobro</th><th>Pago</th><th>Detalle</th><th>Reseña niñera</th></tr>`;
@@ -250,8 +252,8 @@ async function renderSitHistorialCustom({ liviana = false } = {}){
   const totalCobro = items.reduce((s,r)=>s+(Number(r.cobro_familia)||0),0);
   const totalPago = items.reduce((s,r)=>s+(Number(r.pago_ninera)||0),0);
   cont.innerHTML = `
-    <div class="helper" style="margin:8px 0;">${items.length} registro(s) · cobrado $${totalCobro.toLocaleString('es-UY')} · pagado $${totalPago.toLocaleString('es-UY')}</div>
-    <div class="tablewrap"><table class="asigtable"><thead>${HIST_THEAD}</thead>
+    <div class="helper" style="margin:8px 0;">${items.length} registro(s), cobro $${totalCobro.toLocaleString('es-UY')}, pago $${totalPago.toLocaleString('es-UY')}</div>
+    <div class="tablewrap"><table class="asigtable fichas"><thead>${HIST_THEAD}</thead>
     <tbody>${items.map(filaHistorialTr).join('')}</tbody></table></div>`;
 }
 /* ---- Exportar historial a PDF ----
@@ -382,7 +384,7 @@ async function generarVistaPreviaHistorialPDF(){
     <div class="tablewrap"><table class="asigtable" id="exphist-ajustes"><thead><tr><th>Fecha</th><th>Motivo</th><th>Monto</th><th>Estado</th></tr></thead>
     <tbody>${exphistAjustes.map(a=>`<tr><td>${new Date(a.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'short',year:'numeric'})}</td><td>${escaparHtml(a.motivo)}</td><td>${textoMontoAjuste(a.monto)}</td><td>${pendienteAjuste(a) ? 'Pendiente' : 'Ya aplicado'}</td></tr>`).join('')}</tbody></table></div>` : '';
   preview.innerHTML = `
-    <div class="helper" style="margin-bottom:8px;">${items.length} registro(s) · cobrado $${totalCobro.toLocaleString('es-UY')}</div>
+    <div class="helper" style="margin-bottom:8px;">${items.length} registro(s), cobro $${totalCobro.toLocaleString('es-UY')}</div>
     <div class="tablewrap" style="max-height:320px;overflow-y:auto;"><table class="asigtable">
       <thead><tr><th>Fecha</th><th>Niñera</th><th>Familia</th><th>Horario</th><th>Horas</th><th>Cobro</th><th>Detalle</th></tr></thead>
       <tbody>${items.map(r=>`<tr>
@@ -564,8 +566,8 @@ function renderSitHistorial(){
   const totalCobro = items.reduce((s,r)=>s+(Number(r.cobro_familia)||0),0);
   const totalPago = items.reduce((s,r)=>s+(Number(r.pago_ninera)||0),0);
   cont.innerHTML = `
-    <div class="helper" style="margin:8px 0;">${itemsMostrados.length} de ${items.length} registro(s)${cargadosLabel} · cobrado $${totalCobro.toLocaleString('es-UY')} · pagado $${totalPago.toLocaleString('es-UY')}</div>
-    <div class="tablewrap"><table class="asigtable"><thead>${HIST_THEAD}</thead>
+    <div class="helper" style="margin:8px 0;">${itemsMostrados.length} de ${items.length} registro(s)${cargadosLabel}, cobro $${totalCobro.toLocaleString('es-UY')}, pago $${totalPago.toLocaleString('es-UY')}</div>
+    <div class="tablewrap"><table class="asigtable fichas"><thead>${HIST_THEAD}</thead>
     <tbody>${itemsMostrados.map(filaHistorialTr).join('')}</tbody></table></div>
     ${botonMostrarMas}${botonMas}`;
 }
@@ -591,7 +593,7 @@ function registradoPorUsuario(){
 }
 function sitFormHTML(){
   return `
-    <h2>${sitEditId ? 'Editar registro' : 'Nuevo registro'}</h2>
+    <h2 style="margin-bottom:12px;padding-right:32px;">${sitEditId ? 'Editar registro' : 'Nuevo registro'}</h2>
     <div class="tiporow">
       <button type="button" class="tipobtn ${sitTipo==='sitting'?'selected':''}" id="sit-tipo-sitting" onclick="setSitTipo('sitting')">Sitting</button>
       <button type="button" class="tipobtn ${sitTipo==='traslado'?'selected':''}" id="sit-tipo-traslado" onclick="setSitTipo('traslado')">Traslado</button>
@@ -1300,7 +1302,8 @@ async function eliminarIncidente(id){
 async function renderIncidentesEnFicha(containerId, tipo, id, nombre){
   const cont = document.getElementById(containerId);
   if(!cont) return;
-  const { data } = await sb.from('incidentes').select('*').order('fecha', {ascending:false});
+  const { data, error } = await sb.from('incidentes').select('*').order('fecha', {ascending:false});
+  if(error){ const box = document.getElementById(containerId); if(box) box.innerHTML = '<div class="helper" style="margin:6px 0;">Incidentes: no se pudieron leer. Cerrá la ficha y abrila de nuevo.</div>'; return; }
   const key = normaliza(nombre||'');
   const propios = (data||[]).filter(i=>{
     if(tipo==='ninera') return (id && i.ninera_id===id) || (key && normaliza(i.ninera_nombre||'')===key);
@@ -1940,7 +1943,8 @@ async function guardarSitting(){
   let yaAvisadoDuplicado = false;
   if(!sitEditId){
     const existentes = await chequearRegistroExistenteMismoDia(nineraNombre, registro.familia_id, fecha, sitEditId);
-    if(existentes.length){
+    if(!existentes && !(await confirmarAccion('No se pudo revisar si este sitting ya está cargado. ¿Guardarlo igual?', 'Guardar igual'))) return;
+    if(existentes?.length){
       yaAvisadoDuplicado = true;
       const primero = existentes[0];
       const mensaje = existentes.length===1
@@ -2115,7 +2119,8 @@ async function aplicarEdicionGastoExtra(g, { concepto, monto, archivo }){
     if(g.cobrado || g.reintegrado) return { error:'<div class="warnbox">Ya se cobró o se reintegró: el monto no se cambia.</div>' };
     if(!(monto > 0)) return { error:'<div class="warnbox">El monto tiene que ser mayor a cero.</div>' };
     if(g.ajuste_id){
-      const { data: aj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).maybeSingle();
+      const { data: aj, error: eAj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).maybeSingle();
+      if(eAj) return { error: errBox(eAj) }; // sin saber si ya se usó, el monto no se toca (28/12/2026)
       if(aj && Number(aj.aplicado)) return { error:'<div class="warnbox">El saldo a favor de este gasto ya se usó en un cobro: el monto no se cambia.</div>' };
     }
     cambios.monto = monto;
@@ -2235,7 +2240,8 @@ async function quitarGastoExtra(gastoId, sitId){
   if(e0 || !g){ toast('No se encontró el gasto.', 'bad'); return; }
   if(g.cobrado || g.reintegrado){ toast('Ese gasto ya se cobró o se reintegró: no se puede quitar.', 'bad'); return; }
   if(g.ajuste_id){
-    const { data: aj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).single();
+    const { data: aj, error: eAj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).maybeSingle();
+    if(eAj){ toast('No se pudo quitar: '+motivoError(eAj), 'bad'); return; }
     if(aj && Number(aj.aplicado)){ toast('El saldo a favor de ese gasto ya se usó en un cobro: no se puede quitar.', 'bad'); return; }
   }
   const { error } = await sb.from('gastos_extra').delete().eq('id', gastoId);
@@ -2324,8 +2330,8 @@ async function cargarSitLista({ liviana = false } = {}){
   const cobrado = sitItems.reduce((s,r)=>s+(Number(r.cobro_familia)||0), 0);
   const pagado = sitItems.reduce((s,r)=>s+(Number(r.pago_ninera)||0), 0);
   summary.innerHTML = `
-    <div class="summarycard"><div class="statlabel">Cobrado en ${monthLabel(sitMes)}</div><div class="statnum" style="font-size:19px;margin-top:3px;">${plataFin(cobrado)}</div></div>
-    <div class="summarycard"><div class="statlabel">Pagado en ${monthLabel(sitMes)}</div><div class="statnum" style="font-size:19px;margin-top:3px;">${plataFin(pagado)}</div></div>
+    <div class="summarycard"><div class="statlabel">Facturado en sittings y traslados</div><div class="statnum" style="font-size:19px;margin-top:3px;">${plataFin(cobrado)}</div></div>
+    <div class="summarycard"><div class="statlabel">Pago a niñeras</div><div class="statnum" style="font-size:19px;margin-top:3px;">${plataFin(pagado)}</div></div>
     <div class="summarycard" style="border-left:3px solid var(--good);"><div class="statlabel">Margen</div><div class="statnum" style="font-size:19px;margin-top:3px;color:var(--good);">${plataFin(cobrado-pagado)}</div></div>
   `;
   renderSitListaTabla();
@@ -2361,14 +2367,14 @@ function renderSitListaTabla(){
   const hayMas = sitListaMostrar < sitItems.length;
   wrap.innerHTML = `
     <h2>Registros de ${monthLabel(sitMes)}</h2>
-    <div class="tablewrap"><table class="asigtable"><thead><tr><th>Fecha</th><th>Tipo</th><th>Familia</th><th>Niñera</th><th>Cobro</th><th>Pago</th><th>Margen</th><th></th></tr></thead>
+    <div class="tablewrap"><table class="asigtable fichas"><thead><tr><th>Fecha</th><th>Tipo</th><th>Familia</th><th>Niñera</th><th>Cobro</th><th>Pago</th><th>Margen</th><th></th></tr></thead>
     <tbody>${itemsMostrados.map(r=>{
       const margen = (Number(r.cobro_familia)||0) - (Number(r.pago_ninera)||0);
       const fechaFmt = r.fecha ? new Date(r.fecha+'T00:00:00').toLocaleDateString('es-UY',{day:'2-digit',month:'short'}) : '—';
       // La fila se toca para editar, como en el historial (25/10/2026): en el celular la tabla
       // es más ancha que la pantalla y el botón "Editar" quedaba fuera de la vista, así que no
       // se podía cancelar un traslado sin deslizar la tabla al costado.
-      return `<tr style="cursor:pointer;" onclick="abrirModalSitForm(${argJs(r.id)})" title="Tocar para editar"><td>${fechaFmt}</td><td><span class="badge ${r.tipo==='sitting'?'brand':'warn'}" style="font-size:10px;padding:2px 8px;">${r.tipo==='sitting'?'Sitting':'Traslado'}</span></td><td>${escaparHtml(r.familia_nombre)}${r.cancelado?' <span class="badge warn" style="font-size:9.5px;padding:2px 6px;">Cancelado</span>':''}</td><td>${escaparHtml(r.ninera_nombre)}</td><td>${plataFin(r.cobro_familia)}${sitGastosFamiliaPorRegistro[r.id] ? `<div class="helper sit-total-fila" style="margin:2px 0 0;white-space:nowrap;">+ gastos ${plataFin(sitGastosFamiliaPorRegistro[r.id])} = ${plataFin((Number(r.cobro_familia)||0)+sitGastosFamiliaPorRegistro[r.id])}</div>` : ''}</td><td>${plataFin(r.pago_ninera)}</td><td class="${margen>=0?'margenpos':'margenneg'}">${plataFin(margen)}</td><td onclick="event.stopPropagation()"><div class="tablecell-btns"><button class="smallbtn" onclick="abrirModalSitForm(${argJs(r.id)})">Editar</button><button class="smallbtn" onclick="abrirModalIncidente(${argJs({sitting_id:r.id, ninera_id:r.ninera_id, ninera_nombre:r.ninera_nombre, familia_id:r.familia_id, familia_nombre:r.familia_nombre, fecha:r.fecha})})">Incidente</button><button class="smallbtn danger" onclick="conGuardado(this, ()=>eliminarSitting(${argJs(r.id)}))">Eliminar</button></div></td></tr>`;
+      return `<tr style="cursor:pointer;" onclick="abrirModalSitForm(${argJs(r.id)})" title="Tocar para editar"><td class="f-fecha">${fechaFmt}</td><td class="f-der"><span class="badge ${r.tipo==='sitting'?'brand':'warn'}" style="font-size:10px;padding:2px 8px;">${r.tipo==='sitting'?'Sitting':'Traslado'}</span></td><td class="f-fam">${escaparHtml(r.familia_nombre)}${r.cancelado?' <span class="badge warn" style="font-size:9.5px;padding:2px 6px;">Cancelado</span>':''}</td><td class="f-nin">${escaparHtml(r.ninera_nombre)}</td><td class="f-dato" data-rotulo="Cobro">${plataFin(r.cobro_familia)}${sitGastosFamiliaPorRegistro[r.id] ? `<div class="helper sit-total-fila" style="margin:2px 0 0;white-space:nowrap;">+ gastos ${plataFin(sitGastosFamiliaPorRegistro[r.id])} = ${plataFin((Number(r.cobro_familia)||0)+sitGastosFamiliaPorRegistro[r.id])}</div>` : ''}</td><td class="f-dato" data-rotulo="Pago">${plataFin(r.pago_ninera)}</td><td class="f-dato ${margen>=0?'margenpos':'margenneg'}" data-rotulo="Margen">${plataFin(margen)}</td><td class="f-todo" onclick="event.stopPropagation()"><div class="tablecell-btns"><button class="smallbtn" onclick="abrirModalSitForm(${argJs(r.id)})">Editar</button><button class="smallbtn" onclick="abrirModalIncidente(${argJs({sitting_id:r.id, ninera_id:r.ninera_id, ninera_nombre:r.ninera_nombre, familia_id:r.familia_id, familia_nombre:r.familia_nombre, fecha:r.fecha})})">Incidente</button><button class="smallbtn danger" onclick="conGuardado(this, ()=>eliminarSitting(${argJs(r.id)}))">Eliminar</button></div></td></tr>`;
     }).join('')}</tbody></table></div>
     ${hayMas ? `<button class="smallbtn" onclick="sitListaMostrar+=15;renderSitListaTabla();" style="margin-top:10px;">Mostrar más</button>` : ''}
   `;

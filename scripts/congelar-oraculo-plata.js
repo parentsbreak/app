@@ -22,7 +22,7 @@ const DESTINO = path.join(RAIZ, 'tests', 'support', 'oraculo-plata.js');
 const FUNCIONES = {
   'js/agenda.js': ['agendaMinutos'],
   'js/core.js': ['gastoACargoFamilia', 'redondearMonto', 'redondearPago', 'redondearCobro', 'asignacionVigenteEn',
-    'asignacionTerminada', 'redondearMinutosCobro', 'familiaRedondeaFin', 'cruceMedianocheMalMarcado', 'horasSitting', 'efectoVariantes', 'aplicarVariantes',
+    'asignacionTerminada', 'redondearMinutosCobro', 'familiaRedondeaFin', 'cruceMedianocheMalMarcado', 'horasSitting', 'efectoVariantes', 'aplicarVariantes', 'precioDiaConVariantes',
     'precioHoraNinera'],
   'js/sittings.js': ['precioSegunHorario'],
   'js/finanzas.js': ['construirEsTrabajoFijo', 'filtrarFijosSemanaIncompleta', 'resumenFinancieroMes',

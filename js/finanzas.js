@@ -3,7 +3,7 @@ let finMes = null;
 async function renderFinanzas(cont){
   finMes = finMes || currentMonthStr();
   cont.innerHTML = moduloHeader('Finanzas') + `
-    <div class="helper">Ingresos y pagos a niñeras vienen automáticos desde Sittings &amp; traslados. El resultado del mes se calcula sobre lo facturado (lo que se trabajó), aunque todavía no se haya cobrado; lo cobrado se muestra aparte como la plata que ya entró. Los demás gastos del negocio (alquiler, insumos, etc.) se cargan acá a mano. Los cobros se pueden conciliar subiendo el extracto de Itaú, más abajo.</div>
+    <div class="helper">Los cobros y los pagos a niñeras salen solos de Sittings &amp; traslados. Acá se cargan los demás gastos (alquiler, insumos).</div>
     <div class="mesbar">
       <div class="mesnav">
         <button onclick="cambiarFinMesRel(-1)" aria-label="Mes anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
