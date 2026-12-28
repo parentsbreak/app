@@ -163,7 +163,7 @@ test.describe('cambios de un solo día sobre el previsto', () => {
     await page.locator('#editmodal button', { hasText: 'Guardar el cambio de este día' }).click();
     await expect(page.locator('#editmodal')).toHaveCount(0);
     const [cambio] = escrituras(e, 'sittings_traslados', 'PATCH');
-    expect(cambio.params).toEqual({ id: `eq.${P.lun5}` });
+    expect(cambio.params).toEqual({ id: `eq.${P.lun5}`, cobrado: 'eq.false', pagado: 'eq.false', select: 'id' });
     expect(cambio.cuerpo).toMatchObject({ hora_inicio: '16:00', hora_fin: '20:00', cobro_familia: 1520, pago_ninera: 1000, generado_automatico: false });
     expect(escrituras(e, 'sittings_traslados', 'POST')).toEqual([]);
     verificarLimpio(e);

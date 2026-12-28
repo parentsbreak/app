@@ -33,10 +33,7 @@ Reglas en la sección 8 de `docs/fase1/reglas-del-negocio.md`. Las cuentas, el l
   sesión puede ponerse el mail del celular de otra persona, que recibiría `celular_en_uso`. Vale también para las niñeras.
 - `ninera-cuenta` da 500 con una contraseña de más de 72 bytes: sumarle el tope, como en `familia-cuenta`.
 - `registrar_error` rechaza a una madre: sumar la puerta 'familia' (migración) y llamar a `iniciarRegistroErrores` en `familia/js/base.js`.
-- `descargarCSV` (js/postulantes.js): un texto que empieza con `=`, `+`, `-` o `@` Excel lo toma como fórmula, y ahora la ruta de un traslado la escribe la madre.
 - App de madres con el almacenamiento del navegador bloqueado: queda en "Cargando…" (`familia/js/base.js`; mirar también `ninera/`).
-- Panel: un aviso de `toast()` con un modal abierto queda detrás del fondo oscuro (`.toaststack` z-index 200, `.confirmoverlay` 300). En un celular bajo casi no se ve.
-- Los avisos de `toast()` (panel y niñeras; en `familia/` ya está) no los lee un lector de pantalla: les falta `role="status"` en `js/comun.js`.
 - Inicio nuevo de niñeras (27/12/2026, PR 156 y 157), para probar en el iPhone real: deslizar el botón grande (que no baje la página), los dos toques que preguntan y VoiceOver.
 - Todo registro nuevo con su familia vinculada, y vincular los viejos con OK de Diego: sin eso la madre no vería todos sus sittings.
 - Antes de guardar datos de chicos y de salud cargados por la madre: revisar la Ley 18.331 con un abogado.
@@ -106,8 +103,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
 - Etapa 6 (01/11/2026): quedan líneas viejas con "·" (la cabecera del modal de la solicitud, entre otras); un PR de limpieza de textos.
   El botón del modal de la Agenda sigue diciendo "Cancelar solicitud" (la tarjeta de Hoy dice "Cancelar el pedido").
 - Etapa 6 (01/11/2026): `chequearDobleReservaDB` (core.js) lee toda `asignaciones` en cada asignación.
-- Etapa 6 (01/11/2026): la pantalla "Asignar" puede precargar $0 si la hora de fin deja las horas
-  en null; `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo.
+- Etapa 6 (01/11/2026): `plantillaACorchetes` confunde `[madre]` y `[niñera]` si valen lo mismo.
 - Etapa 5 (02/11/2026): un ticket que se cierra sin pasar a la Agenda queda `borrador` y no se puede retomar. Propuesta: "Pedidos sin
   terminar" en "Pegar WhatsApp".
 - Etapa 5 (02/11/2026): si el modelo marca cambio / cancelación y era un pedido nuevo, no hay salida. Propuesta: botón "Es un pedido
@@ -209,10 +205,7 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
 - `asignaciones.cobro_hora` se guarda pero solo `sospechasDelMes` la usa (`pago_hora` ya manda en los días
   del fijo desde el 31/10/2026): decidir una sola fuente del cobro del fijo.
 - Precio por niñera (31/10/2026): `familias.pago_hora` en 0 o negativo da pago 0 en la base y null (sin
-  pago) en la app; unificar. "Fue otra" (Cierre de los fijos, `guardarReemplazoAuto`) actualiza sin la
-  condición `.eq('pagado', false)`.
-- `registrarSittingFijoDeHoy` con un previsto ya creado y "Otra hora" pisan cobro y pago sin variantes pero
-  dejan `precio_variantes` como estaba (31/10/2026).
+  pago) en la app; unificar.
 - `reescribirZonasConTexto` / `refrescarTrasCambioDeZonas` (core.js, 27/10/2026): al corregir una zona
   hace un UPDATE por ficha en un loop (cada evento vuelve por Realtime); conviene una sola escritura.
 - Niñeras baja toda la historia de `sittings_traslados` en cada recarga (`cargarUtilizacionNinieras`,
@@ -257,9 +250,6 @@ El repo pasó a la organización `parentsbreak` con el nombre `app` (plan y SQL 
 - Probar la conciliación de punta a punta con el extracto de un mes ya cerrado.
 
 ## Funciones nuevas pedidas
-- Login (31/10/2026, Diego): sin ninguna passkey en el dispositivo, "Entrar con Face ID / Touch ID"
-  muestra "Ocurrió un error inesperado". Tiene que decir algo claro, tipo "Todavía no activaste Face ID
-  en este dispositivo: entrá con mail y contraseña" (`entrarConPasskey`, auth.js).
 - Guía "Cómo se hace" dentro de la app (13/10/2026), BAJA PRIORIDAD (20/10/2026: saben hacer
   todo, el problema es el tiempo; priorizar que las tareas sean más rápidas): guía de uso que
   incluya cómo activar Face ID / Touch ID (una passkey por dispositivo, en Safari).

@@ -240,7 +240,7 @@ async function cargarUtilizacionNinieras(){
       if(k){ mapa[k] ||= { sitting:0, traslado:0 }; mapa[k][r.tipo==='traslado' ? 'traslado' : 'sitting']++; }
     }
     const k = normaliza(r.ninera_nombre||'');
-    if(!k || !r.fecha) return;
+    if(!k || !r.fecha || r.cancelado) return; // un sitting que no se hizo no es actividad (28/12/2026)
     if(r.fecha >= desde30){
       if(!porNinera[k]) porNinera[k] = {nombre:r.ninera_nombre, cant:0};
       porNinera[k].cant += 1;

@@ -73,7 +73,8 @@ function cambiarAgendaRango(delta){
 }
 function waLink(telefono, mensaje){
   let tel = (telefono||'').replace(/[^0-9]/g,'');
-  if(!tel) return '#';
+  // Sin celular cargado, WhatsApp deja elegir el contacto (28/12/2026): antes el botón abría el panel de nuevo en otra pestaña.
+  if(!tel) return `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
   if(!tel.startsWith('598')) tel = '598'+tel.replace(/^0+/,'');
   return `https://wa.me/${tel}?text=${encodeURIComponent(mensaje)}`;
 }
@@ -223,13 +224,15 @@ async function cargarAgendaSolicitudes(){
   const desde = agendaAncla, hasta = sumarDiasISO(agendaAncla, n-1);
 
   await esperarConfigFijos();
-  const [{data:sols, error}, {data:asigs}, {data:registros}, pausas] = await Promise.all([
+  const [{data:sols, error: e1}, {data:asigs, error: e2}, {data:registros, error: e3}, pausas] = await Promise.all([
     sb.from('solicitudes').select('*, solicitud_ninieras(*)').gte('fecha', desde).lte('fecha', hasta).order('hora_inicio', {ascending:true}),
     sb.from('asignaciones').select('*, familias(nombre)'),
     sb.from('sittings_traslados').select('*').gte('fecha', desde).lte('fecha', hasta),
     cargarPausasFijos(),
   ]);
-  if(error){ if(wrap) wrap.innerHTML = errBox(error); return; }
+  // Las tres lecturas (28/12/2026): sin los fijos la semana parecía libre y sin los registros se ofrecía cargar de nuevo un día ya cargado.
+  const error = e1 || e2 || e3;
+  if(error){ if(wrap) wrap.innerHTML = errBox(error) + '<button class="btn" onclick="cargarAgendaSolicitudes()">Probar de nuevo</button>'; return; }
   agendaPausas = pausas;
   // Fijos automáticos (06/10/2026): el día de un fijo ya cargado como "previsto" se sigue
   // dibujando como la tarjeta del fijo (con lo previsto adentro), no como un registro.
@@ -1167,7 +1170,7 @@ function onAgendaNineraSel(pagoSugerido){
   const pagoInput = document.getElementById('agenda-asignar-pago');
   if(!wrap || !pagoInput) return;
   wrap.style.display = '';
-  if(!pagoInput.dataset.tocadoManual){ pagoInput.value = pagoSugerido; marcarCampoSugerido('agenda-asignar-pago'); }
+  if(!pagoInput.dataset.tocadoManual){ pagoInput.value = pagoSugerido || ''; marcarCampoSugerido('agenda-asignar-pago'); }
   // Si no se pudieron leer los precios, el sugerido va con la tarifa: a la vista, con el nombre de la elegida.
   const aviso = document.getElementById('agenda-asignar-precio-aviso');
   const sel = document.querySelector('input[name="agenda-asignar-ninera"]:checked');
@@ -1222,6 +1225,8 @@ async function asignarNineraAlPedido({ s, ninera, familia, pago, snIdApp = null,
   const campoDireccion = document.getElementById('agenda-asignar-direccion');
   const direccion = campoDireccion ? campoDireccion.value.trim() : null;
   if(campoDireccion && !direccion){ aviso('<div class="warnbox">Falta la dirección de la familia. Escribila para asignar: la niñera la ve cuando queda confirmada.</div>'); return false; }
+  // Sin tarifa ni precio ofrecido el campo arranca vacío (28/12/2026): antes decía 0 y se guardaba un sitting sin pago sin que nadie lo viera.
+  if(document.getElementById('agenda-asignar-pago')?.value.trim() === '' && (s.tipo==='traslado' || s.hora_fin)){ aviso('<div class="warnbox">Falta el pago a la niñera. Si no se le paga, escribí 0.</div>'); return false; }
   // La doble reserva se mira en la base, no en lo que tiene cargado la Agenda: "Asignar" también se abre desde
   // Hoy (Pedidos en curso), donde la Agenda no está cargada y el chequeo pasaba sin mirar nada (revisión de la
   // tarea 6.4, 01/11/2026). Además ve los registros y los fijos de ese día, no solo los pedidos confirmados.
@@ -1678,12 +1683,13 @@ async function registrarSittingFijoDeHoy(id){
   if(prev){
     // Día ya previsto: se corrige esa misma fila y deja de ser automática (el proceso no
     // la vuelve a recalcular). Sigue "prevista" hasta que llegue el día.
-    const { error } = await sb.from('sittings_traslados').update({
+    const { data: hechas, error } = await sb.from('sittings_traslados').update({
       hora_inicio: horaIni, hora_fin: horaFin, termina_dia_siguiente: cruza,
-      cobro_familia: cobro, pago_ninera: pago, generado_automatico: false,
+      ...precioDiaConVariantes(prev, cobro, pago), generado_automatico: false,
       registrado_por: registradoPorUsuario(),
-    }).eq('id', prev.id);
+    }).eq('id', prev.id).eq('cobrado', false).eq('pagado', false).select('id');
     if(error){ if(warn) warn.innerHTML = errBox(error); return; }
+    if(!hechas?.length){ if(warn) warn.innerHTML = '<div class="warnbox">No se guardó: ese día ya está marcado como cobrado o pagado, o alguien lo borró. Miralo en Sittings &amp; traslados.</div>'; return; }
     cerrarModal();
     await cargarAgendaSolicitudes();
     toast('Listo: ese día queda con el horario nuevo.');
@@ -2267,11 +2273,13 @@ async function alinearRegistroDeHoy(asigId, aHoy, motivoCancelado, {noCancelar=f
 async function revisarPrevistosEditadosFueraDelFijo(asigIds){
   if(!fijosAutomaticosActivos || !asigIds || !asigIds.length) return;
   const hoy = todayISO();
-  const [{data:filas}, {data:asigs}, pausas] = await Promise.all([
+  const [{data:filas, error: e1}, {data:asigs, error: e2}, pausas] = await Promise.all([
     sb.from('sittings_traslados').select('*').in('asignacion_id', asigIds).eq('estado', 'previsto').eq('generado_automatico', false).gt('fecha', hoy).order('fecha'),
     sb.from('asignaciones').select('*').in('id', asigIds),
     cargarPausasFijos(),
   ]);
+  // Sin los fijos, todos los días parecían sobrar y se ofrecía borrarlos (28/12/2026).
+  if(e1 || e2){ toast('El fijo se guardó, pero no se pudo revisar si quedaron días cambiados a mano. Miralos en la Agenda.', 'bad'); return; }
   const fuera = (filas||[]).filter(r=>{
     const a = (asigs||[]).find(x=>x.id===r.asignacion_id);
     return !a || !asignacionVigenteEn(a, r.fecha) || !(a.dias||[]).includes(diaSemanaDeISO(r.fecha)) || fijoPausadoEn(pausas, a.id, r.fecha);

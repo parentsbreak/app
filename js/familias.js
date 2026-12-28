@@ -118,15 +118,17 @@ async function cargarFamilias(){
   if(!cont) return; // se puede llamar desde otra pantalla (ej. al quitar una asignación fija desde Agenda) — sin esto, rompía ahí.
   cont.innerHTML = '<div class="empty"><span class="spinner dark"></span> Cargando…</div>';
   const necesitaNinieras = !ninierasItems.length;
-  const [{data:familias, error}, {data:asignaciones}, {data:sittings}, {data:resenas}, ninierasRes, pausas] = await Promise.all([
+  const [{data:familias, error: e1}, {data:asignaciones, error: e2}, {data:sittings, error: e3}, {data:resenas}, ninierasRes, pausas] = await Promise.all([
     sb.from('familias').select('*, hijos_familia(*)').order('nombre'),
     sb.from('asignaciones').select('*'),
     leerTodasLasFilas(()=>sinPrevistos(sb.from('sittings_traslados').select('familia_nombre,ninera_nombre,fecha')).order('id')),
     sb.from('resenas_ninieras').select('ninera_nombre,puntuacion'),
-    necesitaNinieras ? sb.from('ninieras').select('id,nombre') : Promise.resolve({data:null}), // con el id: el fijo guarda ninera_id (auditoría 21/10/2026)
+    necesitaNinieras ? sb.from('ninieras').select('id,nombre').eq('activa', true) : Promise.resolve({data:null}), // con el id: el fijo guarda ninera_id (auditoría 21/10/2026)
     cargarPausasFijos(),
   ]);
-  if(error){ cont.innerHTML = errBox(error); return; }
+  // También los fijos y los sittings (28/12/2026): sin ellos ninguna familia tenía fijos y todas parecían inactivas.
+  const error = e1 || e2 || e3;
+  if(error){ cont.innerHTML = errBox(error) + '<button class="btn" onclick="cargarFamilias()">Probar de nuevo</button>'; return; }
   famPausas = pausas || [];
   if(necesitaNinieras && ninierasRes?.data) ninierasItems = ninierasRes.data;
   famResenaPorNinera = {};
@@ -723,7 +725,13 @@ async function addAsignacion(famId){
   if(!(await avisarSiFijoDuplicado({ familia_id: famId, ninera_nombre: nombre, dias, vigente_desde: document.getElementById('asig-desde-'+famId)?.value || todayISO() }))) return;
   const choque = await chequearFijoNuevoContraTodo(nombre, dias, hi||null, hf||null);
   if(!(await avisarSiDobleReserva(choque, nombre, 'Asignar igual'))) return;
-  const ninera = (ninierasItems||[]).find(n=>normaliza(n.nombre)===normaliza(nombre));
+  let ninera = (ninierasItems||[]).find(n=>normaliza(n.nombre)===normaliza(nombre));
+  // Escrita a mano y fuera de la lista de activas (28/12/2026): si es una inactiva, el fijo quedaba sin vínculo con su ficha.
+  if(!ninera){
+    const { data: inactivas, error: eIn } = await sb.from('ninieras').select('id,nombre').eq('activa', false);
+    if(eIn){ toast('No se pudo agregar: '+motivoError(eIn),'bad'); return; }
+    if((inactivas||[]).some(n=>normaliza(n.nombre)===normaliza(nombre))){ toast(`${nombre} está inactiva. Activala de nuevo en Niñeras, abajo de todo, y después armá el fijo.`, 'bad'); return; }
+  }
   const asig = { familia_id:famId, ninera_nombre:nombre, ninera_id: ninera?.id || null, dias,
     hora_inicio:leerHora('asig-horaini-'+famId)||null, hora_fin:leerHora('asig-horafin-'+famId)||null,
     tipo: tipoNuevo, ...precio,

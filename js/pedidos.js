@@ -1956,7 +1956,7 @@ async function abrirAsignarPedido(solicitudId, snId){
     <div class="helper pedido-resumen">${escaparHtml(resumenPedidoTexto({ ...s, familia_nombre: familia?.nombre || s.familia_nombre }))}</div>
     <div class="asignar-ninera"><b>${escaparHtml(nombre)}</b></div>
     ${abierto ? `${estadoNinera}
-      <div class="field"><label for="agenda-asignar-pago">Pago a la niñera</label><div class="moneyfield"><input type="number" id="agenda-asignar-pago" value="${escaparHtml(String(pago))}"></div>
+      <div class="field"><label for="agenda-asignar-pago">Pago a la niñera</label><div class="moneyfield"><input type="number" id="agenda-asignar-pago" value="${escaparHtml(String(pago || ''))}"></div>
         ${ayudaPago ? `<div class="helper">${escaparHtml(ayudaPago)}</div>` : ''}</div>
       ${pideDireccion ? campoDireccionAsignar() : ''}
       <div id="asignar-guia-aviso"></div>

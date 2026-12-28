@@ -405,7 +405,8 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 .spinner.dark{border-color:var(--line);border-top-color:var(--accent);}
 @keyframes spin{to{transform:rotate(360deg);}}
 @media (max-width:760px){.loginstage{grid-template-columns:1fr;grid-template-rows:auto 1fr;}.loginbrand{padding:36px 28px;min-height:180px;}.loginbrand h1{font-size:22px;}.loginbrand p{display:none;}.loginformside{padding:28px;}.loginwrap{margin:0;}}
-.toaststack{position:fixed;top:18px;right:18px;z-index:200;display:flex;flex-direction:column;gap:10px;}
+/* Por encima de las ventanas (.confirmoverlay, 300): el aviso de un error al guardar quedaba tapado (28/12/2026). */
+.toaststack{position:fixed;top:18px;right:18px;z-index:400;display:flex;flex-direction:column;gap:10px;}
 #aviso-volviste{position:fixed;top:0;left:0;right:0;z-index:210;background:var(--accent);color:#fff;padding:10px 16px;display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;flex-wrap:wrap;box-shadow:0 2px 10px rgba(0,0,0,.15);}
 #aviso-volviste button{background:#fff;color:var(--accent);border:none;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer;font-size:12.5px;}
 #aviso-volviste .aviso-volviste-cerrar{background:none;color:#fff;font-weight:400;padding:2px 6px;font-size:15px;}
@@ -677,6 +678,7 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 @media print{.subnav,.actions,.backbtn,button{display:none !important;}}
 @media (max-width:540px){
   .toaststack{top:auto;bottom:14px;right:14px;left:14px;}
+  body:has(.confirmoverlay.show) .toaststack{top:max(14px, env(safe-area-inset-top));bottom:auto;} /* abajo taparía los botones de la ventana */
   .toast{max-width:none;font-size:16px;padding:16px 18px;}
 }
 </style>
@@ -699,21 +701,21 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
      el orden de los scripts es el mismo de siempre: primero esta librería, después comun.js
      (26/10/2026: helpers que comparte con la app de niñeras, ninera/index.html) y core.js. -->
 <script src="vendor/supabase-js-2.117.2.umd.js"></script>
-<script src="js/comun.js?v=d6488810"></script>
-<script src="js/core.js?v=1ab6799e"></script>
-<script src="js/auth.js?v=2eebf6b9"></script>
-<script src="js/app-shell.js?v=7111118c"></script>
+<script src="js/comun.js?v=5eae16be"></script>
+<script src="js/core.js?v=272a46da"></script>
+<script src="js/auth.js?v=7decbe77"></script>
+<script src="js/app-shell.js?v=18f80852"></script>
 <script src="js/finanzas.js?v=11692a65"></script>
 <script src="js/juguetes.js?v=99e5d9a0"></script>
-<script src="js/agenda.js?v=319711e4"></script>
+<script src="js/agenda.js?v=89cb2a25"></script>
 <script src="js/contratos.js?v=4d34018b"></script>
 <script src="js/marketing.js?v=7098be02"></script>
-<script src="js/postulantes.js?v=d6a64e93"></script>
-<script src="js/ninieras.js?v=470c1537"></script>
-<script src="js/familias.js?v=fb609167"></script>
-<script src="js/sittings.js?v=014cbd3f"></script>
-<script src="js/intermediaciones.js?v=a7b066c7"></script>
-<script src="js/pedidos.js?v=d70cb2cc"></script>
+<script src="js/postulantes.js?v=4eeae887"></script>
+<script src="js/ninieras.js?v=755b33d8"></script>
+<script src="js/familias.js?v=8334480c"></script>
+<script src="js/sittings.js?v=7286832f"></script>
+<script src="js/intermediaciones.js?v=494f2b8b"></script>
+<script src="js/pedidos.js?v=79ac58cc"></script>
 <script src="js/bootstrap.js?v=0ad33953"></script>
 </body>
 </html>

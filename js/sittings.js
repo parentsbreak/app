@@ -1300,7 +1300,8 @@ async function eliminarIncidente(id){
 async function renderIncidentesEnFicha(containerId, tipo, id, nombre){
   const cont = document.getElementById(containerId);
   if(!cont) return;
-  const { data } = await sb.from('incidentes').select('*').order('fecha', {ascending:false});
+  const { data, error } = await sb.from('incidentes').select('*').order('fecha', {ascending:false});
+  if(error){ const box = document.getElementById(containerId); if(box) box.innerHTML = '<div class="helper" style="margin:6px 0;">Incidentes: no se pudieron leer. Cerrá la ficha y abrila de nuevo.</div>'; return; }
   const key = normaliza(nombre||'');
   const propios = (data||[]).filter(i=>{
     if(tipo==='ninera') return (id && i.ninera_id===id) || (key && normaliza(i.ninera_nombre||'')===key);
@@ -1940,7 +1941,8 @@ async function guardarSitting(){
   let yaAvisadoDuplicado = false;
   if(!sitEditId){
     const existentes = await chequearRegistroExistenteMismoDia(nineraNombre, registro.familia_id, fecha, sitEditId);
-    if(existentes.length){
+    if(!existentes && !(await confirmarAccion('No se pudo revisar si este sitting ya está cargado. ¿Guardarlo igual?', 'Guardar igual'))) return;
+    if(existentes?.length){
       yaAvisadoDuplicado = true;
       const primero = existentes[0];
       const mensaje = existentes.length===1
@@ -2115,7 +2117,8 @@ async function aplicarEdicionGastoExtra(g, { concepto, monto, archivo }){
     if(g.cobrado || g.reintegrado) return { error:'<div class="warnbox">Ya se cobró o se reintegró: el monto no se cambia.</div>' };
     if(!(monto > 0)) return { error:'<div class="warnbox">El monto tiene que ser mayor a cero.</div>' };
     if(g.ajuste_id){
-      const { data: aj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).maybeSingle();
+      const { data: aj, error: eAj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).maybeSingle();
+      if(eAj) return { error: errBox(eAj) }; // sin saber si ya se usó, el monto no se toca (28/12/2026)
       if(aj && Number(aj.aplicado)) return { error:'<div class="warnbox">El saldo a favor de este gasto ya se usó en un cobro: el monto no se cambia.</div>' };
     }
     cambios.monto = monto;
@@ -2235,7 +2238,8 @@ async function quitarGastoExtra(gastoId, sitId){
   if(e0 || !g){ toast('No se encontró el gasto.', 'bad'); return; }
   if(g.cobrado || g.reintegrado){ toast('Ese gasto ya se cobró o se reintegró: no se puede quitar.', 'bad'); return; }
   if(g.ajuste_id){
-    const { data: aj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).single();
+    const { data: aj, error: eAj } = await sb.from('ajustes_saldo').select('aplicado').eq('id', g.ajuste_id).maybeSingle();
+    if(eAj){ toast('No se pudo quitar: '+motivoError(eAj), 'bad'); return; }
     if(aj && Number(aj.aplicado)){ toast('El saldo a favor de ese gasto ya se usó en un cobro: no se puede quitar.', 'bad'); return; }
   }
   const { error } = await sb.from('gastos_extra').delete().eq('id', gastoId);

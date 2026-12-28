@@ -245,7 +245,7 @@ async function entrarConPasskey(){
   if(error){
     if(btn){ btn.disabled = false; document.getElementById('passkeybtn-label').textContent = 'Entrar con Face ID / Touch ID'; }
     const warn = document.getElementById('loginwarn');
-    if(warn) warn.innerHTML = `<div class="warnbox">No se pudo entrar con Face ID / Touch ID en este dispositivo — entrá con mail y contraseña de abajo (te va a volver a pedir la confirmación igual).</div>`;
+    if(warn) warn.innerHTML = `<div class="warnbox">No se pudo entrar con Face ID / Touch ID. Puede que todavía no lo hayas activado en este dispositivo: entrá con mail y contraseña, y ahí te pide activarlo.</div>`;
     return;
   }
   // Face ID ya cumple el requisito de biometría, pero si esta cuenta tiene pendiente un

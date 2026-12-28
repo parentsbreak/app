@@ -116,7 +116,8 @@ paths:
   una fecha). Efectos: sumar, total fijo o porcentaje; de cada lado primero el total, después los
   porcentajes y al final las sumas, sin centavos (`aplicarVariantes`, core.js; en la base,
   `precio_con_variantes`). Los campos de cobro y pago del registro son la base; se guarda con las
-  variantes y en `precio_variantes` la base y cuáles se aplicaron, copiadas tal cual.
+  variantes y en `precio_variantes` la base y cuáles se aplicaron, copiadas tal cual. Si un día
+  con variantes cambia de horario, se vuelven a aplicar sobre el precio nuevo (`precioDiaConVariantes`, core.js, 28/12/2026).
 - Precio por niñera (31/10/2026, respuestas de Diego): `precios_ninera_familia`, un pago por hora por par
   familia + niñera (la familia paga siempre su tarifa). El pago por hora sale de `precioHoraNinera` (core.js;
   en la base `pago_hora_ninera` y `generar_previstos_fijos`): el del fijo (`asignaciones.pago_hora` > 0, solo
