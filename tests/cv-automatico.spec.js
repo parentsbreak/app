@@ -718,6 +718,8 @@ test.describe('"Ver su ficha" desde el CV', () => {
     await expect(campo(page, 'diferenciales')).toBeHidden();
     await caja.evaluate(b => { b.scrollTop = b.scrollHeight; });
     await expect(boton(page)).toBeInViewport({ ratio: 1 });
+    // A todo el ancho: el texto de la ficha no asoma al costado del botón (29/12/2026).
+    expect((await boton(page).boundingBox()).width).toBeGreaterThanOrEqual((await ficha(page).boundingBox()).width - 1);
     await boton(page).click();
     await expect(campo(page, 'diferenciales')).toHaveValue('Le encanta leer cuentos');
     expect((await campo(page, 'diferenciales').boundingBox()).height).toBeGreaterThan(40);
