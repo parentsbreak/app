@@ -321,7 +321,7 @@ paths:
 - `tests/cv-automatico.spec.js` (01/11/2026): el CV de la niñera: precarga, edad calculada, líneas vacías sin hueco, tamaño de la letra
   (7, 6 que llenan, 3), no entra, sin foto y foto que no carga, subida (PNG de 1080×1920) y guardado exactos, lo que nunca aparece,
   Compartir / Descargar, regenerar borra el anterior, fallas, doble toque, CV viejo, base sin migrar, escape, "Perfiles para la madre",
-  390 y 1280 px. El simulador: `abrirApp(..., { baseSinMigrar: 'cv' })` (sin `cv_datos` ni `cv_generado_con`), storage responde con
+  "Acomodar la foto" (arrastrar, agrandar, centrar, encuadre de otra foto, sin conexión), 390 y 1280 px. El simulador: `abrirApp(..., { baseSinMigrar: 'cv' })` (sin `cv_datos` ni `cv_generado_con`), storage responde con
   CORS y `estado.imagenStorage` cambia la imagen que baja, y cada subida anota `bytes`. En la base: `supabase/pruebas/cv_automatico.sql`
   y el DESHACER con datos en `supabase/pruebas/deshacer/20261104_cv_automatico*.sql`.
 - `tests/pdf-detalle.spec.js` (03/11/2026): el Detalle del PDF de la familia sin las notas del sistema (cada una sola y con

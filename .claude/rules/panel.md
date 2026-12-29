@@ -29,6 +29,8 @@ paths:
   `cv_generado_con` (nombre, foto y líneas dibujadas) y borra el anterior; si falla la base, borra lo subido. `motivoCvViejo` compara
   `cv_generado_con` con lo de hoy (para un CV de Canva, solo el cumpleaños). Una foto que no carga no deja generar. "Compartir" usa
   `navigator.share` con el archivo ya bajado antes del toque (el iPhone no deja esperar entre el toque y el menú); sin eso, "Descargar".
+  "Acomodar la foto" (29/12/2026) mueve y agranda la foto dentro del círculo con Cropper.js (`vendor/`, se carga al tocar el botón) y
+  guarda `cv_datos.encuadre` { foto, x, y, lado }, en partes de la foto; vale solo para esa foto. No cambia `ninieras.foto`.
 - Login del panel con cuenta de niñera (26/10/2026): `login()` consulta `es_usuaria_autorizada()`;
   solo si devuelve exactamente `false` mira `ninera_actual()` y cierra la sesión local: si es
   niñera, muestra el link a `ninera/`; si no, que la cuenta no tiene acceso

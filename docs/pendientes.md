@@ -67,7 +67,7 @@ provisorios para las dueñas están en `textos-provisorios.md`.
   "Niñera (práctica)"); se apaga por SQL con el OK de Diego después de la etapa 4 y de probar un pedido de práctica de punta a punta
   en el iPhone (lista en la etapa 5 del plan). Sin `app_config
   'temporada_reglas'`: la regla 4.5 vive en `nineraPresenteEnZona`. La regla del CV quedó en la etapa 6 ("Perfiles para la madre").
-- CV automático (01/11/2026): probar en un iPhone real "Compartir" a WhatsApp (uno solo y varios desde "Perfiles para la madre")
+- CV automático (01/11/2026): probar en un iPhone real "Acomodar la foto" (mover y pellizcar) y "Compartir" a WhatsApp (uno solo y varios desde "Perfiles para la madre")
   y cómo llega el PNG. Los CV de Canva siguen fuera del sistema hasta que se generen desde la app.
 - Etapa 5 (02/11/2026): "Sin avisos" (niñera sin push) no se marca en "Elegir niñeras" todavía.
 - Etapa 4 (02/11/2026): "Ver firma" / "Ver certificado" abren el link después de
