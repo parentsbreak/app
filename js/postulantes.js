@@ -176,8 +176,7 @@ function actualizarEdadCandidata(){
   const inp = document.getElementById('f-fecha-nac');
   const out = document.getElementById('f-edad-calculada');
   if(!inp || !out) return;
-  const edad = calcularEdad(inp.value);
-  out.value = edad!==null ? `${edad} años` : '';
+  out.value = textoEdadNacimiento(inp.value);
 }
 /* Bloques del formulario público en la entrevista (05/10/2026, E6). Son los mismos campos que
    manda el formulario (candidatas-webhook) y en el mismo orden; nombre, teléfono, zona y fecha
