@@ -2220,7 +2220,7 @@ async function abrirPerfilesMadre(solicitudId){
   const ids = [...new Set(pueden.map(n => n.ninera_id).filter(Boolean))];
   const [historial, cvs] = await Promise.all([
     historialPedidosEnCurso([s]),
-    ids.length ? sb.from('ninieras').select('id,cv_generado_en,cv_url').in('id', ids) : { data: [] },
+    ids.length ? sb.from('ninieras').select('id,cv_generado_en,cv_url,cv_generado_con').in('id', ids) : { data: [] },
   ]);
   if(token !== modalToken) return;
   const h = historial ? historial[s.id] : null;
@@ -2233,6 +2233,7 @@ async function abrirPerfilesMadre(solicitudId){
     conocida: !!h && vecesEnFamilia(h, n) > 0,
     sinCv: !!cvPorId && !!n.ninera_id && cvPorId.has(n.ninera_id) && !cvPorId.get(n.ninera_id).cv_generado_en && !cvPorId.get(n.ninera_id).cv_url,
     cvUrl: (cvPorId && n.ninera_id && cvPorId.get(n.ninera_id)?.cv_url) || null,
+    cvUrls: urlsCv(cvPorId?.get(n.ninera_id)),
   })).sort((a, b) => (b.conocida - a.conocida) || a.i - b.i);
   const marcas = perfilesMadreMarcas.get(s.id) || { tildadas: new Set(), vistas: new Set() };
   items.forEach(it => {
@@ -2303,7 +2304,7 @@ function pintarAvisosCvPerfiles(){
         <div class="helper">Mandalo en el chat con la madre, después del mensaje.</div></div>` : '')
     + (aMano.length ? `<div class="helper">${escaparHtml(`Adjuntá en WhatsApp el CV de ${listaNombresTexto(aMano)}.`)}</div>` : '')
     + nuevas.filter(it => it.sinCv).map(it => `<div class="warnbox">${escaparHtml(`${it.nombre} todavía no tiene CV: generalo desde su ficha.`)}</div>`).join('');
-  deLaApp.forEach(it => prepararArchivoCv(it.nineraId, it.cvUrl, it.nombre).catch(() => {}));
+  deLaApp.forEach(it => prepararArchivosCv(it.nineraId, it.cvUrls, it.nombre).catch(() => {}));
 }
 function compartirCvsPerfiles(){
   const st = perfilesMadre;
@@ -2312,11 +2313,11 @@ function compartirCvsPerfiles(){
   const listos = deLaApp.map(it => archivosCv.get(it.nineraId)).filter((a, i) => a && a.url === deLaApp[i].cvUrl);
   if(listos.length < deLaApp.length){
     // Se reintenta bajar los que fallaron, para el próximo toque.
-    deLaApp.forEach(it => prepararArchivoCv(it.nineraId, it.cvUrl, it.nombre).catch(() => {}));
+    deLaApp.forEach(it => prepararArchivosCv(it.nineraId, it.cvUrls, it.nombre).catch(() => {}));
     toast('Los CV todavía se están preparando (o no se pudieron bajar). Probá de nuevo en un momento.', 'bad');
     return;
   }
-  compartirArchivosCv(listos.map(a => a.archivo), 'CV');
+  compartirArchivosCv(listos.flatMap(a => a.archivos), 'CV');
 }
 
 /* ================= EL DÍA DEL SITTING (fase 1, etapa 7, 02/11/2026) =================

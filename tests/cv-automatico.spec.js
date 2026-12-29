@@ -159,17 +159,6 @@ test.describe('Pantalla "CV de [nombre]"', () => {
     verificarLimpio(e);
   });
 
-  test('si no entra ni con la letra más chica, avisa cuál ocupa más y no deja generar', async ({ page }) => {
-    const e = await abrirCv(page);
-    await campo(page, 'diferenciales').fill('Mucho texto inventado para que no entre en la tarjeta '.repeat(6));
-    await expect(estadoCv(page)).toHaveText('No entra todo: acortá alguna línea (la que más ocupa es Diferenciales).');
-    await botonGenerar(page).click();
-    await expect(toasts(page).last()).toContainText('No entra todo');
-    expect(subidas(e)).toEqual([]);
-    expect(parches(e)).toEqual([]);
-    verificarLimpio(e);
-  });
-
   test('nombre largo: se achica desde 97 px hasta entrar en dos renglones; una palabra que no entra ni chica avisa', async ({ page }) => {
     const d = datosCv();
     d.ninieras.find(n => n.id === ID.nAna).nombre = 'Ana Ficticia Inventadísima';
@@ -472,6 +461,226 @@ test.describe('"Acomodar la foto"', () => {
   });
 });
 
+// 29/12/2026 (Paulina): "Ningun otro / no" salía impreso en el CV.
+test.describe('Respuestas sin contenido', () => {
+  test('qué se saca y qué queda', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCv() });
+    await irAModulo(page, 'ninieras');
+    const vacias = ['Ningun otro / no', 'Ningún otro / No', 'Ninguno.', 'ninguna', 'No', 'no, ninguno', 'Nada', 'No tengo', 'No tengo experiencia', '-', '--', 'n/a', 'N/A', 'Otra / No', 'Si', 'ninguno/no', '.', '', null, 'No por el momento', 'Por el momento no', 'Ninguno (por ahora)', 'No, gracias', 'No cuento con experiencia', 'Sin experiencia previa', 'n/c', 'S/D'];
+    expect(await page.evaluate(v => v.map(t => contenidoCv(t)), vacias)).toEqual(vacias.map(() => ''));
+    const quedan = {
+      'Portugués / No': 'Portugués',
+      'Portugués / No\nPadre habla solo portugués': 'Portugués / Padre habla solo portugués',
+      'Ingles/No': 'Ingles',
+      // Recortar el "No" de adelante daría vuelta lo que dijo.
+      'Inglés / No Hablo francés': 'Inglés / No Hablo francés',
+      'Liceo\nNo Terminado': 'Liceo No Terminado',
+      'UCU/Medicina': 'UCU/Medicina',
+      'Estudio, no trabajo': 'Estudio, no trabajo',
+      'Inglés / CAE': 'Inglés / CAE',
+      'UCU / Medicina': 'UCU / Medicina',
+      'Otra / Magisterio': 'Magisterio',
+      '1-10 años': '1-10 años',
+      'No tengo problema con perros': 'No tengo problema con perros',
+      'No fuma': 'No fuma',
+      'No tengo experiencia formal, pero cuido de hermanas y primos.': 'No tengo experiencia formal, pero cuido de hermanas y primos.',
+      'No estoy estudiando pero comienzo en octubre': 'No estoy estudiando pero comienzo en octubre',
+      'Nada muy bien y enseña natación': 'Nada muy bien y enseña natación',
+      'Sin horarios fijos': 'Sin horarios fijos',
+      'Noruego': 'Noruego',
+      'Dos años\ncon mellizos': 'Dos años con mellizos',
+    };
+    expect(await page.evaluate(v => v.map(t => contenidoCv(t)), Object.keys(quedan))).toEqual(Object.values(quedan));
+    verificarLimpio(e);
+  });
+
+  test('"Sí" con tilde vale igual que "Si"', async ({ page }) => {
+    const d = datosCv();
+    Object.assign(d.candidatas.find(c => c.id === ID.cIntake), { cambia_panales: 'Sí', primeros_auxilios: 'Sí' });
+    const e = await abrirCv(page, { datos: d });
+    await expect(campo(page, 'panales')).toHaveValue('Cambia pañales');
+    await expect(campo(page, 'certificaciones')).toHaveValue('Hizo un curso de primeros auxilios');
+    verificarLimpio(e);
+  });
+
+  test('en la precarga y al escribir: no se dibuja ni se guarda, en ninguna línea', async ({ page }) => {
+    const d = datosCv();
+    Object.assign(d.candidatas.find(c => c.id === ID.cIntake), { idiomas: 'Ningún otro / No', universidad: 'Ninguno.', primeros_auxilios: 'No', capacitacion_extra: 'Nada' });
+    const e = await abrirCv(page, { datos: d });
+    for (const k of ['idiomas', 'estudios', 'certificaciones']) await expect(campo(page, k)).toHaveValue('');
+    await campo(page, 'diferenciales').fill('ninguno');
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(parches(e)[0].cuerpo.cv_generado_con.lineas).toEqual(['21 años', 'Dos años con mellizos', 'Cambia pañales']);
+    expect(parches(e)[0].cuerpo.cv_datos.diferenciales).toBe('');
+    verificarLimpio(e);
+  });
+
+  test('un CV ya generado con "Ningun otro / no": queda viejo, no se comparte, y al generarlo sale sin eso', async ({ page }) => {
+    const d = datosCv();
+    Object.assign(d.ninieras.find(n => n.id === ID.nAna), {
+      cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000aa.png', cv_generado_en: '2026-10-01', cv_datos: { estudios: 'Psicología', idiomas: 'Ningun otro / no' },
+      cv_generado_con: { nombre: 'Ana Ficticia', foto: FOTO, lineas: ['21 años', 'Psicología', 'Ningun otro / no'] },
+    });
+    const e = await abrirCv(page, { datos: d });
+    await expect(modal(page).locator('.cv-viejo')).toBeVisible();
+    await expect(page.locator('#cv-compartir')).toHaveCount(0);
+    await expect(campo(page, 'idiomas')).toHaveValue('');
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(parches(e)[0].cuerpo.cv_generado_con.lineas).toEqual(['21 años', 'Psicología']);
+    await expect(modal(page).locator('.cv-viejo')).toHaveCount(0);
+    verificarLimpio(e);
+  });
+});
+
+// 29/12/2026 (Paulina): "no hay que cortar, que ocupe las páginas que sea necesario".
+test.describe('CV en más de una página', () => {
+  const LARGO = 'Encargada de grupos inventados en un centro educativo ficticio de primera infancia. ';
+  // Los textos que se dibujan en cada lienzo, sin las letras del nombre.
+  const espiarPaginas = page => page.addInitScript(() => {
+    const P = CanvasRenderingContext2D.prototype, limpiar = P.clearRect, texto = P.fillText;
+    P.clearRect = function () { this.canvas.__textos = []; return limpiar.apply(this, arguments); };
+    P.fillText = function (t, x, y) { if (this.font.includes('Arimo')) this.canvas.__textos?.push({ t, y, font: this.font }); return texto.apply(this, arguments); };
+  });
+  const paginas = page => page.locator('.cv-vista canvas').evaluateAll(cs => cs.map(c => c.__textos));
+  const abrirLargo = async (page, veces = 5, opciones = {}) => {
+    const d = opciones.datos || datosCv();
+    d.ninieras.find(n => n.id === ID.nAna).cv_datos = { estudios: 'Psicología', experiencia: LARGO.repeat(veces), idiomas: 'Inglés' };
+    await espiarPaginas(page);
+    return abrirCv(page, { ...opciones, datos: d });
+  };
+
+  test('lo que no entra sigue en otra página, sin perder nada; "Siguiente" la muestra', async ({ page }) => {
+    const e = await abrirLargo(page);
+    await expect(estadoCv(page)).toHaveText('Así va a quedar, en 2 páginas.');
+    const ps = await paginas(page);
+    expect(ps).toHaveLength(2);
+    expect(ps.flat().map(t => t.t).join(' ')).toBe(`21 años Psicología ${LARGO.repeat(5).trim()} Inglés`);
+    for (const p of ps) expect(Math.max(...p.map(t => t.y))).toBeLessThanOrEqual(1700); // no pisa la nube
+    expect(new Set(ps.flat().map(t => t.font)).size).toBe(1);
+    const lienzos = page.locator('.cv-vista canvas');
+    await expect(lienzos.nth(0)).toBeVisible();
+    await expect(lienzos.nth(1)).toBeHidden();
+    await expect(page.locator('#cv-paginas')).toContainText('1 de 2');
+    await page.locator('#cv-paginas button', { hasText: 'Siguiente' }).click();
+    await expect(lienzos.nth(0)).toBeHidden();
+    await expect(lienzos.nth(1)).toBeVisible();
+    // Al acortar vuelve a una sola, igual que siempre.
+    await campo(page, 'experiencia').fill('Dos años');
+    await expect(estadoCv(page)).toHaveText('Así va a quedar.');
+    await expect(lienzos).toHaveCount(1);
+    await expect(lienzos.first()).toBeVisible();
+    await expect(page.locator('#cv-paginas')).toBeHidden();
+    verificarLimpio(e);
+  });
+
+  test('muy largo: las páginas que hagan falta', async ({ page }) => {
+    const e = await abrirLargo(page, 60);
+    const ps = await paginas(page);
+    expect(ps.length).toBeGreaterThan(10);
+    expect(ps.flat().map(t => t.t).join(' ')).toBe(`21 años Psicología ${LARGO.repeat(60).trim()} Inglés`);
+    verificarLimpio(e);
+  });
+
+  test('generar sube una imagen por página y "Compartir" las manda todas; al regenerar se borran las anteriores', async ({ page }) => {
+    const e = await abrirLargo(page);
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(subidas(e)).toHaveLength(2);
+    for (const s of subidas(e)) expect(medidasPng(s.bytes)).toEqual({ ancho: 1080, alto: 1920 });
+    const links = subidas(e).map(s => FOTOS + s.tabla.split('/ninieras-fotos/')[1]);
+    const { cv_url, cv_generado_con } = parches(e)[0].cuerpo;
+    expect([cv_url, ...cv_generado_con.paginas].sort()).toEqual([...links].sort());
+    await expect(modal(page).locator('.cv-viejo')).toHaveCount(0);
+    await expect(modal(page).locator('#cv-listo a')).toHaveText(['Ver página 1', 'Ver página 2']);
+    // Los botones de abajo de la vista previa entran sin deslizar (1280×900).
+    const abajo = await modal(page).locator('#cv-listo a').last().evaluate(a => a.getBoundingClientRect().bottom - document.querySelector('#editmodal .confirmbox').getBoundingClientRect().bottom);
+    expect(abajo).toBeLessThanOrEqual(0);
+    await page.locator('#cv-compartir').click();
+    await expect.poll(() => page.evaluate(() => window.__compartido.map(l => l.map(f => f.name)))).toEqual([['CV Ana Ficticia 1.png', 'CV Ana Ficticia 2.png']]);
+    await campo(page, 'experiencia').fill('Dos años');
+    await botonGenerar(page).click();
+    await expect.poll(() => parches(e).length).toBe(2);
+    await expect.poll(() => borradosFotos(e).length).toBe(1);
+    expect(JSON.parse(borradosFotos(e)[0].cuerpo).prefixes.map(p => FOTOS + p).sort()).toEqual([...links].sort());
+    expect(parches(e)[1].cuerpo.cv_generado_con).not.toHaveProperty('paginas');
+    verificarLimpio(e);
+  });
+
+  test('si falla subir una página, se borra la otra y no se guarda nada', async ({ page }) => {
+    const e = await abrirLargo(page);
+    let n = 0;
+    e.fallar = ({ tabla, metodo }) => metodo === 'POST' && tabla.includes('/ninieras-fotos/cv/') && ++n === 2 ? 'red' : null;
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toContainText('No se guardó nada.');
+    expect(parches(e)).toEqual([]);
+    expect(borradosFotos(e)).toHaveLength(1);
+    verificarLimpio(e, { ignorar: RUIDO });
+  });
+
+  test('ya generado: al abrir se bajan todas las páginas; sin "Compartir", "Descargar" las baja', async ({ page }) => {
+    const d = datosCv();
+    const e = await abrirLargo(page, 5, { datos: d, compartir: false, antes: e => {
+      const n = ana(e);
+      Object.assign(n, { cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000aa.png', cv_generado_en: '2026-10-01',
+        cv_generado_con: { nombre: n.nombre, foto: FOTO, lineas: ['21 años', 'Psicología', LARGO.repeat(5).trim(), 'Inglés'], paginas: [FOTOS + 'cv/00000000-0000-4000-8000-0000000000bb.png'] } });
+    } });
+    const boton = page.locator('#cv-compartir');
+    await expect(boton).toHaveText('Descargar');
+    const bajadas = [];
+    page.on('download', x => bajadas.push(x.suggestedFilename()));
+    await boton.click();
+    await expect.poll(() => bajadas.sort()).toEqual(['CV Ana Ficticia 1.png', 'CV Ana Ficticia 2.png']);
+    verificarLimpio(e);
+  });
+
+  // Lo encontró la revisión: los lienzos extra eran compartidos y la pantalla nueva mostraba el CV de la anterior.
+  for (const generar of [false, true]) test(`el CV de otra que termina tarde no se mete en la pantalla abierta (${generar ? 'generando' : 'dibujando'})`, async ({ page }) => {
+    const d = datosCv();
+    const otra = d.ninieras.find(n => n.id === ID.nBruno);
+    Object.assign(otra, { foto: '', cv_datos: { experiencia: 'Texto de la otra niñera inventada. '.repeat(15) } });
+    d.ninieras.find(n => n.id === ID.nAna).cv_datos = { experiencia: LARGO.repeat(5) };
+    await espiarPaginas(page);
+    const e = await abrirApp(page, { datos: d });
+    await irAModulo(page, 'ninieras');
+    // La foto de Ana queda bajando hasta que se la suelta.
+    await page.evaluate(() => { const real = cargarFotoCv; window.__suelta = null; const espera = new Promise(ok => { window.__suelta = ok; }); window.cargarFotoCv = async u => { await espera; return real(u); }; });
+    await page.evaluate(([ana, bruno, generar]) => { abrirCvNinera(ana); if (generar) generarCv(ana); cerrarModal(); abrirCvNinera(bruno); }, [ID.nAna, ID.nBruno, generar]);
+    await expect(estadoCv(page)).toContainText('páginas');
+    const antes = await paginas(page);
+    if (generar) e.fallar = ({ metodo, tabla }) => metodo === 'POST' && tabla.includes('/cv/') ? 'red' : null;
+    await page.evaluate(() => window.__suelta());
+    if (generar) await expect(toasts(page).last()).toContainText('No se pudo subir el CV');
+    else await page.waitForTimeout(400);
+    expect(await paginas(page)).toEqual(antes);
+    await expect(page.locator('#cv-lienzo')).toHaveCount(1);
+    verificarLimpio(e, { ignorar: RUIDO });
+  });
+
+  test('los cuadros crecen con lo escrito: no queda texto tapado', async ({ page }) => {
+    const e = await abrirLargo(page);
+    const tapado = () => campo(page, 'experiencia').evaluate(t => t.scrollHeight - t.clientHeight);
+    expect(await tapado()).toBeLessThanOrEqual(0);
+    const antes = (await campo(page, 'experiencia').boundingBox()).height;
+    await campo(page, 'experiencia').fill(LARGO.repeat(8));
+    expect(await tapado()).toBeLessThanOrEqual(0);
+    expect((await campo(page, 'experiencia').boundingBox()).height).toBeGreaterThan(antes);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect.poll(tapado).toBeLessThanOrEqual(0);
+    verificarLimpio(e);
+  });
+
+  for (const ancho of [375, 390, 768, 1280]) test(`${ancho} px: entra sin deslizar al costado`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    const e = await abrirLargo(page);
+    await page.locator('#cv-paginas button', { hasText: 'Siguiente' }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    await page.screenshot({ path: test.info().outputPath(`paginas-${ancho}.png`), animations: 'disabled' });
+    verificarLimpio(e);
+  });
+});
+
 test.describe('CV viejo', () => {
   const generado = (extra = {}) => ({
     cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000aa.png', cv_generado_en: '2026-10-01',
@@ -525,7 +734,8 @@ test.describe('"Perfiles para la madre" con el CV de la app', () => {
   // datosEleccion: sPendiente de Familia (práctica); "Niñera (práctica)" y Lola dijeron "Puedo", ninguna fue a esa casa.
   test('la nueva con CV de la app se comparte de un toque; la de Canva se adjunta a mano; sin CV, el aviso', async ({ page }) => {
     const d = datosEleccion();
-    Object.assign(d.ninieras.find(n => n.id === ID.nLola), { cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000bb.png', cv_generado_en: '2026-10-01' });
+    Object.assign(d.ninieras.find(n => n.id === ID.nLola), { cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000bb.png', cv_generado_en: '2026-10-01',
+      cv_generado_con: { paginas: [FOTOS + 'cv/00000000-0000-4000-8000-0000000000cc.png'] } }); // dos páginas
     d.ninieras.find(n => n.id === ID.nPractica).cv_generado_en = '2026-09-02'; // CV de Canva
     Object.assign(d.solicitud_ninieras.find(x => x.id === ID.snPendMia), { estado: 'acepto', respondido_en: '2026-10-04T14:10:00.000Z' });
     await espiar(page);
@@ -538,7 +748,7 @@ test.describe('"Perfiles para la madre" con el CV de la app', () => {
     await expect(page.locator('#perfiles-cv > .helper')).toHaveText('Adjuntá en WhatsApp el CV de Niñera (práctica).');
     await expect(page.locator('#perfiles-cv .warnbox')).toHaveText('Mía (práctica) todavía no tiene CV: generalo desde su ficha.');
     await expect.poll(async () => { await boton.click(); return page.evaluate(() => window.__compartido.length); }).toBeGreaterThan(0);
-    expect(await page.evaluate(() => window.__compartido[0])).toEqual([{ name: 'CV Lola (práctica).png', type: 'image/png', size: expect.any(Number) }]);
+    expect(await page.evaluate(() => window.__compartido[0])).toEqual([1, 2].map(i => ({ name: `CV Lola (práctica) ${i}.png`, type: 'image/png', size: expect.any(Number) })));
     // Compartir no escribe nada.
     expect(e.escrituras.filter(w => !w.tabla.startsWith('/auth/'))).toEqual([]);
     verificarLimpio(e);
