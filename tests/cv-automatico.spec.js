@@ -461,6 +461,65 @@ test.describe('"Acomodar la foto"', () => {
   });
 });
 
+// 29/12/2026 (Paulina): "Ningun otro / no" salía impreso en el CV.
+test.describe('Respuestas sin contenido', () => {
+  test('qué se saca y qué queda', async ({ page }) => {
+    const e = await abrirApp(page, { datos: datosCv() });
+    await irAModulo(page, 'ninieras');
+    const vacias = ['Ningun otro / no', 'Ningún otro / No', 'Ninguno.', 'ninguna', 'No', 'no, ninguno', 'Nada', 'No tengo', 'No tengo experiencia', '-', '--', 'n/a', 'N/A', 'Otra / No', 'Si', 'ninguno/no', '.', '', null];
+    expect(await page.evaluate(v => v.map(t => contenidoCv(t)), vacias)).toEqual(vacias.map(() => ''));
+    const quedan = {
+      'Portugués / No': 'Portugués',
+      'Portugués / No\nPadre habla solo portugués': 'Portugués / Padre habla solo portugués',
+      'Portugués / No Padre habla solo portugués': 'Portugués / Padre habla solo portugués',
+      'Inglés / CAE': 'Inglés / CAE',
+      'UCU / Medicina': 'UCU / Medicina',
+      'Otra / Magisterio': 'Magisterio',
+      '1-10 años': '1-10 años',
+      'No tengo problema con perros': 'No tengo problema con perros',
+      'No fuma': 'No fuma',
+      'No tengo experiencia formal, pero cuido de hermanas y primos.': 'No tengo experiencia formal, pero cuido de hermanas y primos.',
+      'No estoy estudiando pero comienzo en octubre': 'No estoy estudiando pero comienzo en octubre',
+      'Nada muy bien y enseña natación': 'Nada muy bien y enseña natación',
+      'Sin horarios fijos': 'Sin horarios fijos',
+      'Noruego': 'Noruego',
+      'Dos años\ncon mellizos': 'Dos años con mellizos',
+    };
+    expect(await page.evaluate(v => v.map(t => contenidoCv(t)), Object.keys(quedan))).toEqual(Object.values(quedan));
+    verificarLimpio(e);
+  });
+
+  test('en la precarga y al escribir: no se dibuja ni se guarda, en ninguna línea', async ({ page }) => {
+    const d = datosCv();
+    Object.assign(d.candidatas.find(c => c.id === ID.cIntake), { idiomas: 'Ningún otro / No', universidad: 'Ninguno.', primeros_auxilios: 'No', capacitacion_extra: 'Nada' });
+    const e = await abrirCv(page, { datos: d });
+    for (const k of ['idiomas', 'estudios', 'certificaciones']) await expect(campo(page, k)).toHaveValue('');
+    await campo(page, 'diferenciales').fill('ninguno');
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(parches(e)[0].cuerpo.cv_generado_con.lineas).toEqual(['21 años', 'Dos años con mellizos', 'Cambia pañales']);
+    expect(parches(e)[0].cuerpo.cv_datos.diferenciales).toBe('');
+    verificarLimpio(e);
+  });
+
+  test('un CV ya generado con "Ningun otro / no": queda viejo, no se comparte, y al generarlo sale sin eso', async ({ page }) => {
+    const d = datosCv();
+    Object.assign(d.ninieras.find(n => n.id === ID.nAna), {
+      cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000aa.png', cv_generado_en: '2026-10-01', cv_datos: { estudios: 'Psicología', idiomas: 'Ningun otro / no' },
+      cv_generado_con: { nombre: 'Ana Ficticia', foto: FOTO, lineas: ['21 años', 'Psicología', 'Ningun otro / no'] },
+    });
+    const e = await abrirCv(page, { datos: d });
+    await expect(modal(page).locator('.cv-viejo')).toBeVisible();
+    await expect(page.locator('#cv-compartir')).toHaveCount(0);
+    await expect(campo(page, 'idiomas')).toHaveValue('');
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(parches(e)[0].cuerpo.cv_generado_con.lineas).toEqual(['21 años', 'Psicología']);
+    await expect(modal(page).locator('.cv-viejo')).toHaveCount(0);
+    verificarLimpio(e);
+  });
+});
+
 // 29/12/2026 (Paulina): "no hay que cortar, que ocupe las páginas que sea necesario".
 test.describe('CV en más de una página', () => {
   const LARGO = 'Encargada de grupos inventados en un centro educativo ficticio de primera infancia. ';
@@ -521,6 +580,9 @@ test.describe('CV en más de una página', () => {
     expect([cv_url, ...cv_generado_con.paginas].sort()).toEqual([...links].sort());
     await expect(modal(page).locator('.cv-viejo')).toHaveCount(0);
     await expect(modal(page).locator('#cv-listo a')).toHaveText(['Ver página 1', 'Ver página 2']);
+    // Los botones de abajo de la vista previa entran sin deslizar (1280×900).
+    const abajo = await modal(page).locator('#cv-listo a').last().evaluate(a => a.getBoundingClientRect().bottom - document.querySelector('#editmodal .confirmbox').getBoundingClientRect().bottom);
+    expect(abajo).toBeLessThanOrEqual(0);
     await page.locator('#cv-compartir').click();
     await expect.poll(() => page.evaluate(() => window.__compartido.map(l => l.map(f => f.name)))).toEqual([['CV Ana Ficticia 1.png', 'CV Ana Ficticia 2.png']]);
     await campo(page, 'experiencia').fill('Dos años');
@@ -559,6 +621,29 @@ test.describe('CV en más de una página', () => {
     verificarLimpio(e);
   });
 
+  // Lo encontró la revisión: los lienzos extra eran compartidos y la pantalla nueva mostraba el CV de la anterior.
+  for (const generar of [false, true]) test(`el CV de otra que termina tarde no se mete en la pantalla abierta (${generar ? 'generando' : 'dibujando'})`, async ({ page }) => {
+    const d = datosCv();
+    const otra = d.ninieras.find(n => n.id === ID.nBruno);
+    Object.assign(otra, { foto: '', cv_datos: { experiencia: 'Texto de la otra niñera inventada. '.repeat(15) } });
+    d.ninieras.find(n => n.id === ID.nAna).cv_datos = { experiencia: LARGO.repeat(5) };
+    await espiarPaginas(page);
+    const e = await abrirApp(page, { datos: d });
+    await irAModulo(page, 'ninieras');
+    // La foto de Ana queda bajando hasta que se la suelta.
+    await page.evaluate(() => { const real = cargarFotoCv; window.__suelta = null; const espera = new Promise(ok => { window.__suelta = ok; }); window.cargarFotoCv = async u => { await espera; return real(u); }; });
+    await page.evaluate(([ana, bruno, generar]) => { abrirCvNinera(ana); if (generar) generarCv(ana); cerrarModal(); abrirCvNinera(bruno); }, [ID.nAna, ID.nBruno, generar]);
+    await expect(estadoCv(page)).toContainText('páginas');
+    const antes = await paginas(page);
+    if (generar) e.fallar = ({ metodo, tabla }) => metodo === 'POST' && tabla.includes('/cv/') ? 'red' : null;
+    await page.evaluate(() => window.__suelta());
+    if (generar) await expect(toasts(page).last()).toContainText('No se pudo subir el CV');
+    else await page.waitForTimeout(400);
+    expect(await paginas(page)).toEqual(antes);
+    await expect(page.locator('#cv-lienzo')).toHaveCount(1);
+    verificarLimpio(e, { ignorar: RUIDO });
+  });
+
   test('los cuadros crecen con lo escrito: no queda texto tapado', async ({ page }) => {
     const e = await abrirLargo(page);
     const tapado = () => campo(page, 'experiencia').evaluate(t => t.scrollHeight - t.clientHeight);
@@ -567,6 +652,8 @@ test.describe('CV en más de una página', () => {
     await campo(page, 'experiencia').fill(LARGO.repeat(8));
     expect(await tapado()).toBeLessThanOrEqual(0);
     expect((await campo(page, 'experiencia').boundingBox()).height).toBeGreaterThan(antes);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await expect.poll(tapado).toBeLessThanOrEqual(0);
     verificarLimpio(e);
   });
 

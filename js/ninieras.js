@@ -1756,6 +1756,29 @@ const CV_FUENTE_NOMBRE = 'CV League Spartan';
 const CV_FUENTE_DATOS = 'CV Arimo';
 
 const limpiarLineaCv = t => String(t ?? '').replace(/\s+/g, ' ').trim();
+/* Una respuesta sin contenido ("Ningún otro / No", "nada", "n/a", "sí") no va al CV en ninguna línea (Paulina,
+   29/12/2026: salía impresa). El formulario junta la opción y el detalle con " / ": se saca solo la parte vacía
+   ("Portugués / No" queda "Portugués"). Tiene que ser toda la respuesta: "No tengo problema con perros" queda. */
+const CV_SIN_CONTENIDO = new RegExp('^(?:'
+  + 'si|no|nop|nope|na|n/a|tampoco|otr[oa]s?|(?:todavia|aun|por ahora) no'
+  + '|nada(?: (?:mas|formal|por ahora))?'
+  + '|ningun[oa]?s?(?: (?:otr[oa]|idiomas?|experiencia|estudios?|cursos?|certificacion|certificado|formal|por ahora))*'
+  + '|sin (?:experiencia|estudios?|idiomas?|cursos?|certificaciones|datos|respuesta)'
+  + '|no (?:aplica|corresponde|se|tengo|tiene|hay|hice|hizo|estudio|estudia|estudie|trabajo|trabaja|hablo|habla|por ahora|todavia|aun)'
+  +   '(?: (?:ningun[oa]?|otr[oa]s?|nada|experiencia|idiomas?|estudios?|cursos?|certificacion|certificaciones|certificados?|titulos?|formal|previa|mas|todavia|aun|por ahora))*'
+  + ')$');
+function sinContenidoCv(texto){
+  const t = String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
+  // "No, ninguno.": cada pedazo por separado.
+  return !t || CV_SIN_CONTENIDO.test(t) || t.split(/[,.;:/]|\s[-–]\s/).every(p => !p.trim() || CV_SIN_CONTENIDO.test(p.trim()));
+}
+function contenidoCv(texto){
+  const partes = String(texto ?? '').split(/\s+\/\s+|\s*\|\s*|\n+/).filter(p => p.trim());
+  // "Portugués / No Padre habla solo portugués": lo guardado perdió el renglón entre la respuesta y la nota.
+  const quedan = partes.map((p, i) => i ? p.replace(/^\s*[Nn][Oo]\s+(?=[A-ZÁÉÍÓÚÑ])/, '') : p).filter(p => !sinContenidoCv(p));
+  const igual = quedan.length === partes.length && quedan.every((p, i) => p === partes[i]);
+  return limpiarLineaCv(igual ? texto : quedan.join(' / '));
+}
 function edadCalculadaCv(n){ return calcularEdad(datosFichaCandidata(n.candidatas).fecha_nacimiento); }
 
 // Primera versión de las líneas, desde la ficha (lo corregido en la entrevista incluido). Es una
@@ -1765,15 +1788,15 @@ function precargaCv(n){
   const cd = datosFichaCandidata(n.candidatas);
   const si = t => /^s[ií]\b/i.test(limpiarLineaCv(t));
   const certificaciones = [cd.primeros_auxilios, cd.capacitacion_extra].map(limpiarLineaCv)
-    .filter(t => t && !/^no\b/i.test(t))
+    .filter(t => si(t) || (contenidoCv(t) && !/^no\b/i.test(t)))
     .map(t => si(t) && t.length <= 3 ? 'Hizo un curso de primeros auxilios' : t.replace(/\.$/, ''));
   const edadTexto = limpiarLineaCv(cd.edad);
   return {
     ...(edadCalculadaCv(n) === null ? { edad: /^\d+$/.test(edadTexto) ? `${edadTexto} años` : edadTexto } : {}),
-    estudios: limpiarLineaCv(cd.universidad),
-    experiencia: limpiarLineaCv(cd.experiencia),
+    estudios: contenidoCv(cd.universidad),
+    experiencia: contenidoCv(cd.experiencia),
     panales: si(cd.cambia_panales) ? 'Cambia pañales' : '',
-    idiomas: limpiarLineaCv(cd.idiomas),
+    idiomas: contenidoCv(cd.idiomas),
     certificaciones: certificaciones.join('. '),
     diferenciales: '',
   };
@@ -1781,7 +1804,7 @@ function precargaCv(n){
 // Lo que va al CV, en orden y sin las vacías: [{ key, label, texto }].
 function itemsCv(n, datos){
   const edad = edadCalculadaCv(n);
-  return CV_LINEAS.map(l => ({ ...l, texto: l.key === 'edad' && edad !== null ? `${edad} años` : limpiarLineaCv(datos?.[l.key]) }))
+  return CV_LINEAS.map(l => ({ ...l, texto: l.key === 'edad' && edad !== null ? `${edad} años` : contenidoCv(datos?.[l.key]) }))
     .filter(it => it.texto);
 }
 
@@ -1912,10 +1935,11 @@ function cargarFotoCv(url){
   return fotosCv.get(url);
 }
 
-// Los lienzos de la segunda página en adelante. Se reusan: el iPhone tiene un tope de memoria para lienzos.
-const lienzosExtraCv = [];
-function lienzoExtraCv(i){
-  return lienzosExtraCv[i] ||= Object.assign(document.createElement('canvas'), { width: CV_MEDIDAS.ancho, height: CV_MEDIDAS.alto });
+// Los lienzos de la segunda página en adelante. Se reusan en cada redibujo (el iPhone tiene un tope de memoria
+// para lienzos), pero son de esa pantalla: compartidos, el CV de otra que terminaba tarde se dibujaba encima.
+function lienzoExtraCv(canvas, i){
+  canvas._extras ||= [];
+  return canvas._extras[i] ||= Object.assign(document.createElement('canvas'), { width: CV_MEDIDAS.ancho, height: CV_MEDIDAS.alto });
 }
 // Dibuja el CV (la primera página en el lienzo de 1080×1920 que se le pasa) y dice si hay algo que impide generarlo:
 // { problema: texto | null, lineas: [textos dibujados], lienzos: [uno por página] }. Todas las páginas llevan el
@@ -1932,7 +1956,7 @@ async function dibujarCv(canvas, n, datos){
   const nombre = armarNombreCv(n.nombre, (t, tam) => medirNombreCv(medirEnCv(ctx, CV_FUENTE_NOMBRE), t, tam));
   const items = itemsCv(n, datos);
   const bloque = armarDatosCv(items, medirEnCv(ctx, CV_FUENTE_DATOS));
-  const lienzos = bloque.paginas.map((_, i) => i ? lienzoExtraCv(i - 1) : canvas);
+  const lienzos = bloque.paginas.map((_, i) => i ? lienzoExtraCv(canvas, i - 1) : canvas);
   bloque.paginas.forEach((renglones, i) => dibujarPaginaCv(lienzos[i], { fondo: recursos.fondo, foto, encuadre: encuadreDeFoto(n, datos), nombre, bloque, renglones }));
 
   let problema = null;
@@ -2096,11 +2120,11 @@ function abrirCvNinera(id){
     if(l.key === 'edad' && edad !== null) return `<div class="field"><label>Edad</label>
       <div class="cv-fija">${edad} años <span class="helper">(sale de la fecha de nacimiento)</span></div></div>`;
     return `<div class="field"><label for="cv-${l.key}">${escaparHtml(l.label)}</label>
-      <textarea id="cv-${l.key}" rows="2" oninput="ajustarAltoCv(this);programarRedibujoCv(${argJs(id)})">${escaparHtml(datos[l.key] || '')}</textarea></div>`;
+      <textarea id="cv-${l.key}" rows="2" oninput="ajustarAltoCv(this);programarRedibujoCv(${argJs(id)})">${escaparHtml(contenidoCv(datos[l.key]))}</textarea></div>`;
   }).join('');
   abrirModal(`
     <h2 style="margin:0 0 6px;padding-right:44px;">CV de ${escaparHtml(n.nombre)}</h2>
-    <div class="helper" style="margin-bottom:10px;">${n.cv_datos ? '' : 'Precargado con la ficha: revisalo. '}Una línea vacía no va al CV. Lo que no entra en una página sigue en otra.</div>
+    <div class="helper" style="margin-bottom:10px;">${n.cv_datos ? '' : 'Precargado con la ficha: revisalo. '}Una línea vacía o que solo diga "no" o "ninguno" no va al CV. Lo que no entra en una página sigue en otra.</div>
     ${n.cv_url && motivo ? `<div class="warnbox cv-viejo" style="margin:0 0 10px;">${escaparHtml(`El CV quedó viejo (${motivo}): generalo de nuevo.`)}</div>` : ''}
     <div class="cv-pantalla">
       <div class="cv-vista">
@@ -2128,12 +2152,14 @@ function ajustarAltoCv(el){
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
 }
+window.addEventListener('resize', () => document.querySelectorAll('.cv-campos textarea').forEach(ajustarAltoCv)); // al girar el celular
 // La vista previa muestra una página por vez, con "Anterior" y "Siguiente" si hay más de una.
 let paginaCv = 0;
 function pintarPaginasCv(lienzos){
   const primero = document.getElementById('cv-lienzo'), caja = document.getElementById('cv-paginas');
-  if(!primero || !caja) return;
+  if(!caja || lienzos[0] !== primero) return; // ya se abrió otra pantalla
   const total = lienzos.length;
+  caja.closest('.cv-vista').classList.toggle('varias', total > 1);
   paginaCv = Math.min(paginaCv, total - 1);
   document.querySelectorAll('.cv-vista canvas').forEach(c => { if(!lienzos.includes(c)) c.remove(); });
   lienzos.forEach((c, i) => {
@@ -2155,7 +2181,7 @@ function leerDatosCv(n){
   const datos = {};
   CV_LINEAS.forEach(l => {
     const el = document.getElementById('cv-' + l.key);
-    if(el) datos[l.key] = limpiarLineaCv(el.value);
+    if(el) datos[l.key] = contenidoCv(el.value);
   });
   if(edadCalculadaCv(n) !== null) delete datos.edad;
   if(encuadreDeFoto(n, { encuadre: encuadreCv })) datos.encuadre = encuadreCv;
@@ -2203,7 +2229,7 @@ async function generarCv(id){
   pintarPaginasCv(r.lienzos); // el redibujo que quedó pendiente ya no las pone
   if(r.problema){
     const estado = document.getElementById('cv-estado');
-    if(estado) estado.innerHTML = `<div class="warnbox" style="margin-top:8px;">${escaparHtml(r.problema)}</div>`;
+    if(estado && canvas.isConnected) estado.innerHTML = `<div class="warnbox" style="margin-top:8px;">${escaparHtml(r.problema)}</div>`;
     toast(r.problema, 'bad');
     return;
   }

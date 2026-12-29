@@ -31,6 +31,8 @@ paths:
   `navigator.share` con el archivo ya bajado antes del toque (el iPhone no deja esperar entre el toque y el menú); sin eso, "Descargar".
   "Acomodar la foto" (29/12/2026) mueve y agranda la foto dentro del círculo con Cropper.js (`vendor/`, se carga al tocar el botón) y
   guarda `cv_datos.encuadre` { foto, x, y, lado }, en partes de la foto; vale solo para esa foto. No cambia `ninieras.foto`.
+  Una respuesta sin contenido ("Ningún otro / No", "nada", "n/a") no va en ninguna línea, tampoco de lo ya guardado: todo texto pasa por
+  `contenidoCv` (Paulina, 29/12/2026).
   Nunca obliga a acortar (Paulina, 29/12/2026): lo que no entra a 60 px sigue en otra página, sin tope, con el nombre y la foto en cada
   una. Un PNG por página: la primera en `cv_url`, las demás en `cv_generado_con.paginas` (`urlsCv(n)` da todas). Compartir, descargar,
   borrar las anteriores y "Perfiles para la madre" usan `urlsCv`, no `cv_url` solo.
