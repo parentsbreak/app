@@ -724,6 +724,24 @@ test.describe('"Ver su ficha" desde el CV', () => {
     verificarLimpio(e);
   });
 
+  test('si se abre mientras carga "Acomodar la foto", el recorte no se arma escondido', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    const e = await abrirCv(page);
+    let soltar; const espera = new Promise(ok => { soltar = ok; });
+    await page.route('**/vendor/cropper-*.min.js', async r => { await espera; await r.continue(); });
+    const acomodar = modal(page).locator('#cv-encuadre button');
+    await acomodar.click();
+    await boton(page).click();
+    soltar();
+    await expect.poll(() => page.evaluate(() => typeof Cropper)).toBe('function');
+    await boton(page).click();
+    await expect(page.locator('.cv-recorte')).toHaveCount(0);
+    await expect(acomodar).toBeEnabled();
+    await acomodar.click();
+    await expect(page.locator('.cropper-container')).toHaveCSS('width', '260px');
+    verificarLimpio(e);
+  });
+
   test('escape: datos tramposos en la ficha se ven como texto', async ({ page }) => {
     const d = datosCv();
     d.ninieras.find(n => n.id === ID.nAna).notas = '<img src=x onerror="window.__xss=1">';

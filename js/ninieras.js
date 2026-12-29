@@ -2051,7 +2051,7 @@ async function abrirEncuadreCv(id){
   let foto;
   try { [foto] = await Promise.all([cargarFotoCv(urlSegura(n.foto)), cargarCropper()]); }
   catch(e){ toast('No se pudo abrir la foto. Revisá tu conexión y probá de nuevo.', 'bad'); return; }
-  if(!caja.isConnected) return; // se cerró la pantalla mientras cargaba
+  if(caja.offsetParent === null) return; // mientras cargaba se cerró la pantalla o la tapó la ficha: escondido, Cropper mide mal
   const ancho = foto.naturalWidth, alto = foto.naturalHeight;
   caja.innerHTML = `<div class="cv-recorte"><img alt="" src="${urlSegura(n.foto)}"></div>
     <div class="helper">Arrastrá la foto hasta que se vea bien la cara.</div>
