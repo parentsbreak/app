@@ -1758,26 +1758,23 @@ const CV_FUENTE_DATOS = 'CV Arimo';
 const limpiarLineaCv = t => String(t ?? '').replace(/\s+/g, ' ').trim();
 /* Una respuesta sin contenido ("Ningún otro / No", "nada", "n/a", "sí") no va al CV en ninguna línea (Paulina,
    29/12/2026: salía impresa). El formulario junta la opción y el detalle con " / ": se saca solo la parte vacía
-   ("Portugués / No" queda "Portugués"). Tiene que ser toda la respuesta: "No tengo problema con perros" queda. */
-const CV_SIN_CONTENIDO = new RegExp('^(?:'
-  + 'si|no|nop|nope|na|n/a|tampoco|otr[oa]s?|(?:todavia|aun|por ahora) no'
-  + '|nada(?: (?:mas|formal|por ahora))?'
-  + '|ningun[oa]?s?(?: (?:otr[oa]|idiomas?|experiencia|estudios?|cursos?|certificacion|certificado|formal|por ahora))*'
-  + '|sin (?:experiencia|estudios?|idiomas?|cursos?|certificaciones|datos|respuesta)'
-  + '|no (?:aplica|corresponde|se|tengo|tiene|hay|hice|hizo|estudio|estudia|estudie|trabajo|trabaja|hablo|habla|por ahora|todavia|aun)'
-  +   '(?: (?:ningun[oa]?|otr[oa]s?|nada|experiencia|idiomas?|estudios?|cursos?|certificacion|certificaciones|certificados?|titulos?|formal|previa|mas|todavia|aun|por ahora))*'
-  + ')$');
+   ("Portugués / No" queda "Portugués"). Es vacía si empieza negando y no tiene ninguna otra palabra con contenido:
+   "No tengo problema con perros" queda. Nunca se recorta un "No" de adelante: daría vuelta lo que dijo. */
+const CV_NIEGA = /^(?:no|ni|ningun[oa]?s?|nada|sin|tampoco)$/;
+const CV_RELLENO = new Set(('todavia aun por el la de hasta momento ahora gracias mas otro otra otros otras extra '
+  + 'tengo tiene poseo cuento con he hecho hice hizo realice hay se aplica corresponde estudio estudia estudie trabajo trabaja hablo habla '
+  + 'experiencia previa laboral formal idioma idiomas estudios curso cursos certificacion certificaciones certificado certificados titulo titulos datos respuesta').split(' '));
 function sinContenidoCv(texto){
-  const t = String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').replace(/^[^a-z0-9]+|[^a-z0-9]+$/g, '');
-  // "No, ninguno.": cada pedazo por separado.
-  return !t || CV_SIN_CONTENIDO.test(t) || t.split(/[,.;:/]|\s[-–]\s/).every(p => !p.trim() || CV_SIN_CONTENIDO.test(p.trim()));
+  const palabras = String(texto).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) || [];
+  if(!palabras.length) return /^[\s\-–—._,;:]*$/.test(texto); // "-"
+  if(palabras.every(p => /^(?:si|na|x|otr[oa]s?)$/.test(p))) return true;
+  return (CV_NIEGA.test(palabras[0]) || /^(?:todavia|aun|por|de|hasta)$/.test(palabras[0]))
+    && palabras.some(p => CV_NIEGA.test(p)) && palabras.every(p => CV_NIEGA.test(p) || CV_RELLENO.has(p));
 }
 function contenidoCv(texto){
-  const partes = String(texto ?? '').split(/\s+\/\s+|\s*\|\s*|\n+/).filter(p => p.trim());
-  // "Portugués / No Padre habla solo portugués": lo guardado perdió el renglón entre la respuesta y la nota.
-  const quedan = partes.map((p, i) => i ? p.replace(/^\s*[Nn][Oo]\s+(?=[A-ZÁÉÍÓÚÑ])/, '') : p).filter(p => !sinContenidoCv(p));
-  const igual = quedan.length === partes.length && quedan.every((p, i) => p === partes[i]);
-  return limpiarLineaCv(igual ? texto : quedan.join(' / '));
+  const partes = String(texto ?? '').replace(/\b(?:n\/[ac]|s\/d)\b/gi, 'na').split(/\s*[/|\n]\s*/).filter(p => p.trim());
+  const quedan = partes.filter(p => !sinContenidoCv(p));
+  return limpiarLineaCv(quedan.length === partes.length ? texto : quedan.join(' / '));
 }
 function edadCalculadaCv(n){ return calcularEdad(datosFichaCandidata(n.candidatas).fecha_nacimiento); }
 
@@ -1786,7 +1783,7 @@ function edadCalculadaCv(n){ return calcularEdad(datosFichaCandidata(n.candidata
 // Con fecha de nacimiento la edad no se guarda: se calcula sola al dibujar.
 function precargaCv(n){
   const cd = datosFichaCandidata(n.candidatas);
-  const si = t => /^s[ií]\b/i.test(limpiarLineaCv(t));
+  const si = t => /^s[ií](?![a-záéíóúñ])/i.test(limpiarLineaCv(t)); // no \b: no corta después de la í y 'Sí' no valía
   const certificaciones = [cd.primeros_auxilios, cd.capacitacion_extra].map(limpiarLineaCv)
     .filter(t => si(t) || (contenidoCv(t) && !/^no\b/i.test(t)))
     .map(t => si(t) && t.length <= 3 ? 'Hizo un curso de primeros auxilios' : t.replace(/\.$/, ''));

@@ -466,12 +466,17 @@ test.describe('Respuestas sin contenido', () => {
   test('qué se saca y qué queda', async ({ page }) => {
     const e = await abrirApp(page, { datos: datosCv() });
     await irAModulo(page, 'ninieras');
-    const vacias = ['Ningun otro / no', 'Ningún otro / No', 'Ninguno.', 'ninguna', 'No', 'no, ninguno', 'Nada', 'No tengo', 'No tengo experiencia', '-', '--', 'n/a', 'N/A', 'Otra / No', 'Si', 'ninguno/no', '.', '', null];
+    const vacias = ['Ningun otro / no', 'Ningún otro / No', 'Ninguno.', 'ninguna', 'No', 'no, ninguno', 'Nada', 'No tengo', 'No tengo experiencia', '-', '--', 'n/a', 'N/A', 'Otra / No', 'Si', 'ninguno/no', '.', '', null, 'No por el momento', 'Por el momento no', 'Ninguno (por ahora)', 'No, gracias', 'No cuento con experiencia', 'Sin experiencia previa', 'n/c', 'S/D'];
     expect(await page.evaluate(v => v.map(t => contenidoCv(t)), vacias)).toEqual(vacias.map(() => ''));
     const quedan = {
       'Portugués / No': 'Portugués',
       'Portugués / No\nPadre habla solo portugués': 'Portugués / Padre habla solo portugués',
-      'Portugués / No Padre habla solo portugués': 'Portugués / Padre habla solo portugués',
+      'Ingles/No': 'Ingles',
+      // Recortar el "No" de adelante daría vuelta lo que dijo.
+      'Inglés / No Hablo francés': 'Inglés / No Hablo francés',
+      'Liceo\nNo Terminado': 'Liceo No Terminado',
+      'UCU/Medicina': 'UCU/Medicina',
+      'Estudio, no trabajo': 'Estudio, no trabajo',
       'Inglés / CAE': 'Inglés / CAE',
       'UCU / Medicina': 'UCU / Medicina',
       'Otra / Magisterio': 'Magisterio',
@@ -486,6 +491,15 @@ test.describe('Respuestas sin contenido', () => {
       'Dos años\ncon mellizos': 'Dos años con mellizos',
     };
     expect(await page.evaluate(v => v.map(t => contenidoCv(t)), Object.keys(quedan))).toEqual(Object.values(quedan));
+    verificarLimpio(e);
+  });
+
+  test('"Sí" con tilde vale igual que "Si"', async ({ page }) => {
+    const d = datosCv();
+    Object.assign(d.candidatas.find(c => c.id === ID.cIntake), { cambia_panales: 'Sí', primeros_auxilios: 'Sí' });
+    const e = await abrirCv(page, { datos: d });
+    await expect(campo(page, 'panales')).toHaveValue('Cambia pañales');
+    await expect(campo(page, 'certificaciones')).toHaveValue('Hizo un curso de primeros auxilios');
     verificarLimpio(e);
   });
 
