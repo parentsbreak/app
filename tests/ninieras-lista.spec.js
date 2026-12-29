@@ -85,6 +85,27 @@ test('"Editar niñera": una sola "Fecha de nacimiento" (el calendario), y se gua
   verificarLimpio(e);
 });
 
+// La edad debajo de la fecha (Delfina, 29/12/2026). Hoy es 04/10/2026.
+test('"Editar niñera": la edad sale debajo de la fecha de nacimiento y cambia con ella', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const e = await abrirApp(page, { datos: datos() });
+  await irAModulo(page, 'ninieras');
+  await page.evaluate(id => { ninTempOmitidas.add(id); editarNinera(id); }, ID.nCarla);
+  const edad = page.locator('#ed-edad'), fecha = page.locator('#ed-fecha-nac');
+  await expect(edad).toHaveText('21 años');
+  await fecha.fill('2003-10-04'); // cumple hoy
+  await expect(edad).toHaveText('23 años');
+  await fecha.fill('2003-10-05'); // cumple mañana
+  await expect(edad).toHaveText('22 años');
+  await edad.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/edad-ficha-390.png' });
+  for (const rara of ['0002-10-05', '2030-01-01', '']) { // el año a medio escribir, una fecha futura, sin fecha
+    await fecha.fill(rara);
+    await expect(edad).toHaveText('');
+  }
+  verificarLimpio(e);
+});
+
 test('celular de 390 px: las filas entran en la pantalla', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const e = await abrirApp(page, { datos: datos() });

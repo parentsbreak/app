@@ -914,6 +914,11 @@ function textoCuentasBancarias(cuentas){
   return lista.length ? lista.join(' · ') : '—';
 }
 
+// "23 años" para mostrar al lado de una fecha de nacimiento; vacío sin fecha o mientras se escribe el año (0002).
+function textoEdadNacimiento(iso){
+  const edad = calcularEdad(iso);
+  return edad===null || edad < 0 || edad > 110 ? '' : `${edad} ${edad===1 ? 'año' : 'años'}`;
+}
 // Cuántos años completos pasaron desde una fecha (mismo criterio que calcularEdad, pero
 // contando años transcurridos en vez de edad respecto a un nacimiento).
 function anosCompletosDesde(fechaISO){
