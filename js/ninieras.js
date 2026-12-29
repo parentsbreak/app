@@ -2072,7 +2072,7 @@ function abrirCvNinera(id){
   const edad = edadCalculadaCv(n);
   const motivo = motivoCvViejo(n);
   encuadreCv = encuadreDeFoto(n, datos);
-  recorteCv = null;
+  recorteCv?.destroy(); recorteCv = null; // se cerró la pantalla con el recorte abierto
   const campos = CV_LINEAS.map(l => {
     if(l.key === 'edad' && edad !== null) return `<div class="field"><label>Edad</label>
       <div class="cv-fija">${edad} años <span class="helper">(sale de la fecha de nacimiento)</span></div></div>`;
