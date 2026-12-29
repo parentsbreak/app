@@ -681,6 +681,70 @@ test.describe('CV en más de una página', () => {
   });
 });
 
+// 29/12/2026: completar el CV mirando la ficha, sin salir.
+test.describe('"Ver su ficha" desde el CV', () => {
+  const boton = page => page.locator('#cv-ver-ficha');
+  const ficha = page => page.locator('#cv-ficha');
+
+  test('compu: al lado de los campos, con lo del formulario y las notas; lo escrito no se pierde ni se guarda nada', async ({ page }) => {
+    const e = await abrirCv(page);
+    await campo(page, 'diferenciales').fill('Le encanta leer cuentos');
+    await expect(ficha(page)).toBeHidden();
+    await boton(page).click();
+    for (const t of ['21 años', 'Dos años con mellizos', 'Curso de RCP', 'Pocitos', 'Nota interna inventada']) await expect(ficha(page)).toContainText(t);
+    await expect(ficha(page)).not.toContainText('0099887766'); // la cuenta no hace falta para el CV
+    const c = await campo(page, 'estudios').boundingBox(), f = await ficha(page).boundingBox(), v = await page.locator('#cv-lienzo').boundingBox();
+    expect(v.x + v.width).toBeLessThanOrEqual(c.x);
+    expect(c.x + c.width).toBeLessThanOrEqual(f.x);
+    // Se sigue escribiendo con la ficha a la vista, y la ficha no entra en el CV.
+    await campo(page, 'idiomas').fill('Inglés y francés');
+    await expect.poll(async () => (await dibujado(page)).textos.map(t => t.t).join(' ')).toContain('francés');
+    expect((await dibujado(page)).textos.map(t => t.t).join(' ')).not.toContain('Nota interna');
+    await boton(page).click();
+    await expect(ficha(page)).toBeHidden();
+    await expect(boton(page)).toHaveText('Ver su ficha');
+    await expect(campo(page, 'diferenciales')).toHaveValue('Le encanta leer cuentos');
+    expect(parches(e)).toEqual([]);
+    verificarLimpio(e);
+  });
+
+  test('celular: la ficha en lugar de los campos; "Cerrar la ficha" sigue a la vista y vuelve a donde estaba', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    const e = await abrirCv(page);
+    await campo(page, 'diferenciales').fill('Le encanta leer cuentos');
+    const caja = modal(page).locator('.confirmbox');
+    await boton(page).click();
+    await expect(ficha(page)).toBeVisible();
+    await expect(campo(page, 'diferenciales')).toBeHidden();
+    await caja.evaluate(b => { b.scrollTop = b.scrollHeight; });
+    await expect(boton(page)).toBeInViewport({ ratio: 1 });
+    await boton(page).click();
+    await expect(campo(page, 'diferenciales')).toHaveValue('Le encanta leer cuentos');
+    expect((await campo(page, 'diferenciales').boundingBox()).height).toBeGreaterThan(40);
+    verificarLimpio(e);
+  });
+
+  test('escape: datos tramposos en la ficha se ven como texto', async ({ page }) => {
+    const d = datosCv();
+    d.ninieras.find(n => n.id === ID.nAna).notas = '<img src=x onerror="window.__xss=1">';
+    const e = await abrirCv(page, { datos: d });
+    await boton(page).click();
+    await expect(ficha(page)).toContainText('<img src=x');
+    expect(await page.evaluate(() => window.__xss)).toBeUndefined();
+    verificarLimpio(e);
+  });
+
+  for (const ancho of [375, 390, 768, 1280]) test(`${ancho} px: entra sin deslizar al costado`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    const e = await abrirCv(page);
+    await boton(page).click();
+    const caja = modal(page).locator('.confirmbox');
+    expect(await caja.evaluate(b => b.scrollWidth - b.clientWidth)).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: test.info().outputPath(`ficha-${ancho}.png`), animations: 'disabled' });
+    verificarLimpio(e);
+  });
+});
+
 test.describe('CV viejo', () => {
   const generado = (extra = {}) => ({
     cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000aa.png', cv_generado_en: '2026-10-01',

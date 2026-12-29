@@ -504,16 +504,21 @@ async function cargarCarsittingSeccion(nombre, boxId, tipo, mail, nineraId = nul
       </div>`;
   }
 }
-async function verNinera(id){
-  await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
-  const n = nineraPorId(id);
-  if(!n){ toast('No se encontró la niñera.', 'bad'); return; }
+// Lo que contestó en el formulario, con lo corregido en la entrevista: en la ficha y al lado del CV.
+function htmlDatosNinera(n){
   const cd = datosFichaCandidata(n.candidatas);
   const edadCalculada = calcularEdad(cd.fecha_nacimiento);
   // Si hay fecha de nacimiento cargada, la edad calculada pisa al texto viejo ("19 años")
   // en la lista de campos — así nunca se muestran las dos ni queda la vieja dando vueltas.
   const rows = FICHA_CAMPOS.filter(f=>cd[f.key] && !(f.key==='edad' && edadCalculada!==null)).map(f=>`<div><b>${f.label}</b>${escaparHtml(cd[f.key])}</div>`).join('');
   const edadRow = edadCalculada!==null ? `<div><b>Edad</b>${edadCalculada} años</div>` : '';
+  return `${edadRow}${rows||(edadRow?'':'<div>Sin más datos.</div>')}<div><b>Zona</b>${escaparHtml(textoZonasConBarrios(n.zona, n.barrios)||'—')}</div>`;
+}
+async function verNinera(id){
+  await esperarConfigFijos(); // fijos automáticos: saber si hay que sacar los previstos
+  const n = nineraPorId(id);
+  if(!n){ toast('No se encontró la niñera.', 'bad'); return; }
+  const cd = datosFichaCandidata(n.candidatas);
   // Aviso si el CV quedó viejo (motivoCvViejo: cambió la foto, el nombre o los datos, o cumplió años).
   const motivoCv = motivoCvViejo(n);
   const fotoHtml = n.foto ? `<img src="${urlSegura(n.foto)}" alt="Foto de ${escaparHtml(n.nombre)}" style="width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:12px;cursor:zoom-in;" onclick="abrirLightboxFoto(${argJs(n.foto)}, ${argJs('Foto de '+n.nombre)})" onerror="this.style.display='none'">` : '';
@@ -526,7 +531,7 @@ async function verNinera(id){
     </div>
     ${htmlCambioTelefono(n)}
     ${motivoCv ? `<div class="warnbox cv-viejo" style="margin-bottom:10px;">${escaparHtml(`El CV quedó viejo (${motivoCv}): generalo de nuevo.`)}</div>` : ''}
-    <div class="fichadl">${edadRow}${rows||(edadRow?'':'<div>Sin más datos.</div>')}<div><b>Zona</b>${escaparHtml(textoZonasConBarrios(n.zona, n.barrios)||'—')}</div><div><b>Teléfono</b><span id="vn-telefono">${escaparHtml(n.telefono||'—')}</span></div><div><b>App</b><span id="vn-app" data-ninera="${escaparHtml(n.id)}">Cargando…</span></div><div><b>Tipo</b>${escaparHtml(n.tipo||'Niñera')}</div>${n.user_id ? `<div><b>Guía</b><span id="vn-guia" data-ninera="${escaparHtml(n.id)}">Cargando…</span></div><div><b>RCP presencial</b><span id="vn-rcp">${htmlRcpFicha(n)}</span></div>` : ''}<div><b>CV</b><button type="button" class="smallbtn" onclick="abrirCvNinera(${argJs(n.id)})">${n.cv_url ? 'Ver el CV' : 'Generar el CV'}</button></div><div><b>Cuenta bancaria</b>${escaparHtml(textoCuentasBancarias(n.cuenta_bancaria))}</div><div><b>Notas</b>${escaparHtml(n.notas||'—')}</div></div>
+    <div class="fichadl">${htmlDatosNinera(n)}<div><b>Teléfono</b><span id="vn-telefono">${escaparHtml(n.telefono||'—')}</span></div><div><b>App</b><span id="vn-app" data-ninera="${escaparHtml(n.id)}">Cargando…</span></div><div><b>Tipo</b>${escaparHtml(n.tipo||'Niñera')}</div>${n.user_id ? `<div><b>Guía</b><span id="vn-guia" data-ninera="${escaparHtml(n.id)}">Cargando…</span></div><div><b>RCP presencial</b><span id="vn-rcp">${htmlRcpFicha(n)}</span></div>` : ''}<div><b>CV</b><button type="button" class="smallbtn" onclick="abrirCvNinera(${argJs(n.id)})">${n.cv_url ? 'Ver el CV' : 'Generar el CV'}</button></div><div><b>Cuenta bancaria</b>${escaparHtml(textoCuentasBancarias(n.cuenta_bancaria))}</div><div><b>Notas</b>${escaparHtml(n.notas||'—')}</div></div>
     ${htmlFichaTemporada(n)}
     <div id="vn-chat" data-ninera="${escaparHtml(n.id)}" style="margin-top:18px;"></div>
     <div id="vn-carsitting"></div>
@@ -2121,7 +2126,8 @@ function abrirCvNinera(id){
   }).join('');
   abrirModal(`
     <h2 style="margin:0 0 6px;padding-right:44px;">CV de ${escaparHtml(n.nombre)}</h2>
-    <div class="helper" style="margin-bottom:10px;">${n.cv_datos ? '' : 'Precargado con la ficha: revisalo. '}Una línea vacía o que solo diga "no" o "ninguno" no va al CV. Lo que no entra en una página sigue en otra.</div>
+    <div class="cv-cabeza"><div class="helper" style="margin-bottom:10px;">${n.cv_datos ? '' : 'Precargado con la ficha: revisalo. '}Una línea vacía o que solo diga "no" o "ninguno" no va al CV. Lo que no entra en una página sigue en otra.</div>
+      <button type="button" class="btn ghost" id="cv-ver-ficha" aria-expanded="false" onclick="alternarFichaCv(${argJs(id)})">Ver su ficha</button></div>
     ${n.cv_url && motivo ? `<div class="warnbox cv-viejo" style="margin:0 0 10px;">${escaparHtml(`El CV quedó viejo (${motivo}): generalo de nuevo.`)}</div>` : ''}
     <div class="cv-pantalla">
       <div class="cv-vista">
@@ -2137,6 +2143,7 @@ function abrirCvNinera(id){
           <button class="btn primary" onclick="conGuardado(this, ()=>generarCv(${argJs(id)}))">Guardar y generar CV</button>
         </div>
       </div>
+      <div id="cv-ficha" hidden></div>
     </div>`);
   protegerModal('cv:' + id, { propios: PROPIOS_CV });
   document.querySelectorAll('.cv-campos textarea').forEach(ajustarAltoCv);
@@ -2144,8 +2151,28 @@ function abrirCvNinera(id){
   pintarCvListo(id);
   return redibujarCv(id);
 }
+// La ficha sin salir del CV (29/12/2026): en la compu, al lado de los campos; en el celular, en su lugar. Es la
+// misma pantalla: lo que se estaba escribiendo sigue ahí.
+let scrollAntesDeFichaCv = 0;
+function alternarFichaCv(id){
+  const n = nineraPorId(id), ficha = document.getElementById('cv-ficha'), boton = document.getElementById('cv-ver-ficha');
+  if(!n || !ficha || !boton) return;
+  const box = ficha.closest('.confirmbox'), abrir = ficha.hidden;
+  if(abrir){
+    scrollAntesDeFichaCv = box.scrollTop;
+    ficha.innerHTML = `<h3>Ficha de ${escaparHtml(n.nombre)}</h3><div class="fichadl">${htmlDatosNinera(n)}<div><b>Tipo</b>${escaparHtml(n.tipo||'Niñera')}</div><div><b>Notas</b>${escaparHtml(n.notas||'—')}</div></div>`;
+  }
+  ficha.hidden = !abrir;
+  box.classList.toggle('cv-con-ficha', abrir);
+  boton.textContent = abrir ? 'Cerrar la ficha' : 'Ver su ficha';
+  boton.setAttribute('aria-expanded', String(abrir));
+  document.querySelectorAll('.cv-campos textarea').forEach(ajustarAltoCv); // cambió el ancho
+  if(ficha.previousElementSibling.offsetParent === null) box.scrollTop = 0; // celular: se ve desde arriba
+  else if(!abrir) box.scrollTop = scrollAntesDeFichaCv;
+}
 // El cuadro crece con lo escrito: con dos renglones fijos no se leía lo que iba a salir en el CV.
 function ajustarAltoCv(el){
+  if(el.offsetParent === null) return; // tapado por la ficha: se ajusta al volver
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
 }
