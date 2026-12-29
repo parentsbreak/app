@@ -1307,14 +1307,14 @@ function leerFormularioNinera(){
 }
 // Al cargar una fecha de nacimiento real, la fila de "Edad (texto viejo)" ya no aporta nada
 // -- se saca de la vista al toque (el guardado también la limpia en la base, más abajo).
-// La edad debajo de la fecha, para no sacar la cuenta al armar el perfil (Delfina, 29/12/2026).
-function pintarEdadFicha(){
-  document.getElementById('ed-edad').textContent = textoEdadNacimiento(document.getElementById('ed-fecha-nac').value);
-}
 function ocultarEdadViejaSiHayFecha(inputFecha){
   if(!inputFecha.value) return;
   const filaEdad = document.querySelector('#ed-extra-fields [data-campo="edad"]');
   if(filaEdad) filaEdad.closest('.field').remove();
+}
+// La edad debajo de la fecha, para no sacar la cuenta al armar el perfil (Delfina, 29/12/2026).
+function pintarEdadFicha(){
+  document.getElementById('ed-edad').textContent = textoEdadNacimiento(document.getElementById('ed-fecha-nac').value);
 }
 function ponerFotoNinera(url){
   ninFotoUrlPendiente = url || null;
