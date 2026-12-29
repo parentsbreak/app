@@ -372,6 +372,13 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 #cv-encuadre .btn{min-height:44px;}
 .cv-zoom input{width:170px;min-height:44px;padding:0;accent-color:var(--accent);}
 .cv-campos textarea{min-height:0;resize:none;overflow:hidden;}
+#cv-ver-ficha{min-height:44px;margin-bottom:12px;background:var(--paper);}
+#cv-ficha h3{margin:0 0 6px;font-size:16px;}
+#cv-ficha .fichadl{display:block;font-size:14px;overflow-wrap:anywhere;}
+@media (max-width:760px){.cv-cabeza{display:contents;}.cv-con-ficha .cv-vista,.cv-con-ficha .cv-campos{display:none;}.cv-con-ficha #cv-ver-ficha{position:sticky;top:0;z-index:2;width:100%;box-shadow:0 -24px 0 var(--paper),0 0 0 6px var(--paper);}}
+@media (min-width:761px){.cv-cabeza{display:flex;gap:14px;align-items:center;justify-content:space-between;margin-bottom:10px;}.cv-cabeza > *{margin-bottom:0 !important;}#cv-ver-ficha{flex:none;}#cv-ficha{position:sticky;top:0;max-height:calc(100vh - 140px);overflow-y:auto;border-left:1px solid var(--line);padding-left:14px;}}
+@media (min-width:761px) and (max-width:1099px){.cv-con-ficha .cv-pantalla{grid-template-columns:1fr 1fr;}.cv-con-ficha .cv-vista{display:none;}} /* no entran las tres: la vista previa espera */
+@media (min-width:1100px){.confirmbox.wide.cv-con-ficha{max-width:1060px;}.cv-con-ficha .cv-pantalla{grid-template-columns:280px 1fr 320px;}}
 .cv-vista canvas[hidden]{display:none;}
 #cv-paginas:not([hidden]){display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-size:13px;}
 #cv-paginas .btn,.cv-listo-botones .btn{min-height:44px;}
@@ -788,7 +795,7 @@ details.crit ul{margin:8px 0 0;padding-left:18px;line-height:1.6;}
 <script src="js/contratos.js?v=4d34018b"></script>
 <script src="js/marketing.js?v=7098be02"></script>
 <script src="js/postulantes.js?v=c7d3a2da"></script>
-<script src="js/ninieras.js?v=0d453494"></script>
+<script src="js/ninieras.js?v=1a5d853f"></script>
 <script src="js/familias.js?v=fc24ac68"></script>
 <script src="js/sittings.js?v=2f7cf8ab"></script>
 <script src="js/intermediaciones.js?v=494f2b8b"></script>

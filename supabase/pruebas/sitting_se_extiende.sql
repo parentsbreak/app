@@ -61,9 +61,13 @@ create function pg_temp.extiende(p_n text, p_min int) returns text language sql 
   select pg_temp.error_de(format('select public.ninera_extender_sitting(%L, %s)', pg_temp.id(p_n), p_min)) $$;
 select pg_temp.verificar('desde el fin previsto: 1 hora más, a los 5 minutos de arriba',
   public.ninera_extender_sitting(pg_temp.id('01'), 60) = (public.hoy_mvd() + 1 + time '01:00') at time zone 'America/Montevideo');
+-- Las pausas: la clave de cada aviso lleva la hora, y el reloj de PGlite avanza de a 1 ms. Sin ellas, dos toques podían caer en
+-- el mismo y la prueba fallaba a veces (29/12/2026). En la base real el reloj va de a microsegundos.
+select pg_sleep(0.002);
 select pg_temp.verificar('otra vez lo mismo no suma; corregir a media hora, vale lo último',
   public.ninera_extender_sitting(pg_temp.id('01'), 60) = (public.hoy_mvd() + 1 + time '01:00') at time zone 'America/Montevideo'
   and public.ninera_extender_sitting(pg_temp.id('01'), 30) = (public.hoy_mvd() + 1 + time '00:30') at time zone 'America/Montevideo');
+select pg_sleep(0.002);
 select pg_temp.verificar('volver a 1 hora también', public.ninera_extender_sitting(pg_temp.id('01'), 60) is not null);
 select pg_temp.verificar('sin hora de fin: desde ahora',
   public.ninera_extender_sitting(pg_temp.id('06'), 30) between now() + interval '30 minutes' and now() + interval '35 minutes');
