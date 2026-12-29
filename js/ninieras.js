@@ -1231,7 +1231,8 @@ function editarNinera(id){
     <div class="field"><label>Notas</label><textarea id="ed-notas">${escaparHtml(n.notas)}</textarea></div>
     <div class="field">
       <label>Fecha de nacimiento</label>
-      <input type="date" id="ed-fecha-nac" value="${escaparHtml(n.candidatas && n.candidatas.fecha_nacimiento)}" onchange="ocultarEdadViejaSiHayFecha(this)">
+      <input type="date" id="ed-fecha-nac" value="${escaparHtml(n.candidatas && n.candidatas.fecha_nacimiento)}" oninput="pintarEdadFicha()" onchange="ocultarEdadViejaSiHayFecha(this)">
+      <div id="ed-edad" aria-live="polite" style="margin-top:6px;font-weight:600;">${textoEdadNacimiento(n.candidatas?.fecha_nacimiento)}</div>
       <div class="helper" style="margin:4px 0 0;">Con esto cargado, la edad se calcula sola en todos lados (ficha y CV) — no vuelve a quedar vieja.</div>
     </div>
     <div id="ed-extra-fields"></div>
@@ -1306,6 +1307,10 @@ function leerFormularioNinera(){
 }
 // Al cargar una fecha de nacimiento real, la fila de "Edad (texto viejo)" ya no aporta nada
 // -- se saca de la vista al toque (el guardado también la limpia en la base, más abajo).
+// La edad debajo de la fecha, para no sacar la cuenta al armar el perfil (Delfina, 29/12/2026).
+function pintarEdadFicha(){
+  document.getElementById('ed-edad').textContent = textoEdadNacimiento(document.getElementById('ed-fecha-nac').value);
+}
 function ocultarEdadViejaSiHayFecha(inputFecha){
   if(!inputFecha.value) return;
   const filaEdad = document.querySelector('#ed-extra-fields [data-campo="edad"]');
