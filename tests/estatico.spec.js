@@ -209,6 +209,14 @@ test.describe('estático', () => {
     expect(html.indexOf('vendor/supabase-js')).toBeLessThan(html.indexOf('js/core.js'));
   });
 
+  test('Cropper.js (acomodar la foto del CV) se sirve desde el repo, con el archivo fijado y sin cargarse al arrancar', () => {
+    // dist/cropper.min.js de cropperjs@1.6.2 publicado en npm (MIT).
+    const sha = require('crypto').createHash('sha256').update(require('fs').readFileSync(path.join(RAIZ, 'vendor/cropper-1.6.2.min.js'))).digest('hex');
+    expect(sha).toBe('6290a3fa581b17ccf4692cf3ec617a74ae65de88d9140c72d492ae9b47707efb');
+    expect(leer('index.html')).not.toContain('vendor/cropper');
+    expect(leer('js/ninieras.js')).toContain("src: 'vendor/cropper-1.6.2.min.js'");
+  });
+
   test('temporada.html sigue redirigiendo al formulario de temporada (está en uso)', () => {
     const html = leer('temporada.html');
     expect(html).toContain("location.replace('https://parentsbreak.pages.dev/temporada' + location.search)");

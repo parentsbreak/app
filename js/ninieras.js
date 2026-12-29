@@ -1724,7 +1724,7 @@ async function eliminarNinera(id){
    en League Spartan 800 a 97 px con las letras 6 px más juntas (así las mayúsculas miden 65 px de alto y
    el ancho queda como en Canva, que usa otra fuente), en mayúsculas, hasta dos renglones con 108 px de
    base a base, desde x=108 y 495 px de ancho; foto en un círculo de 378 px
-   en (603, 64), recortada al centro; datos en Arimo Bold (mide igual que Arial) a 74,5 px, 117 px de
+   en (603, 64), recortada al centro o como se acomodó; datos en Arimo Bold (mide igual que Arial) a 74,5 px, 117 px de
    base a base, viñeta de 21 px centrada en x=82 y texto desde x=122 hasta x=1053, primera base en
    y=506. Las fuentes están en vendor/fuentes/ (licencia OFL): sin CDN, los renglones cortan igual en
    el iPhone, la compu y los tests.
@@ -1923,12 +1923,16 @@ async function dibujarCv(canvas, n, datos){
   ctx.clearRect(0, 0, ancho, alto);
   ctx.drawImage(recursos.fondo, 0, 0, ancho, alto);
   if(foto){
-    // "cover": llena el círculo y recorta lo que sobra, centrado.
+    // "cover": llena el círculo y recorta lo que sobra: centrado, o como se acomodó a mano.
     const r = F.d / 2, esc = Math.max(F.d / foto.naturalWidth, F.d / foto.naturalHeight);
     const w = foto.naturalWidth * esc, h = foto.naturalHeight * esc;
+    const e = encuadreDeFoto(n, datos);
     ctx.save();
     ctx.beginPath(); ctx.arc(F.x + r, F.y + r, r, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(foto, F.x + r - w / 2, F.y + r - h / 2, w, h);
+    if(e){
+      const k = F.d / (e.lado * foto.naturalWidth); // lado: parte del ancho de la foto que entra en el círculo
+      ctx.drawImage(foto, F.x - e.x * foto.naturalWidth * k, F.y - e.y * foto.naturalHeight * k, foto.naturalWidth * k, foto.naturalHeight * k);
+    } else ctx.drawImage(foto, F.x + r - w / 2, F.y + r - h / 2, w, h);
     ctx.restore();
   }
   ctx.textBaseline = 'alphabetic';
@@ -1965,6 +1969,101 @@ async function dibujarCv(canvas, n, datos){
   return { problema, lineas: items.map(it => it.texto) };
 }
 
+/* Acomodar la foto dentro del círculo (29/12/2026): recortada al centro, a varias verticales les cortaba la
+   cabeza y había que recortarla afuera y volver a subirla. Se mueve y se agranda con Cropper.js (MIT, vendor/),
+   que se carga recién al tocar el botón. La foto no se toca: se guarda en cv_datos.encuadre { foto, x, y, lado },
+   en partes del ancho y del alto, y solo vale para esa foto (con otra, vuelve al centro). */
+let encuadreCv = null; // el de la pantalla abierta, o null: centrada
+let recorteCv = null; // el Cropper abierto
+function encuadreDeFoto(n, datos){
+  const e = datos?.encuadre;
+  return e && e.foto === n.foto && [e.x, e.y, e.lado].every(Number.isFinite) && e.lado > 0 ? e : null;
+}
+const PROPIOS_CV = {
+  leer(){ return { encuadre: encuadreCv }; },
+  // Con el recorte abierto se cierra: mostraría el de antes.
+  poner(valores){ encuadreCv = valores.encuadre || null; cerrarEncuadreCv(); },
+};
+let cropperPromesa = null;
+function cargarCropper(){
+  if(!cropperPromesa){
+    const poner = (tag, props) => new Promise((ok, mal) => {
+      const el = Object.assign(document.createElement(tag), props, { onload: ok, onerror: () => { el.remove(); mal(new Error('No cargó Cropper')); } });
+      document.head.appendChild(el);
+    });
+    cropperPromesa = Promise.all([
+      poner('link', { rel: 'stylesheet', href: 'vendor/cropper-1.6.2.min.css' }),
+      poner('script', { src: 'vendor/cropper-1.6.2.min.js' }),
+    ]);
+    cropperPromesa.catch(() => { cropperPromesa = null; }); // la próxima vez se reintenta
+  }
+  return cropperPromesa;
+}
+const CV_ZOOM_MAX = 4;
+async function abrirEncuadreCv(id){
+  const n = nineraPorId(id), caja = document.getElementById('cv-encuadre');
+  if(!n || !caja) return;
+  let foto;
+  try { [foto] = await Promise.all([cargarFotoCv(urlSegura(n.foto)), cargarCropper()]); }
+  catch(e){ toast('No se pudo abrir la foto. Revisá tu conexión y probá de nuevo.', 'bad'); return; }
+  if(!caja.isConnected) return; // se cerró la pantalla mientras cargaba
+  const ancho = foto.naturalWidth, alto = foto.naturalHeight;
+  caja.innerHTML = `<div class="cv-recorte"><img alt="" src="${urlSegura(n.foto)}"></div>
+    <div class="helper">Arrastrá la foto hasta que se vea bien la cara.</div>
+    <label class="cv-zoom">Agrandar<input type="range" min="1" max="${CV_ZOOM_MAX}" step="0.01" value="1"></label>
+    <div class="cv-listo-botones"><button type="button" class="btn ghost" onclick="centrarEncuadreCv()">Centrar</button>
+      <button type="button" class="btn primary" onclick="cerrarEncuadreCv()">Listo</button></div>`;
+  caja.closest('.cv-vista').classList.add('acomodando');
+  const img = caja.querySelector('img'), zoom = caja.querySelector('input');
+  const lado = () => c.getContainerData().width;
+  const base = () => lado() / Math.min(ancho, alto); // la escala con la que la foto llena justo el círculo
+  const leer = () => {
+    const d = c.getCanvasData(), red = v => Math.round(v * 1e4) / 1e4;
+    encuadreCv = { foto: n.foto, x: red(-d.left / d.width), y: red(-d.top / d.height), lado: red(lado() / d.width) };
+    zoom.value = d.width / ancho / base();
+  };
+  const c = recorteCv = new Cropper(img, {
+    viewMode: 3, dragMode: 'move', aspectRatio: 1, autoCropArea: 1, cropBoxMovable: false, cropBoxResizable: false, toggleDragModeOnDblclick: false,
+    guides: false, center: false, highlight: false, background: false, modal: false,
+    responsive: false, checkCrossOrigin: false, checkOrientation: false, // no se exporta desde acá: evita bajar la foto otra vez
+    ready(){
+      const e = encuadreDeFoto(n, { encuadre: encuadreCv });
+      if(e){ const w = lado() / e.lado, h = w * alto / ancho; c.setCanvasData({ width: w, height: h, left: -e.x * w, top: -e.y * h }); }
+      zoom.value = c.getCanvasData().width / ancho / base();
+      caja.dataset.listo = '1';
+    },
+    zoom(ev){
+      if(ev.detail.ratio > base() * CV_ZOOM_MAX * 1.001){ ev.preventDefault(); return; }
+      if(ev.detail.originalEvent) setTimeout(() => { if(recorteCv === c){ leer(); avisarCambioFormulario(caja); } }); // pellizco o ruedita: el aviso llega antes de agrandar
+    },
+    cropend(){
+      leer(); avisarCambioFormulario(caja);
+      // Soltar el mouse fuera de la ventana cuenta como un toque en el fondo, que la cierra: ese toque no va.
+      const frenar = ev => { if(!caja.contains(ev.target)) ev.stopPropagation(); };
+      window.addEventListener('click', frenar, { capture: true, once: true });
+      setTimeout(() => window.removeEventListener('click', frenar, true), 100);
+    },
+  });
+  zoom.oninput = () => { c.zoomTo(base() * Number(zoom.value)); leer(); };
+}
+function centrarEncuadreCv(){
+  encuadreCv = null;
+  avisarCambioFormulario(document.getElementById('cv-encuadre'));
+  cerrarEncuadreCv();
+}
+function cerrarEncuadreCv(){
+  recorteCv?.destroy(); recorteCv = null;
+  const caja = document.getElementById('cv-encuadre');
+  if(!caja) return;
+  caja.innerHTML = htmlBotonEncuadreCv(caja.dataset.ninera);
+  delete caja.dataset.listo;
+  caja.closest('.cv-vista').classList.remove('acomodando');
+  return redibujarCv(caja.dataset.ninera);
+}
+function htmlBotonEncuadreCv(id){
+  return `<button type="button" class="btn ghost" onclick="conGuardado(this, ()=>abrirEncuadreCv(${argJs(id)}))">Acomodar la foto</button>`;
+}
+
 // Pantalla "CV de [nombre]": la vista previa arriba (al costado en la compu) y las líneas abajo.
 function abrirCvNinera(id){
   const n = nineraPorId(id);
@@ -1972,6 +2071,8 @@ function abrirCvNinera(id){
   const datos = n.cv_datos || precargaCv(n);
   const edad = edadCalculadaCv(n);
   const motivo = motivoCvViejo(n);
+  encuadreCv = encuadreDeFoto(n, datos);
+  recorteCv = null;
   const campos = CV_LINEAS.map(l => {
     if(l.key === 'edad' && edad !== null) return `<div class="field"><label>Edad</label>
       <div class="cv-fija">${edad} años <span class="helper">(sale de la fecha de nacimiento)</span></div></div>`;
@@ -1986,6 +2087,7 @@ function abrirCvNinera(id){
       <div class="cv-vista">
         <canvas id="cv-lienzo" width="${CV_MEDIDAS.ancho}" height="${CV_MEDIDAS.alto}" role="img" aria-label="Vista previa del CV"></canvas>
         <div id="cv-estado" class="helper" role="status"><span class="spinner dark"></span> Dibujando…</div>
+        ${n.foto ? `<div id="cv-encuadre" data-ninera="${escaparHtml(id)}">${htmlBotonEncuadreCv(id)}</div>` : ''}
         <div id="cv-listo"></div>
       </div>
       <div class="cv-campos">
@@ -1995,7 +2097,7 @@ function abrirCvNinera(id){
         </div>
       </div>
     </div>`);
-  protegerModal('cv:' + id);
+  protegerModal('cv:' + id, { propios: PROPIOS_CV });
   pintarCvListo(id);
   return redibujarCv(id);
 }
@@ -2007,6 +2109,7 @@ function leerDatosCv(n){
     if(el) datos[l.key] = limpiarLineaCv(el.value);
   });
   if(edadCalculadaCv(n) !== null) delete datos.edad;
+  if(encuadreDeFoto(n, { encuadre: encuadreCv })) datos.encuadre = encuadreCv;
   return datos;
 }
 let redibujoCvTimer = null, redibujoCvVuelta = 0;

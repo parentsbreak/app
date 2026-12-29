@@ -369,6 +369,109 @@ test.describe('"Guardar y generar CV"', () => {
   });
 });
 
+// 29/12/2026: recortada al centro, a varias fotos verticales les cortaba la cabeza.
+test.describe('"Acomodar la foto"', () => {
+  const acomodar = async page => {
+    await modal(page).locator('button', { hasText: 'Acomodar la foto' }).click();
+    await expect(page.locator('#cv-encuadre[data-listo]')).toBeVisible();
+    return page.locator('.cv-recorte');
+  };
+  const arrastrar = async (page, dx, dy) => {
+    const c = await page.locator('.cv-recorte').boundingBox();
+    const x = c.x + c.width / 2, y = c.y + c.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.mouse.up();
+  };
+  // Una foto vertical de 100×200: arriba roja, abajo azul. Centrada, el círculo muestra mitad y mitad.
+  const vertical = async page => Buffer.from(await page.evaluate(() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 100, height: 200 }), x = c.getContext('2d');
+    x.fillStyle = '#f00'; x.fillRect(0, 0, 100, 100); x.fillStyle = '#00f'; x.fillRect(0, 100, 100, 100);
+    return c.toDataURL('image/png').split(',')[1];
+  }), 'base64');
+  const abrir = async (page, extra = {}, opciones = {}) => {
+    const d = datosCv();
+    Object.assign(d.ninieras.find(n => n.id === ID.nAna), extra);
+    await page.goto('about:blank');
+    const imagen = await vertical(page);
+    return abrirCv(page, { datos: d, ...opciones, antes: e => { e.imagenStorage = imagen; opciones.antes?.(e); } });
+  };
+  // El color en el centro del círculo, un poco abajo (y = 64 + 189 + 60).
+  const color = page => page.locator('#cv-lienzo').evaluate(c => [...c.getContext('2d').getImageData(792, 313, 1, 1).data].slice(0, 3));
+
+  test('se arrastra hasta la cabeza, se ve en el CV y se guarda; al reabrir sigue igual', async ({ page }) => {
+    const e = await abrir(page);
+    expect(await color(page)).toEqual([0, 0, 255]);
+    await acomodar(page);
+    await arrastrar(page, 0, 250);
+    await modal(page).locator('button', { hasText: 'Listo' }).click();
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(parches(e)[0].cuerpo.cv_datos.encuadre).toEqual({ foto: FOTO, x: 0, y: 0, lado: 1 });
+    expect(parches(e)[0].cuerpo.foto).toBeUndefined(); // la foto de la ficha no se toca
+    await expect(modal(page).locator('.cv-viejo')).toHaveCount(0);
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+    // Abrir y cerrar sin mover no la cambia.
+    await acomodar(page);
+    await modal(page).locator('button', { hasText: 'Listo' }).click();
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+    verificarLimpio(e);
+  });
+
+  test('se agranda con la barra; "Centrar" vuelve a como estaba y no guarda encuadre', async ({ page }) => {
+    const e = await abrir(page);
+    await acomodar(page);
+    await page.locator('.cv-zoom input').fill('2');
+    expect((await page.evaluate(() => encuadreCv)).lado).toBeCloseTo(0.5, 2);
+    await arrastrar(page, 0, 600);
+    await modal(page).locator('button', { hasText: 'Listo' }).click();
+    await expect.poll(() => color(page)).toEqual([255, 0, 0]);
+    await acomodar(page);
+    await expect(page.locator('.cv-zoom input')).toHaveValue('2');
+    await modal(page).locator('button', { hasText: 'Centrar' }).click();
+    await expect.poll(() => color(page)).toEqual([0, 0, 255]);
+    await botonGenerar(page).click();
+    await expect(toasts(page).last()).toHaveText('CV listo.');
+    expect(parches(e)[0].cuerpo.cv_datos).not.toHaveProperty('encuadre');
+    verificarLimpio(e);
+  });
+
+  test('mover la foto cuenta como cambio sin guardar', async ({ page }) => {
+    const e = await abrir(page);
+    await acomodar(page);
+    await arrastrar(page, 0, 40);
+    await modal(page).locator('.modal-close').click();
+    await expect(page.locator('.confirmoverlay:not(#editmodal)')).toContainText('Tenés cambios sin guardar');
+    verificarLimpio(e);
+  });
+
+  test('un encuadre de otra foto no se usa; sin foto no hay botón', async ({ page }) => {
+    const e = await abrir(page, { cv_datos: { estudios: 'Psicología', encuadre: { foto: FOTOS + 'fotos/vieja.jpg', x: 0, y: 0, lado: 1 } } });
+    expect(await color(page)).toEqual([0, 0, 255]);
+    await page.evaluate(id => { nineraPorId(id).foto = ''; return abrirCvNinera(id); }, ID.nAna);
+    await expect(modal(page).locator('button', { hasText: 'Acomodar la foto' })).toHaveCount(0);
+    verificarLimpio(e);
+  });
+
+  test('si no carga el componente avisa, y se puede reintentar', async ({ page }) => {
+    const e = await abrir(page);
+    await page.route('**/vendor/cropper-*.min.js', r => r.abort());
+    await modal(page).locator('button', { hasText: 'Acomodar la foto' }).click();
+    await expect(toasts(page).last()).toHaveText('No se pudo abrir la foto. Revisá tu conexión y probá de nuevo.');
+    await page.unroute('**/vendor/cropper-*.min.js');
+    await acomodar(page);
+    verificarLimpio(e, { ignorar: RUIDO });
+  });
+
+  for (const ancho of [375, 390, 768, 1280]) test(`${ancho} px: entra sin deslizar al costado`, async ({ page }) => {
+    await page.setViewportSize({ width: ancho, height: 844 });
+    const e = await abrir(page);
+    await acomodar(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ancho);
+    await page.screenshot({ path: test.info().outputPath(`encuadre-${ancho}.png`), animations: 'disabled' });
+    verificarLimpio(e);
+  });
+});
+
 test.describe('CV viejo', () => {
   const generado = (extra = {}) => ({
     cv_url: FOTOS + 'cv/00000000-0000-4000-8000-0000000000aa.png', cv_generado_en: '2026-10-01',
