@@ -387,10 +387,10 @@ select pg_temp.verificar('jueves 16:20: "no marcó que llegó" a las admins, no 
   and not pg_temp.hay_aviso('admin:sitting:e5700000-0000-4000-8000-000000000103:no_llego')
   and not pg_temp.hay_aviso('admin:sitting:e5700000-0000-4000-8000-000000000104:no_llego')
   and not pg_temp.hay_aviso('admin:sitting:e5700000-0000-4000-8000-000000000102:no_llego'));
-select pg_temp.verificar('jueves 19:00: "¿Ya te retiraste del hogar?" al puntual y al fijo, no al cerrado ni al sin hora de fin (corre)', public.programar_avisos_el_dia('2030-01-10 19:00-03') >= 2);
-select pg_temp.verificar('jueves 19:00: "¿Ya te retiraste del hogar?" al puntual y al fijo, no al cerrado ni al sin hora de fin',
-  (select titulo = '¿Ya te retiraste del hogar?' and cuerpo = 'Cuéntanos hasta qué hora estuviste.'
-          and url = '#sitting/e5700000-0000-4000-8000-000000000101/cierre'
+select pg_temp.verificar('jueves 19:00: "¿Ya te fuiste o se extiende?" al puntual y al fijo, no al cerrado ni al sin hora de fin (corre)', public.programar_avisos_el_dia('2030-01-10 19:00-03') >= 2);
+select pg_temp.verificar('jueves 19:00: "¿Ya te fuiste o se extiende?" al puntual y al fijo, no al cerrado ni al sin hora de fin',
+  (select titulo = '¿Ya te fuiste o se extiende?' and cuerpo = 'Era hasta las 19:00. Cuéntanos cómo sigue.'
+          and url = '#sitting/e5700000-0000-4000-8000-000000000101/fin'
      from avisos where clave = 'sitting:e5700000-0000-4000-8000-000000000101:fin')
   and pg_temp.hay_aviso('sitting:e5700000-0000-4000-8000-000000000102:fin')
   and not pg_temp.hay_aviso('sitting:e5700000-0000-4000-8000-000000000104:fin')

@@ -8,9 +8,9 @@
 // destino_zona; "busque", "deje" y "no_estan"; ninera_cerrar_traslado sin hora). { sinEtapa11b: true }: como antes,
 // solo sittings, y ninera_cerrar_traslado no existe (lo arma app.js).
 const { randomUUID } = require('crypto');
-const { errorRpc, encolarAviso, madreNombreInicial } = require('./rpc-ninera');
+const { errorRpc, encolarAviso, madreNombreInicial, sittingALaVista } = require('./rpc-ninera');
 
-const RPC_ETAPA_7 = ['ninera_mi_dia', 'ninera_marcar_evento', 'ninera_cerrar_sitting'];
+const RPC_ETAPA_7 = ['ninera_mi_dia', 'ninera_marcar_evento', 'ninera_cerrar_sitting', 'ninera_extender_sitting'];
 const RPC_ETAPA_11B = ['ninera_cerrar_traslado'];
 const TABLAS_ETAPA_7 = ['sitting_eventos', 'sitting_cierres'];
 const EVENTOS_SITTING = ['saliendo', 'tarde', 'entre', 'no_abren', 'no_encuentro'];
@@ -68,7 +68,7 @@ function rpcDiaNinera(db, nineraId, ahora = null, { sinEtapa11b = false } = {}) 
             ...(sinEtapa11b ? {} : { tipo: s.tipo || 'sitting', destino_zona: traslado && sol ? limpio(sol.destino_zona) : null }),
             eventos: (db.sitting_eventos || []).filter(e => e.sitting_id === s.id && e.ninera_id === nineraId)
               .sort((a, b) => a.creado_en.localeCompare(b.creado_en) || a.tipo.localeCompare(b.tipo))
-              .map(e => ({ tipo: e.tipo, minutos: e.minutos ?? null, en: e.creado_en })),
+              .map(e => ({ tipo: e.tipo, minutos: e.minutos ?? null, en: e.creado_en, ...(e.hasta ? { hasta: e.hasta } : {}) })),
             cerrado_en: c && c.ninera_id === nineraId ? c.creado_en : null,
           };
         });
@@ -102,6 +102,32 @@ function rpcDiaNinera(db, nineraId, ahora = null, { sinEtapa11b = false } = {}) 
       if (p_tipo === 'no_estan') encolarAviso(db, ahoraISO, { ...comun, clave: `admin:sitting:${s.id}:no_estan`,
         titulo: `${nombre} llegó y no están los chicos`, cuerpo: `Traslado de ${familia}.` });
       return existente ? existente.creado_en : ahoraISO;
+    },
+
+    // 20270106_sitting_se_extiende.
+    ninera_extender_sitting: ({ p_sitting_id, p_minutos } = {}) => {
+      if (!nineraId) throw errorRpc('no_autorizada');
+      if (![30, 60, 120].includes(p_minutos)) throw errorRpc('minutos_invalidos');
+      const { ahoraMs, ahoraISO, hoy } = reloj();
+      const s = sittingDelDia(db, nineraId, p_sitting_id, hoy);
+      if (!s || s.tipo === 'traslado') throw errorRpc('no_existe');
+      if (cierreDe(db, s.id)) throw errorRpc('ya_cerrado');
+      if (s.revisado_at) throw errorRpc('ya_revisado');
+      if (s.hora_inicio && ahoraMs < momento(s.fecha, s.hora_inicio)) throw errorRpc('no_empezo');
+      if (!sittingALaVista(db, s, ahoraMs)) throw errorRpc('ya_paso');
+      const fin = s.hora_fin ? momento(s.termina_dia_siguiente ? sumarDias(s.fecha, 1) : s.fecha, s.hora_fin) : 0;
+      const hasta = new Date(Math.ceil(Math.max(ahoraMs, fin) / 300000) * 300000 + p_minutos * 60000).toISOString();
+      if (Date.parse(hasta) > (fin || momento(sumarDias(s.fecha, 1), '03:00')) + 12 * 3600000) throw errorRpc('muy_largo');
+      const lista = db.sitting_eventos = db.sitting_eventos || [];
+      const ya = lista.find(e => e.sitting_id === s.id && e.tipo === 'extiende');
+      if (ya && ya.hasta === hasta && ya.ninera_id === nineraId) return hasta;
+      if (ya) Object.assign(ya, { hasta, ninera_id: nineraId, creado_en: ahoraISO });
+      else lista.push({ id: randomUUID(), sitting_id: s.id, ninera_id: nineraId, tipo: 'extiende', minutos: null, hasta, creado_en: ahoraISO });
+      const hora = new Date(Date.parse(hasta) - 3 * 3600000).toISOString().slice(11, 16);
+      encolarAviso(db, ahoraISO, { para_admin: 'todas', tipo: 'el_dia', url: '?ir=hoy', datos: { sitting_id: s.id, ninera_id: nineraId },
+        clave: `admin:sitting:${s.id}:extiende:${randomUUID()}`, titulo: `${nombreNinera()} se queda hasta las ${hora}`,
+        cuerpo: `Se extiende el sitting con ${nombreFamilia(db, s)}.${s.hora_fin ? ` Era hasta las ${hhmm(s.hora_fin)}.` : ''}` });
+      return hasta;
     },
 
     ninera_cerrar_sitting: (c = {}) => {
