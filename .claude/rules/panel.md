@@ -31,6 +31,9 @@ paths:
   `navigator.share` con el archivo ya bajado antes del toque (el iPhone no deja esperar entre el toque y el menú); sin eso, "Descargar".
   "Acomodar la foto" (29/12/2026) mueve y agranda la foto dentro del círculo con Cropper.js (`vendor/`, se carga al tocar el botón) y
   guarda `cv_datos.encuadre` { foto, x, y, lado }, en partes de la foto; vale solo para esa foto. No cambia `ninieras.foto`.
+  Nunca obliga a acortar (Paulina, 29/12/2026): lo que no entra a 60 px sigue en otra página, sin tope, con el nombre y la foto en cada
+  una. Un PNG por página: la primera en `cv_url`, las demás en `cv_generado_con.paginas` (`urlsCv(n)` da todas). Compartir, descargar,
+  borrar las anteriores y "Perfiles para la madre" usan `urlsCv`, no `cv_url` solo.
 - Login del panel con cuenta de niñera (26/10/2026): `login()` consulta `es_usuaria_autorizada()`;
   solo si devuelve exactamente `false` mira `ninera_actual()` y cierra la sesión local: si es
   niñera, muestra el link a `ninera/`; si no, que la cuenta no tiene acceso

@@ -1844,32 +1844,36 @@ function armarNombreCv(nombre, medir){
 // Los datos: con menos de 7 líneas la letra puede crecer (5 o 6: hasta +12%, 4 o menos: hasta +50%)
 // para que ocupen la tarjeta, pero solo si entra y gana al menos un 5%: el CV de referencia tiene 6
 // líneas que ya llenan la tarjeta a 74,5 px y así queda igual. Si no entran hasta abajo, se achica
-// hasta 60 px. La viñeta, la sangría y el interlineado siguen a la letra. medir(texto, tam) con la
-// letra de los datos.
+// hasta 60 px. Si tampoco, siguen en otra página (Paulina, 29/12/2026: "no hay que cortar"): las menos
+// posibles, con la letra más grande que entre en esa cantidad. La viñeta, la sangría y el interlineado
+// siguen a la letra. medir(texto, tam) con la letra de los datos.
 function armarDatosCv(items, medir){
   const M = CV_MEDIDAS.datos;
   const maximo = items.length >= 7 ? M.tam : items.length >= 5 ? M.tam * 1.12 : M.tam * 1.5;
-  const tamanios = [];
-  for(let t = Math.round(maximo * 10) / 10; t >= M.tam * 1.05; t = bajarMedioPunto(t)) tamanios.push(t);
-  for(let t = M.tam; t >= M.tamMin; t = bajarMedioPunto(t)) tamanios.push(t);
-  let ultimo = null;
-  for(const tam of tamanios){
+  const grandes = [], normales = [];
+  for(let t = Math.round(maximo * 10) / 10; t >= M.tam * 1.05; t = bajarMedioPunto(t)) grandes.push(t);
+  for(let t = M.tam; t >= M.tamMin; t = bajarMedioPunto(t)) normales.push(t);
+  const armar = tam => {
     const k = tam / M.tam;
-    const textoX = M.puntoX + (M.textoX - M.puntoX) * k;
-    const partes = items.map(it => partirEnRenglones(it.texto, M.derecha - textoX, t => medir(t, tam)));
-    const total = partes.reduce((s, p) => s + p.length, 0);
-    const base0 = M.arriba + (M.base - M.arriba) * k;
-    ultimo = { tam, partes };
+    const textoX = M.puntoX + (M.textoX - M.puntoX) * k, base0 = M.arriba + (M.base - M.arriba) * k;
     // 0,21 de la letra: lo que baja una "p" o una "g" debajo de la base.
-    if(base0 + (total - 1) * M.renglon * k + 0.21 * tam > M.abajo) continue;
-    const renglones = [];
-    let i = 0;
-    partes.forEach(p => p.forEach((texto, j) => renglones.push({ texto, base: base0 + (i++) * M.renglon * k, punto: j === 0 })));
-    return { ok: true, tam, k, textoX, renglones };
+    const porPagina = Math.floor((M.abajo - 0.21 * tam - base0) / (M.renglon * k) + 1e-9) + 1;
+    const partes = items.map(it => partirEnRenglones(it.texto, M.derecha - textoX, t => medir(t, tam)));
+    const paginas = [[]];
+    partes.forEach(p => p.forEach((texto, j) => {
+      let pagina = paginas[paginas.length - 1];
+      // Una línea larga no arranca en el último renglón de la página: quedaría cortada apenas empieza.
+      if(pagina.length >= porPagina || (j === 0 && p.length > 1 && pagina.length === porPagina - 1)) paginas.push(pagina = []);
+      pagina.push({ texto, base: base0 + pagina.length * M.renglon * k, punto: j === 0 });
+    }));
+    return { tam, k, textoX, paginas };
+  };
+  for(const tam of [...grandes, ...normales]){
+    const a = armar(tam);
+    if(a.paginas.length === 1) return a;
   }
-  // No entra ni con la letra más chica: se señala la que más renglones ocupa.
-  const masLarga = ultimo ? ultimo.partes.reduce((m, p, i) => p.length > ultimo.partes[m].length ? i : m, 0) : 0;
-  return { ok: false, masLarga: items[masLarga] };
+  const minimo = armar(normales[normales.length - 1]).paginas.length;
+  return normales.map(armar).find(a => a.paginas.length <= minimo);
 }
 
 // Fuentes y fondo se cargan una vez, la primera vez que se abre un CV (no en el arranque de la app).
@@ -1908,35 +1912,52 @@ function cargarFotoCv(url){
   return fotosCv.get(url);
 }
 
-// Dibuja el CV en el lienzo de 1080×1920 y dice si hay algo que impide generarlo:
-// { problema: texto | null, lineas: [textos dibujados] }. Dibuja igual aunque haya un problema, así la
+// Los lienzos de la segunda página en adelante. Se reusan: el iPhone tiene un tope de memoria para lienzos.
+const lienzosExtraCv = [];
+function lienzoExtraCv(i){
+  return lienzosExtraCv[i] ||= Object.assign(document.createElement('canvas'), { width: CV_MEDIDAS.ancho, height: CV_MEDIDAS.alto });
+}
+// Dibuja el CV (la primera página en el lienzo de 1080×1920 que se le pasa) y dice si hay algo que impide generarlo:
+// { problema: texto | null, lineas: [textos dibujados], lienzos: [uno por página] }. Todas las páginas llevan el
+// nombre y la foto, así se sabe de quién es cada imagen. Dibuja igual aunque haya un problema, así la
 // vista previa muestra qué pasa.
 async function dibujarCv(canvas, n, datos){
   let recursos;
   try { recursos = await cargarRecursosCv(); }
-  catch(e){ return { problema: 'No se pudieron cargar las letras o el fondo del CV. Revisá tu conexión y volvé a abrirlo.', lineas: [] }; }
+  catch(e){ return { problema: 'No se pudieron cargar las letras o el fondo del CV. Revisá tu conexión y volvé a abrirlo.', lineas: [], lienzos: [canvas] }; }
   const fotoUrl = n.foto ? urlSegura(n.foto) : '';
   let foto = null;
   if(fotoUrl){ try { foto = await cargarFotoCv(fotoUrl); } catch(e){ foto = null; } }
   const ctx = canvas.getContext('2d');
-  const medirCon = familia => (t, tam) => { ctx.font = `${familia === CV_FUENTE_NOMBRE ? 800 : 700} ${tam}px "${familia}"`; return ctx.measureText(t).width; };
-  const nombre = armarNombreCv(n.nombre, (t, tam) => medirNombreCv(medirCon(CV_FUENTE_NOMBRE), t, tam));
+  const nombre = armarNombreCv(n.nombre, (t, tam) => medirNombreCv(medirEnCv(ctx, CV_FUENTE_NOMBRE), t, tam));
   const items = itemsCv(n, datos);
-  const bloque = armarDatosCv(items, medirCon(CV_FUENTE_DATOS));
+  const bloque = armarDatosCv(items, medirEnCv(ctx, CV_FUENTE_DATOS));
+  const lienzos = bloque.paginas.map((_, i) => i ? lienzoExtraCv(i - 1) : canvas);
+  bloque.paginas.forEach((renglones, i) => dibujarPaginaCv(lienzos[i], { fondo: recursos.fondo, foto, encuadre: encuadreDeFoto(n, datos), nombre, bloque, renglones }));
+
+  let problema = null;
+  if(fotoUrl && !foto) problema = `No se pudo cargar la foto de ${n.nombre}. Revisá tu conexión o volvé a subirla desde Editar.`;
+  else if(!nombre.ok) problema = 'El nombre no entra en dos renglones: acortalo desde Editar.';
+  else if(!items.length) problema = 'Completá al menos una línea.';
+  return { problema, lineas: items.map(it => it.texto), lienzos };
+}
+
+const medirEnCv = (ctx, familia) => (t, tam) => { ctx.font = `${familia === CV_FUENTE_NOMBRE ? 800 : 700} ${tam}px "${familia}"`; return ctx.measureText(t).width; };
+function dibujarPaginaCv(canvas, { fondo, foto, encuadre, nombre, bloque, renglones }){
+  const ctx = canvas.getContext('2d');
   const { ancho, alto, foto: F, nombre: N, datos: D } = CV_MEDIDAS;
 
   ctx.clearRect(0, 0, ancho, alto);
-  ctx.drawImage(recursos.fondo, 0, 0, ancho, alto);
+  ctx.drawImage(fondo, 0, 0, ancho, alto);
   if(foto){
     // "cover": llena el círculo y recorta lo que sobra: centrado, o como se acomodó a mano.
     const r = F.d / 2, esc = Math.max(F.d / foto.naturalWidth, F.d / foto.naturalHeight);
     const w = foto.naturalWidth * esc, h = foto.naturalHeight * esc;
-    const e = encuadreDeFoto(n, datos);
     ctx.save();
     ctx.beginPath(); ctx.arc(F.x + r, F.y + r, r, 0, Math.PI * 2); ctx.clip();
-    if(e){
-      const k = F.d / (e.lado * foto.naturalWidth); // lado: parte del ancho de la foto que entra en el círculo
-      ctx.drawImage(foto, F.x - e.x * foto.naturalWidth * k, F.y - e.y * foto.naturalHeight * k, foto.naturalWidth * k, foto.naturalHeight * k);
+    if(encuadre){
+      const k = F.d / (encuadre.lado * foto.naturalWidth); // lado: parte del ancho de la foto que entra en el círculo
+      ctx.drawImage(foto, F.x - encuadre.x * foto.naturalWidth * k, F.y - encuadre.y * foto.naturalHeight * k, foto.naturalWidth * k, foto.naturalHeight * k);
     } else ctx.drawImage(foto, F.x + r - w / 2, F.y + r - h / 2, w, h);
     ctx.restore();
   }
@@ -1944,7 +1965,7 @@ async function dibujarCv(canvas, n, datos){
   ctx.textAlign = 'left';
   if(nombre.ok){
     ctx.fillStyle = N.color;
-    const medir = medirCon(CV_FUENTE_NOMBRE), espacio = N.espacio * nombre.tam / N.tam;
+    const medir = medirEnCv(ctx, CV_FUENTE_NOMBRE), espacio = N.espacio * nombre.tam / N.tam;
     nombre.renglones.forEach((t, i) => {
       const base = N.base + i * N.renglon * nombre.tam / N.tam;
       // Letra por letra (no ctx.letterSpacing, que no todos los Safari tienen): cada una va donde termina
@@ -1957,21 +1978,14 @@ async function dibujarCv(canvas, n, datos){
       });
     });
   }
-  if(bloque.ok){
+  if(renglones.length){
     ctx.fillStyle = D.color;
     ctx.font = `700 ${bloque.tam}px "${CV_FUENTE_DATOS}"`;
-    bloque.renglones.forEach(r => {
+    renglones.forEach(r => {
       if(r.punto){ ctx.beginPath(); ctx.arc(D.puntoX, r.base - D.subePunto * bloque.k, D.punto * bloque.k, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillText(r.texto, bloque.textoX, r.base);
     });
   }
-
-  let problema = null;
-  if(fotoUrl && !foto) problema = `No se pudo cargar la foto de ${n.nombre}. Revisá tu conexión o volvé a subirla desde Editar.`;
-  else if(!nombre.ok) problema = 'El nombre no entra en dos renglones: acortalo desde Editar.';
-  else if(!items.length) problema = 'Completá al menos una línea.';
-  else if(!bloque.ok) problema = `No entra todo: acortá alguna línea (la que más ocupa es ${bloque.masLarga.label}).`;
-  return { problema, lineas: items.map(it => it.texto) };
 }
 
 /* Acomodar la foto dentro del círculo (29/12/2026): recortada al centro, a varias verticales les cortaba la
@@ -2082,15 +2096,16 @@ function abrirCvNinera(id){
     if(l.key === 'edad' && edad !== null) return `<div class="field"><label>Edad</label>
       <div class="cv-fija">${edad} años <span class="helper">(sale de la fecha de nacimiento)</span></div></div>`;
     return `<div class="field"><label for="cv-${l.key}">${escaparHtml(l.label)}</label>
-      <textarea id="cv-${l.key}" rows="2" oninput="programarRedibujoCv(${argJs(id)})">${escaparHtml(datos[l.key] || '')}</textarea></div>`;
+      <textarea id="cv-${l.key}" rows="2" oninput="ajustarAltoCv(this);programarRedibujoCv(${argJs(id)})">${escaparHtml(datos[l.key] || '')}</textarea></div>`;
   }).join('');
   abrirModal(`
     <h2 style="margin:0 0 6px;padding-right:44px;">CV de ${escaparHtml(n.nombre)}</h2>
-    <div class="helper" style="margin-bottom:10px;">${n.cv_datos ? 'Una línea vacía no va al CV.' : 'Precargado con la ficha: revisalo y acortá lo que no entre. Una línea vacía no va al CV.'}</div>
+    <div class="helper" style="margin-bottom:10px;">${n.cv_datos ? '' : 'Precargado con la ficha: revisalo. '}Una línea vacía no va al CV. Lo que no entra en una página sigue en otra.</div>
     ${n.cv_url && motivo ? `<div class="warnbox cv-viejo" style="margin:0 0 10px;">${escaparHtml(`El CV quedó viejo (${motivo}): generalo de nuevo.`)}</div>` : ''}
     <div class="cv-pantalla">
       <div class="cv-vista">
         <canvas id="cv-lienzo" width="${CV_MEDIDAS.ancho}" height="${CV_MEDIDAS.alto}" role="img" aria-label="Vista previa del CV"></canvas>
+        <div id="cv-paginas" hidden></div>
         <div id="cv-estado" class="helper" role="status"><span class="spinner dark"></span> Dibujando…</div>
         ${n.foto ? `<div id="cv-encuadre" data-ninera="${escaparHtml(id)}">${htmlBotonEncuadreCv(id)}</div>` : ''}
         <div id="cv-listo"></div>
@@ -2103,8 +2118,37 @@ function abrirCvNinera(id){
       </div>
     </div>`);
   protegerModal('cv:' + id, { propios: PROPIOS_CV });
+  document.querySelectorAll('.cv-campos textarea').forEach(ajustarAltoCv);
+  paginaCv = 0;
   pintarCvListo(id);
   return redibujarCv(id);
+}
+// El cuadro crece con lo escrito: con dos renglones fijos no se leía lo que iba a salir en el CV.
+function ajustarAltoCv(el){
+  el.style.height = 'auto';
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+}
+// La vista previa muestra una página por vez, con "Anterior" y "Siguiente" si hay más de una.
+let paginaCv = 0;
+function pintarPaginasCv(lienzos){
+  const primero = document.getElementById('cv-lienzo'), caja = document.getElementById('cv-paginas');
+  if(!primero || !caja) return;
+  const total = lienzos.length;
+  paginaCv = Math.min(paginaCv, total - 1);
+  document.querySelectorAll('.cv-vista canvas').forEach(c => { if(!lienzos.includes(c)) c.remove(); });
+  lienzos.forEach((c, i) => {
+    if(i) lienzos[i - 1].after(c);
+    c.hidden = i !== paginaCv;
+    if(i){ c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Vista previa del CV, página ${i + 1}`); }
+  });
+  caja.hidden = total < 2;
+  caja.innerHTML = total < 2 ? '' : `<button type="button" class="btn ghost" aria-label="Página anterior" ${paginaCv ? '' : 'disabled'} onclick="pasarPaginaCv(-1)">Anterior</button>
+    <span>${paginaCv + 1} de ${total}</span>
+    <button type="button" class="btn ghost" aria-label="Página siguiente" ${paginaCv < total - 1 ? '' : 'disabled'} onclick="pasarPaginaCv(1)">Siguiente</button>`;
+}
+function pasarPaginaCv(paso){
+  paginaCv += paso;
+  pintarPaginasCv([...document.querySelectorAll('.cv-vista canvas')]);
 }
 // Lo que se escribió en la pantalla, por clave (la edad solo si no hay fecha de nacimiento).
 function leerDatosCv(n){
@@ -2130,14 +2174,25 @@ async function redibujarCv(id){
   const estado = document.getElementById('cv-estado');
   // Si mientras tanto se escribió otra cosa o se cerró la pantalla, esta vuelta ya no cuenta.
   if(vuelta !== redibujoCvVuelta || !estado || canvas !== document.getElementById('cv-lienzo')) return r;
-  estado.innerHTML = r.problema ? `<div class="warnbox" style="margin-top:8px;">${escaparHtml(r.problema)}</div>` : 'Así va a quedar.';
+  estado.innerHTML = r.problema ? `<div class="warnbox" style="margin-top:8px;">${escaparHtml(r.problema)}</div>` : r.lienzos.length > 1 ? `Así va a quedar, en ${r.lienzos.length} páginas.` : 'Así va a quedar.';
+  pintarPaginasCv(r.lienzos);
   return r;
 }
 
 // Sin la migración 20261104_cv_automatico (base sin las columnas nuevas): mismo error que Supabase.
 const esFaltaColumnaCv = error => ['PGRST204', '42703'].includes(error?.code) && /cv_datos|cv_generado_con/.test(error?.message || '');
-const nombreArchivoCv = n => `CV ${limpiarLineaCv(n.nombre).replace(/[\\/:*?"<>|]/g, '')}.png`;
-const archivosCv = new Map(); // id de la niñera -> { url, archivo } listo para compartir
+// Un archivo por página: "CV Ana.png", o "CV Ana 1.png" y "CV Ana 2.png".
+function armarArchivosCv(blobs, nombre){
+  const base = `CV ${limpiarLineaCv(nombre).replace(/[\\/:*?"<>|]/g, '')}`;
+  return blobs.map((b, i) => new File([b], `${base}${blobs.length > 1 ? ` ${i + 1}` : ''}.png`, { type: 'image/png' }));
+}
+const archivosCv = new Map(); // id de la niñera -> { url, archivos } listos para compartir
+// Los links de todas las páginas: la primera en cv_url, el resto en cv_generado_con.paginas (29/12/2026).
+function urlsCv(n){
+  if(!n?.cv_url) return [];
+  const mas = n.cv_generado_con?.paginas;
+  return [n.cv_url, ...(Array.isArray(mas) ? mas : [])];
+}
 
 async function generarCv(id){
   const n = nineraPorId(id), canvas = document.getElementById('cv-lienzo');
@@ -2145,53 +2200,58 @@ async function generarCv(id){
   const datos = leerDatosCv(n);
   ++redibujoCvVuelta; // un redibujo pendiente no pisa este
   const r = await dibujarCv(canvas, n, datos);
+  pintarPaginasCv(r.lienzos); // el redibujo que quedó pendiente ya no las pone
   if(r.problema){
     const estado = document.getElementById('cv-estado');
     if(estado) estado.innerHTML = `<div class="warnbox" style="margin-top:8px;">${escaparHtml(r.problema)}</div>`;
     toast(r.problema, 'bad');
     return;
   }
-  let blob = null;
-  try { blob = await new Promise(ok => canvas.toBlob(ok, 'image/png')); } catch(e){ blob = null; }
-  if(!blob){ toast('No se pudo armar la imagen del CV. Probá de nuevo.', 'bad'); return; }
+  let blobs = [];
+  try { blobs = await Promise.all(r.lienzos.map(c => new Promise(ok => c.toBlob(ok, 'image/png')))); } catch(e){ blobs = []; }
+  if(!blobs.length || blobs.some(b => !b)){ toast('No se pudo armar la imagen del CV. Probá de nuevo.', 'bad'); return; }
   // Nombre al azar (como las fotos): el link es público y no tiene que decir de quién es.
-  const ruta = `cv/${crypto.randomUUID()}.png`;
+  const rutas = blobs.map(() => `cv/${crypto.randomUUID()}.png`);
   const bucket = sb.storage.from('ninieras-fotos');
-  try {
-    const { error } = await bucket.upload(ruta, blob, { contentType: 'image/png', upsert: false });
-    if(error) throw error;
-  } catch(e){
-    toast(`No se pudo subir el CV (${motivoError(e)}). No se guardó nada.`, 'bad');
+  // Que ninguna imagen quede suelta en el bucket público si algo falla: no la usa ninguna ficha.
+  const borrarSubidas = async () => { try { await bucket.remove(rutas); } catch(e){ /* nada más que hacer */ } };
+  const subidas = await Promise.all(rutas.map((ruta, i) => bucket.upload(ruta, blobs[i], { contentType: 'image/png', upsert: false })
+    .then(x => x.error, e => e)));
+  const falla = subidas.find(Boolean);
+  if(falla){
+    if(subidas.some(x => !x)) await borrarSubidas();
+    toast(`No se pudo subir el CV (${motivoError(falla)}). No se guardó nada.`, 'bad');
     return;
   }
-  const url = bucket.getPublicUrl(ruta).data.publicUrl;
-  const cambios = { cv_datos: datos, cv_url: url, cv_generado_en: todayISO(), cv_generado_con: { nombre: n.nombre, foto: n.foto || null, lineas: r.lineas } };
+  const [url, ...paginas] = rutas.map(ruta => bucket.getPublicUrl(ruta).data.publicUrl);
+  const cambios = { cv_datos: datos, cv_url: url, cv_generado_en: todayISO(),
+    cv_generado_con: { nombre: n.nombre, foto: n.foto || null, lineas: r.lineas, ...(paginas.length ? { paginas } : {}) } };
   let res;
   try { res = await sb.from('ninieras').update(cambios).eq('id', id).select('id'); }
   catch(e){ res = { error: e }; }
   if(res.error || !res.data?.length){
-    // Que la imagen no quede suelta en el bucket público: no la usa ninguna ficha.
-    try { await bucket.remove([ruta]); } catch(e){ /* nada más que hacer */ }
+    await borrarSubidas();
     if(esFaltaColumnaCv(res.error)) toast('Falta actualizar la base para el CV nuevo: avisale a Diego. No se guardó nada.', 'bad');
     else if(res.error) toast(`No se pudo guardar el CV: ${motivoError(res.error)}. No se guardó nada.`, 'bad');
     else toast('No se encontró la niñera: puede que la hayan borrado. No se guardó nada.', 'bad');
     return;
   }
-  const anterior = n.cv_url;
+  const anteriores = urlsCv(n);
   Object.assign(n, cambios);
-  archivosCv.set(id, { url, archivo: new File([blob], nombreArchivoCv(n), { type: 'image/png' }) });
-  if(anterior && anterior !== url) await borrarCvAnterior(anterior, id);
+  archivosCv.set(id, { url, archivos: armarArchivosCv(blobs, n.nombre) });
+  if(anteriores.length) await borrarCvAnterior(anteriores, id);
   filtrarNinieras();
   await abrirCvNinera(id); // la misma pantalla, ahora con "Compartir"
   toast('CV listo.');
 }
 // El CV anterior se borra para no dejar archivos sueltos, solo si es uno de la app (ninieras-fotos/cv/)
 // y ninguna otra ficha lo usa. Si no se puede, solo se anota: el nuevo ya está guardado.
-async function borrarCvAnterior(url, id){
-  const ruta = rutaEnFotosNinieras(url);
-  if(!ruta || !ruta.startsWith('cv/') || ninierasItems.some(x => x.id !== id && x.cv_url === url)) return;
+async function borrarCvAnterior(urls, id){
+  const rutas = urls.filter(url => !ninierasItems.some(x => x.id !== id && urlsCv(x).includes(url)))
+    .map(rutaEnFotosNinieras).filter(ruta => ruta && ruta.startsWith('cv/'));
+  if(!rutas.length) return;
   try {
-    const { error } = await sb.storage.from('ninieras-fotos').remove([ruta]);
+    const { error } = await sb.storage.from('ninieras-fotos').remove(rutas);
     if(error) console.warn('[CV] no se pudo borrar el anterior', error);
   } catch(e){ console.warn('[CV] no se pudo borrar el anterior', e); }
 }
@@ -2201,44 +2261,45 @@ async function borrarCvAnterior(url, id){
 function puedeCompartirArchivos(archivos){
   try { return !!(navigator.canShare && navigator.canShare({ files: archivos })); } catch(e){ return false; }
 }
-function prepararArchivoCv(id, url, nombre){
+// urls: una por página (urlsCv). La primera dice si lo que ya se bajó es de este CV.
+function prepararArchivosCv(id, urls, nombre){
   const listo = archivosCv.get(id);
-  if(listo && listo.url === url) return Promise.resolve(listo.archivo);
-  return fetch(url).then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
-    .then(blob => {
-      const archivo = new File([blob], nombreArchivoCv({ nombre }), { type: 'image/png' });
-      archivosCv.set(id, { url, archivo });
-      return archivo;
+  if(listo && listo.url === urls[0]) return Promise.resolve(listo.archivos);
+  return Promise.all(urls.map(url => fetch(url).then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })))
+    .then(blobs => {
+      const archivos = armarArchivosCv(blobs, nombre);
+      archivosCv.set(id, { url: urls[0], archivos });
+      return archivos;
     });
 }
 async function pintarCvListo(id){
   const n = nineraPorId(id), caja = document.getElementById('cv-listo');
   if(!n || !caja || !n.cv_url || motivoCvViejo(n)) return;
+  const urls = urlsCv(n), url = urls[0];
   const fecha = n.cv_generado_en ? ` el ${fmtFechaCv(n.cv_generado_en)}` : '';
   caja.innerHTML = `<div class="cv-listo-caja">
       <div>${escaparHtml(`CV generado${fecha}.`)}</div>
       <div class="cv-listo-botones">
         <button type="button" class="btn primary" id="cv-compartir" disabled onclick="compartirCv(${argJs(id)})"><span class="spinner"></span> Preparando…</button>
-        <a class="btn ghost" href="${urlSegura(n.cv_url)}" target="_blank" rel="noopener">Ver el CV</a>
+        ${urls.map((u, i) => `<a class="btn ghost" href="${urlSegura(u)}" target="_blank" rel="noopener">${urls.length > 1 ? `Ver página ${i + 1}` : 'Ver el CV'}</a>`).join('')}
       </div>
     </div>`;
-  const url = n.cv_url;
-  let archivo = null;
-  try { archivo = await prepararArchivoCv(id, url, n.nombre); } catch(e){ archivo = null; }
+  let archivos = null;
+  try { archivos = await prepararArchivosCv(id, urls, n.nombre); } catch(e){ archivos = null; }
   const btn = document.getElementById('cv-compartir');
   if(!btn || nineraPorId(id)?.cv_url !== url) return;
-  if(!archivo){
-    btn.outerHTML = `<div class="helper">No se pudo preparar el CV para compartir: abrilo con "Ver el CV".</div>`;
+  if(!archivos){
+    btn.outerHTML = `<div class="helper">No se pudo preparar el CV para compartir: abrilo con "${urls.length > 1 ? 'Ver página 1' : 'Ver el CV'}".</div>`;
     return;
   }
   btn.disabled = false;
-  btn.textContent = puedeCompartirArchivos([archivo]) ? 'Compartir' : 'Descargar';
+  btn.textContent = puedeCompartirArchivos(archivos) ? 'Compartir' : 'Descargar';
 }
 function fmtFechaCv(iso){ const [a, m, d] = String(iso).slice(0, 10).split('-'); return `${d}/${m}/${a}`; }
 function compartirCv(id){
   const n = nineraPorId(id), listo = archivosCv.get(id);
   if(!n || !listo || listo.url !== n.cv_url){ toast('El CV todavía se está preparando. Probá de nuevo en un momento.', 'bad'); return; }
-  compartirArchivosCv([listo.archivo], `CV de ${n.nombre}`);
+  compartirArchivosCv(listo.archivos, `CV de ${n.nombre}`);
 }
 function compartirArchivosCv(archivos, titulo){
   if(puedeCompartirArchivos(archivos)){
